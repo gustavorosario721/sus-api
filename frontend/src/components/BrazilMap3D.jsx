@@ -18,7 +18,7 @@ const UF = {
   '43': ['RS', 'Rio Grande do Sul'], '50': ['MS', 'Mato Grosso do Sul'], '51': ['MT', 'Mato Grosso'],
   '52': ['GO', 'Goiás'], '53': ['DF', 'Distrito Federal']
 };
-const UF_BY_ABBR = Object.fromEntries(Object.entries(UF).map(([code, [abbr]]) => [abbr, code]));
+const UF_BY_ABBR = Object.fromEntries(Object.entries(UF).map(([code, [abbr, name]]) => [abbr, code]).concat(Object.entries(UF).map(([code, [, name]]) => [name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase(), code])));
 const VALUE_FIELDS = [
   'taxa_incidencia', 'incidencia_100mil', 'coeficiente_incidencia', 'taxa',
   'registros_na_pagina', 'doses_aplicadas', 'casos_confirmados', 'quantidade', 'total'
@@ -75,7 +75,7 @@ function featureCode(feature, municipality = false) {
 }
 
 function normalizeIndicator(rows) {
-  const metricField = VALUE_FIELDS.find(field => rows.some(row => readField(row, [field]) !== undefined));
+  const metricField = VALUE_FIELDS.find(field => rows.some(row => numberValue(readField(row, [field])) !== null));
   const valuesByState = new Map();
   const valuesByMunicipality = new Map();
   if (!metricField) return { valuesByState, valuesByMunicipality, metricField: null, metricLabel: 'Indicador não disponível' };
@@ -355,10 +355,11 @@ export default function BrazilMap3D({
           const props = selected.properties || {};
           const municipalityCode = String(props.__code || featureCode(selected, true) || '');
           const municipalityName = props.__name || 'Município';
-          const value = indicator.valuesByMunicipality.get(municipalityCode);
+          const currentIndicator = latestRef.current.indicator || indicator;
+          const value = currentIndicator.valuesByMunicipality.get(municipalityCode);
           setSelectedPlace({ type: 'municipality', code: municipalityCode, name: municipalityName, value });
           showPopup(active, event.lngLat.toArray(), municipalityName, [
-            value === undefined ? 'Sem indicador disponível nesta consulta.' : formatNumber(value) + ' · ' + indicator.metricLabel,
+            value === undefined ? 'Sem indicador disponível nesta consulta.' : formatNumber(value) + ' · ' + currentIndicator.metricLabel,
             'Código IBGE: ' + municipalityCode
           ]);
         };
