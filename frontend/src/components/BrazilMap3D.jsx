@@ -202,6 +202,8 @@ export default function BrazilMap3D({
   const frameRef = useRef(null);
   const mapRef = useRef(null);
   const popupRef = useRef(null);
+  const stateGeoRef = useRef(null);
+  const municipalityGeoRef = useRef(null);
   const latestRef = useRef({});
   const [mapReady, setMapReady] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -413,6 +415,7 @@ export default function BrazilMap3D({
           style: {
             version: 8,
             sources: {},
+            glyphs: 'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf',
             layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#edf3f4' } }]
           },
           center: [-51.9, -14.2],
@@ -452,7 +455,9 @@ export default function BrazilMap3D({
             }
             const stateGeo = decorateFeatures(states, stateValues, Math.max(1, ...stateValues.values()), false);
             map.addSource('states', { type: 'geojson', data: stateGeo });
+            stateGeoRef.current = states;
             addBoundaryLayers(map, 'states', 'states', false);
+            map.setLayoutProperty('states-flat', 'visibility', 'none');
             map.setLayoutProperty('states-labels', 'visibility', 'visible');
 
             if (mode === 'facilities') addFacilityLayers(map, pointCollection(latestRef.current.points || []));
@@ -526,15 +531,15 @@ export default function BrazilMap3D({
     const map = mapRef.current;
     if (!map || !mapReady || mode !== 'epidemiology') return;
     const stateSource = map.getSource('states');
-    if (stateSource) stateSource.setData(decorateFeatures(
-      stateSource._data || { type: 'FeatureCollection', features: [] },
+    if (stateSource && stateGeoRef.current) stateSource.setData(decorateFeatures(
+      stateGeoRef.current,
       indicator.valuesByState,
       Math.max(1, ...indicator.valuesByState.values()),
       false
     ));
     const municipalitySource = map.getSource('municipalities');
-    if (municipalitySource?._data) municipalitySource.setData(decorateFeatures(
-      municipalitySource._data,
+    if (municipalitySource && municipalityGeoRef.current) municipalitySource.setData(decorateFeatures(
+      municipalityGeoRef.current,
       indicator.valuesByMunicipality,
       Math.max(1, ...indicator.valuesByMunicipality.values()),
       true
