@@ -33,3 +33,4 @@ export const getResourceData = (id, params = {}, options = {}) => {
 };
 export const getGeoStates = () => request('/geo/estados');
 export const getGeoMunicipalities = codes => request(`/geo/municipios?codigos=${encodeURIComponent(codes.join(','))}`);
+export const getGeoMunicipalitiesByState = stateCode => request(`/geo/municipios/uf/${encodeURIComponent(stateCode)}`);
