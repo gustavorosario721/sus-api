@@ -23,6 +23,37 @@ export function asFeatureCollection(data) {
 }
 
 /**
+ * Obtém o contorno externo do território brasileiro para recortar a
+ * visualização. A geometria nacional é distinta das 27 malhas estaduais.
+ */
+export async function loadBrazilCountryGeoJSON(get) {
+  const url = `${IBGE_BASE}/paises/BR?formato=application/vnd.geo+json&qualidade=minima`;
+  const response = await get(url, {
+    timeout: 15000,
+    headers: { Accept: 'application/geo+json, application/json' },
+    maxContentLength: 8 * 1024 * 1024
+  });
+  const collection = asFeatureCollection(response?.data);
+  const hasPolygon = collection.features.some(feature =>
+    feature?.geometry?.type === 'Polygon' || feature?.geometry?.type === 'MultiPolygon'
+  );
+  if (!hasPolygon) {
+    throw Object.assign(new Error('O IBGE não retornou o contorno nacional do Brasil.'), {
+      status: 502,
+      upstreamStatus: 502,
+      code: 'IBGE_COUNTRY_GEO_UNAVAILABLE'
+    });
+  }
+  return {
+    ...collection,
+    source: 'IBGE — API de Malhas Geográficas',
+    geography: 'Território nacional do Brasil',
+    completeness: 'complete'
+  };
+}
+
+
+/**
  * A rota /malhas/estados exige um identificador; chamar apenas /estados
  * devolve 404. Primeiro tentamos a malha nacional com divisão por UF. Se o
  * serviço não retornar as 27 unidades, buscamos cada UF por seu código IBGE.
