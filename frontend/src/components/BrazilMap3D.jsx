@@ -35,7 +35,10 @@ function loadMapLibre() {
         link.dataset.maplibreCss = 'true';
         document.head.appendChild(link);
       }
-      import(/* @vite-ignore */ MAPLIBRE_MODULE_URL).then(resolve).catch(reject);
+      import(/* @vite-ignore */ MAPLIBRE_MODULE_URL).then(resolve).catch(error => {
+        mapLibrePromise = null;
+        reject(error);
+      });
     });
   }
   return mapLibrePromise;
@@ -531,7 +534,10 @@ export default function BrazilMap3D({
               if (point) setSelectedPlace({ type: 'facility', name: point.name, code: point.id, value: null });
             });
             const nationalBounds = geometryBounds(stateGeo.features);
-            if (nationalBounds) map.fitBounds(nationalBounds, { padding: 48, duration: 0, maxZoom: 4.1 });
+            if (nationalBounds) {
+              map.setMaxBounds(nationalBounds);
+              map.fitBounds(nationalBounds, { padding: 48, duration: 0, maxZoom: 4.1 });
+            }
             setMapStats({ states: stateGeo.features.length, municipalities: 0 });
             setMapReady(true);
             setLoading(false);
