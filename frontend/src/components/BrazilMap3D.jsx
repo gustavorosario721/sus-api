@@ -376,6 +376,13 @@ export default function BrazilMap3D({
       if (bounds) active.fitBounds(bounds, { padding: { top: 70, right: 64, bottom: 70, left: 64 }, duration: 900, maxZoom: 8.2 });
       setMapMessage(municipal.features.length.toLocaleString('pt-BR') + ' municípios carregados do IBGE.');
     } catch (error) {
+      const active = mapRef.current;
+      if (active) {
+        if (active.getLayer('states-3d')) active.setLayoutProperty('states-3d', 'visibility', is3D ? 'visible' : 'none');
+        if (active.getLayer('states-flat')) active.setLayoutProperty('states-flat', 'visibility', is3D ? 'none' : 'visible');
+        if (active.getLayer('states-outline')) active.setLayoutProperty('states-outline', 'visibility', 'visible');
+        if (active.getLayer('states-labels')) active.setLayoutProperty('states-labels', 'visibility', 'visible');
+      }
       setGeoError(error.message || 'Não foi possível carregar a malha municipal.');
       setMapMessage('');
       setSelectedState(null);
@@ -548,22 +555,33 @@ export default function BrazilMap3D({
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !mapReady || mode !== 'epidemiology') return;
+    if (!map || !mapReady) return;
     const stateSource = map.getSource('states');
-    if (stateSource && stateGeoRef.current) stateSource.setData(decorateFeatures(
-      stateGeoRef.current,
-      indicator.valuesByState,
-      Math.max(1, ...indicator.valuesByState.values()),
-      false
-    ));
-    const municipalitySource = map.getSource('municipalities');
-    if (municipalitySource && municipalityGeoRef.current) municipalitySource.setData(decorateFeatures(
-      municipalityGeoRef.current,
-      indicator.valuesByMunicipality,
-      Math.max(1, ...indicator.valuesByMunicipality.values()),
-      true
-    ));
-  }, [indicator, mapReady, mode]);
+    if (mode === 'facilities') {
+      const values = new Map();
+      filteredPoints.forEach(point => {
+        const code = ufCode(point.uf);
+        if (code) values.set(code, (values.get(code) || 0) + 1);
+      });
+      if (stateSource && stateGeoRef.current) stateSource.setData(decorateFeatures(
+        stateGeoRef.current, values, Math.max(1, ...values.values()), false
+      ));
+    } else {
+      if (stateSource && stateGeoRef.current) stateSource.setData(decorateFeatures(
+        stateGeoRef.current,
+        indicator.valuesByState,
+        Math.max(1, ...indicator.valuesByState.values()),
+        false
+      ));
+      const municipalitySource = map.getSource('municipalities');
+      if (municipalitySource && municipalityGeoRef.current) municipalitySource.setData(decorateFeatures(
+        municipalityGeoRef.current,
+        indicator.valuesByMunicipality,
+        Math.max(1, ...indicator.valuesByMunicipality.values()),
+        true
+      ));
+    }
+  }, [indicator, filteredPoints, mapReady, mode]);
 
   useEffect(() => {
     const map = mapRef.current;
