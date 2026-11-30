@@ -269,6 +269,10 @@ app.get('/api/geo/municipios', async (req, res, next) => {
       }
     }
     const features = normalizeMunicipalityCollection({ type: 'FeatureCollection', features: rawFeatures }, namesById).features;
+    const returnedCodes = new Set(features.map(feature => String(feature.properties.codarea)));
+    for (const code of codes) {
+      if (!returnedCodes.has(code) && !failures.includes(code)) failures.push(code);
+    }
     const payload = {
       type: 'FeatureCollection', features,
       source: 'IBGE — API de Malhas Geográficas',
