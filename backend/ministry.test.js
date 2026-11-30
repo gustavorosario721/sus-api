@@ -18,7 +18,7 @@ test('extractRecords does not fabricate records', () => {
 });
 
 import { describedMaximum, buildPageMetadata } from './pagination.js';
-import { classifyUpstreamError } from './ministry.js';
+import { classifyUpstreamError, resolveResourceQueryParameter } from './ministry.js';
 import { sanitizePublicPayload, normalizeFieldName } from './privacy.js';
 import { buildAnalytics, toGeoPoints } from './analytics.js';
 import { RESOURCES } from './resources.js';
@@ -257,4 +257,15 @@ test('upstream errors distinguish timeouts, oversized payloads and connection fa
   assert.deepEqual(classifyUpstreamError({ response: { status: 429 } }), {
     code: 'UPSTREAM_RATE_LIMIT', status: 503, kind: 'rate_limit'
   });
+});
+
+
+test('arbovirus filters omitted by Swagger remain accepted only through the resource allowlist', () => {
+  const parameters = [{ name: 'limit', in: 'query', type: 'integer' }];
+  const year = resolveResourceQueryParameter(RESOURCES.dengue, parameters, 'nu_ano');
+  assert.equal(year.type, 'integer');
+  assert.equal(year.minimum, 1900);
+  assert.equal(resolveResourceQueryParameter(RESOURCES.dengue, parameters, 'id_municip').minimum, 1000000);
+  assert.equal(resolveResourceQueryParameter(RESOURCES.dengue, parameters, 'campo_arbitrario'), null);
+  assert.equal(resolveResourceQueryParameter(RESOURCES.cnesEstablishments, parameters, 'nu_ano'), null);
 });
