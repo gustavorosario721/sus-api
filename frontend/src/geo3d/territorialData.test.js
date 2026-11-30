@@ -62,3 +62,16 @@ test('UF lookups use the official code table in both directions', () => {
   assert.equal(ufBySigla('mg').nome, 'Minas Gerais');
   assert.equal(ufByCode('99'), null);
 });
+
+
+test('zero is preserved as a valid territorial measure', () => {
+  const data = aggregateTerritorialTotals([
+    { sg_uf: 'BA', registros_na_pagina: 0 },
+    { sg_uf: 'SP', registros_na_pagina: '0' },
+    { sg_uf: 'RJ' }
+  ]);
+  assert.equal(data.byUf.get('29'), 0);
+  assert.equal(data.byUf.get('35'), 0);
+  assert.equal(data.byUf.get('33'), 1);
+  assert.equal(data.totalMapped, 1);
+});
