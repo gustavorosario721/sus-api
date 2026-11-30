@@ -196,7 +196,8 @@ export default function BrazilMap3D({
   mapViewId,
   selectedId,
   onSelectPoint,
-  full = false
+  full = false,
+  onFallback
 }) {
   const mapContainerRef = useRef(null);
   const frameRef = useRef(null);
@@ -434,6 +435,7 @@ export default function BrazilMap3D({
         const lib = await loadMapLibre();
         if (disposed) return;
         if (!lib.Map || (lib.supported && !lib.supported({ failIfMajorPerformanceCaveat: false }))) {
+          onFallback?.();
           throw new Error('Este navegador não disponibiliza WebGL2 para renderizar o mapa 3D.');
         }
         window.__healthdataMapLibre = lib;
@@ -532,6 +534,7 @@ export default function BrazilMap3D({
         });
       } catch (error) {
         if (!disposed) {
+          onFallback?.();
           setGeoError(error.message || 'Não foi possível iniciar o motor de mapas 3D.');
           setLoading(false);
         }
