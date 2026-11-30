@@ -164,7 +164,12 @@ function Territory3DInner({ statesGeojson, data, hasQuery, unitLabel = 'registro
     setSelectedCode(null);
     setHover(null);
     setCamera(current => ({ ...current, zoom: 1, panX: 0, panY: 0, yaw: 0 }));
-    if (municipalCache[uf]) return;
+    if (municipalCache[uf]) {
+      // Ao reutilizar o cache, encerra qualquer estado de carregamento/erro
+      // deixado por uma navegação anterior.
+      setMunicipalState({ loading: false, error: '' });
+      return;
+    }
     setMunicipalState({ loading: true, error: '' });
     try {
       const geo = await getGeoStateMunicipalities(uf);
