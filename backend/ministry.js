@@ -58,7 +58,8 @@ export async function requestWithRetry(url, attempts = 2, options = {}) {
     } catch (error) {
       lastError = error;
       const status = error.response?.status;
-      const retryable = !status || status === 408 || status === 425 || status === 429 || [500, 502, 503, 504].includes(status);
+      const oversized = classifyUpstreamError(error).kind === 'too_large';
+      const retryable = !oversized && (!status || status === 408 || status === 425 || status === 429 || [500, 502, 503, 504].includes(status));
       if (!retryable || attempt === attempts - 1) break;
       const retryAfter = Number(error.response?.headers?.['retry-after']);
       const waitMs = Number.isFinite(retryAfter) && retryAfter > 0
