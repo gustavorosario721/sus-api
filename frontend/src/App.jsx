@@ -700,7 +700,7 @@ function FacilityMap({ rows, full = false, user, onOpenAuth, filters = {}, mapVi
     });
     setMapSaveMessage(error ? 'Não foi possível salvar a visualização na sua conta.' : 'Visualização salva na sua conta.');
   };
-  const fallbackMap = <MapContainer center={[-14.2, -51.9]} zoom={4} minZoom={3} maxZoom={18} scrollWheelZoom preferCanvas>
+  const fallbackMap = <MapContainer center={[-14.2, -51.9]} zoom={4} minZoom={3} maxZoom={18} maxBounds={[[-37, -76], [8, -31]]} maxBoundsViscosity={1} scrollWheelZoom preferCanvas>
     <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
     <MapViewport points={points} />
     <MapControls />
@@ -830,7 +830,7 @@ function EpidemiologicalMap({ rows, indicatorLabel = 'Registros agregados' }) {
     <div className="map-result-heading"><span><MapPinned size={16} /> Distribuição territorial {showMunicipalities ? 'por município' : 'por UF'}</span><div className="map-layer-toggles"><label><input type="checkbox" checked={showMunicipalities} onChange={event => setShowMunicipalities(event.target.checked)} disabled={!municipalityTotals.size} /> Municípios (até 25 da página)</label><label><input type="checkbox" checked={showHeat} onChange={event => setShowHeat(event.target.checked)} disabled={showMunicipalities} /> Intensidade agregada</label></div></div>
       {geoError && <div className="methodology-warning"><AlertCircle size={16} /> Não foi possível carregar as malhas territoriais do IBGE: {geoError}</div>}
     {showMunicipalities && !municipalityGeojson && selectedMunicipalityCodes.length > 0 && <Loading label="Carregando malhas dos municípios da página…" />}
-    {activeGeojson?.features && <div className="map-frame epidemiology-map-frame"><MapContainer center={[-14.2, -51.9]} zoom={showMunicipalities ? 5 : 4} minZoom={3} maxZoom={12} scrollWheelZoom preferCanvas><TileLayer attribution='Malhas territoriais: IBGE · &copy; OpenStreetMap contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />{showMunicipalities ? <GeoJSON data={municipalityGeojson} style={municipalStyle} onEachFeature={onEachMunicipality} /> : <><GeoJSON data={geojson} style={styleFeature} onEachFeature={onEachFeature} /><StateHeatLayer features={geojson.features} totals={totals} maxValue={maxValue} enabled={showHeat} /></>}</MapContainer></div>}
+    {activeGeojson?.features && <div className="map-frame epidemiology-map-frame"><MapContainer center={[-14.2, -51.9]} zoom={showMunicipalities ? 5 : 4} minZoom={3} maxZoom={12} maxBounds={[[-37, -76], [8, -31]]} maxBoundsViscosity={1} scrollWheelZoom preferCanvas><TileLayer attribution='Malhas territoriais: IBGE · &copy; OpenStreetMap contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />{showMunicipalities ? <GeoJSON data={municipalityGeojson} style={municipalStyle} onEachFeature={onEachMunicipality} /> : <><GeoJSON data={geojson} style={styleFeature} onEachFeature={onEachFeature} /><StateHeatLayer features={geojson.features} totals={totals} maxValue={maxValue} enabled={showHeat} /></>}</MapContainer></div>}
     <div className="map-attribution-note">Dados epidemiológicos agregados. {showMunicipalities ? `Mapa limitado aos ${selectedMunicipalityCodes.length} municípios com maiores contagens na página atual; a paginação e os filtros alteram essa seleção.` : 'O mapa estadual agrega municípios por UF.'} Nenhum polígono ou centroide representa localização individual de pacientes. Fonte dos limites territoriais: IBGE; base cartográfica: OpenStreetMap. Valores referem-se somente à página consultada.</div>
     {!rows.length && <div className="empty-state"><Activity size={20} /><b>Consulte uma base epidemiológica para gerar a camada</b></div>}
   </section>;
@@ -871,6 +871,7 @@ function ResourceExplorer({ initialResource, allowedResources, user, onOpenAuth,
   const [error, setError] = useState(null);
   const [saveMessage, setSaveMessage] = useState('');
   const [selectedFacilityId, setSelectedFacilityId] = useState(null);
+  const [map3DFallback, setMap3DFallback] = useState(false);
   const requestController = useRef(null);
   const restoredQueryKey = useRef(null);
   const allowedSet = useMemo(() => new Set(allowedResources || [initialResource]), [allowedResources, initialResource]);
@@ -1046,7 +1047,7 @@ function ResourceExplorer({ initialResource, allowedResources, user, onOpenAuth,
           <div><span className="eyebrow">INTELIGÊNCIA TERRITORIAL</span><h2>Explore a rede de saúde no território</h2><p>Movimente o mapa, aproxime regiões e selecione um estabelecimento para ver seus dados cadastrais.</p></div>
           <span className="map-stage-status"><i /> MapLibre GL JS · IBGE</span>
         </div>
-        <BrazilMap3D mode="facilities" rows={rows} points={rows.map(facilityPoint).filter(Boolean)} full user={user} onOpenAuth={onOpenAuth} filters={{ resource, query: params }} mapViewId={mapViewId} selectedId={selectedFacilityId} onSelectPoint={setSelectedFacilityId} />
+        {map3DFallback ? <FacilityMap rows={rows} full user={user} onOpenAuth={onOpenAuth} filters={{ resource, query: params }} mapViewId={mapViewId} selectedId={selectedFacilityId} onSelectPoint={setSelectedFacilityId} /> : <BrazilMap3D mode="facilities" rows={rows} points={rows.map(facilityPoint).filter(Boolean)} full user={user} onOpenAuth={onOpenAuth} filters={{ resource, query: params }} mapViewId={mapViewId} selectedId={selectedFacilityId} onSelectPoint={setSelectedFacilityId} onFallback={() => setMap3DFallback(true)} />}
       </section>}
       <div className="results-header">
         <div><span className="eyebrow">RESULTADO DA CONSULTA</span><h2>{title}</h2>
@@ -1078,7 +1079,7 @@ function ResourceExplorer({ initialResource, allowedResources, user, onOpenAuth,
           </div>
           {params.id_municip && <button className="btn-outline-custom" onClick={() => { const broader = { ...params }; delete broader.id_municip; run(broader); }} disabled={loadingData}>Consultar sem município</button>}
         </div>}
-        {withMap && isEpidemiological && <BrazilMap3D mode="epidemiology" rows={rows} indicatorLabel={result?.analytics?.measureLabel || 'Registros agregados na página'} />}
+        {withMap && isEpidemiological && (map3DFallback ? <EpidemiologicalMap rows={rows} indicatorLabel={resource} /> : <BrazilMap3D mode="epidemiology" rows={rows} indicatorLabel={result?.analytics?.measureLabel || 'Registros agregados na página'} onFallback={() => setMap3DFallback(true)} />)}
         {withMap && !isEpidemiological && !immersiveMap && <><div className="map-result-heading"><span><MapPinned size={16} /> Estabelecimentos georreferenciados</span><small>{rows.map(facilityPoint).filter(Boolean).length} de {rows.length} registros com coordenadas válidas</small></div><FacilityMap rows={rows} user={user} onOpenAuth={onOpenAuth} filters={{ resource, query: params }} mapViewId={mapViewId} selectedId={selectedFacilityId} onSelectPoint={setSelectedFacilityId} /></>}
         <div className="table-heading"><b>Registros retornados</b><span>{pagination ? `Página ${pagination.page}${pagination.totalRecordsReported !== null ? ` · ${formatNumber(pagination.totalRecordsReported)} registros informados pela fonte` : ''}` : 'Resultado sem paginação documentada'}</span></div>
         <DataTable rows={rows.slice(0, 60)} onRowClick={withMap && !isEpidemiological ? setSelectedFacilityId : undefined} selectedId={selectedFacilityId} />
