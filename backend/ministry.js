@@ -20,8 +20,36 @@ const querySchema = z.record(z.string(), z.string()).superRefine((value, ctx) =>
 const DEFAULT_SWAGGER = 'https://apidadosabertos.saude.gov.br/static/swagger.json';
 const DEFAULT_BASE = 'https://apidadosabertos.saude.gov.br';
 const CACHE_VERSION = 'v3-cnes-root-safe';
+const SWAGGER_CACHE_KEY = 'demas:swagger:v1';
+const SWAGGER_CACHE_TTL_SECONDS = 30 * 60;
+const SWAGGER_MAX_STALE_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 let swaggerPromise;
 let swaggerLoadedAt = 0;
+let swaggerFetchedAt = 0;
+let swaggerSource = 'unverified';
+
+function isSwaggerDocument(spec) {
+  return Boolean(spec && typeof spec === 'object' && spec.paths && typeof spec.paths === 'object');
+}
+
+export function resolveStoredSwaggerCache(cached, now = Date.now()) {
+  const spec = cached?.payload?.spec;
+  const cachedAt = Date.parse(cached?.payload?.cachedAt || '');
+  const age = now - cachedAt;
+  if (!isSwaggerDocument(spec) || !Number.isFinite(cachedAt) || age < 0 || age > SWAGGER_MAX_STALE_AGE_MS) return null;
+  return {
+    spec,
+    stale: !cached.fresh,
+    cachedAt: new Date(cachedAt).toISOString()
+  };
+}
+
+export function getSwaggerCacheState() {
+  return {
+    source: swaggerSource,
+    fetchedAt: swaggerFetchedAt ? new Date(swaggerFetchedAt).toISOString() : null
+  };
+}
 
 function httpClient(timeout) {
   return axios.create({
@@ -54,20 +82,67 @@ export async function requestWithRetry(url, attempts = 2, options = {}) {
 }
 
 export async function getSwagger(force = false) {
-  if (!force && swaggerPromise && Date.now() - swaggerLoadedAt < 30 * 60 * 1000) return swaggerPromise;
-  swaggerPromise = requestWithRetry(process.env.HEALTH_API_SWAGGER_URL || DEFAULT_SWAGGER, 1, { timeout: 9000 })
-    .then(({ data }) => {
-      if (!data || typeof data !== 'object' || !data.paths) throw new Error('O Swagger recebido não possui a estrutura de caminhos esperada.');
+  if (!force && swaggerPromise && (!swaggerLoadedAt || Date.now() - swaggerLoadedAt < SWAGGER_CACHE_TTL_SECONDS * 1000)) {
+    return swaggerPromise;
+  }
+
+  swaggerPromise = (async () => {
+    let storedSwagger = null;
+    if (!force) {
+      const persisted = await readPersistedCache(SWAGGER_CACHE_KEY);
+      storedSwagger = resolveStoredSwaggerCache(persisted);
+      if (storedSwagger && !storedSwagger.stale) {
+        swaggerSource = 'cached';
+        swaggerFetchedAt = Date.parse(storedSwagger.cachedAt);
+        swaggerLoadedAt = Date.now();
+        return storedSwagger.spec;
+      }
+    }
+
+    try {
+      const { data } = await requestWithRetry(
+        process.env.HEALTH_API_SWAGGER_URL || DEFAULT_SWAGGER,
+        2,
+        { timeout: 12000 }
+      );
+      if (!isSwaggerDocument(data)) {
+        throw Object.assign(new Error('O Swagger recebido não possui a estrutura de caminhos esperada.'), { code: 'INVALID_SWAGGER_DOCUMENT' });
+      }
+
+      const cachedAt = new Date().toISOString();
+      swaggerSource = 'online';
+      swaggerFetchedAt = Date.parse(cachedAt);
       swaggerLoadedAt = Date.now();
+      await writePersistedCache(SWAGGER_CACHE_KEY, 'swagger', { spec: data, cachedAt }, SWAGGER_CACHE_TTL_SECONDS);
       return data;
-    })
-    .catch(error => {
-      swaggerPromise = null;
-      throw new Error(`Não foi possível carregar o Swagger oficial: ${error.message}`);
-    });
+    } catch (error) {
+      if (storedSwagger?.stale) {
+        swaggerSource = 'cached_stale';
+        swaggerFetchedAt = Date.parse(storedSwagger.cachedAt);
+        swaggerLoadedAt = Date.now();
+        return storedSwagger.spec;
+      }
+
+      const timeout = ['ECONNABORTED', 'ETIMEDOUT', 'ECONNRESET', 'EAI_AGAIN'].includes(error.code);
+      const publicMessage = timeout
+        ? 'A documentação oficial do Ministério da Saúde demorou para responder. A consulta foi interrompida sem alterar os filtros.'
+        : 'Não foi possível validar os parâmetros da consulta na documentação oficial do Ministério da Saúde. Tente novamente em instantes.';
+      throw Object.assign(new Error(publicMessage), {
+        status: 503,
+        publicMessage,
+        code: timeout ? 'UPSTREAM_SWAGGER_TIMEOUT' : 'UPSTREAM_SWAGGER_UNAVAILABLE',
+        upstreamStatus: error.response?.status
+      });
+    }
+  })().catch(error => {
+    swaggerPromise = null;
+    swaggerLoadedAt = 0;
+    swaggerSource = 'unavailable';
+    throw error;
+  });
+
   return swaggerPromise;
 }
-
 function resolveParameterRef(parameter, spec) {
   if (!parameter?.$ref) return parameter;
   const ref = parameter.$ref.replace(/^#\//, '').split('/');
@@ -136,7 +211,8 @@ export async function getResourceSchema(resourceId) {
     security: operation.security || spec.security || [],
     responseContentType: operation.produces || spec.produces || ['application/json'],
     swaggerVersion: spec.info?.version || null,
-    lastSwaggerCheck: new Date(swaggerLoadedAt).toISOString()
+    swaggerSource,
+    lastSwaggerCheck: swaggerFetchedAt ? new Date(swaggerFetchedAt).toISOString() : null
   };
 }
 
@@ -269,7 +345,7 @@ export async function fetchResource(resourceId, rawParams = {}) {
     const pageParams = new URLSearchParams(queryParams);
     const pagination = buildPageMetadata(sanitized.sourceRecordCount ?? sanitized.records.length, pageParams, schema.pagination, sanitized.totalRecordsReported);
     const payload = {
-      source: { id: resourceId, label: resource.label, endpoint: resource.path, competence: sourceCompetence(resource, parsed.data, response.data), fetchedAt: new Date().toISOString(), referenceNote: resource.dataReference || null },
+      source: { id: resourceId, label: resource.label, endpoint: resource.path, competence: sourceCompetence(resource, parsed.data, response.data), fetchedAt: new Date().toISOString(), referenceNote: resource.dataReference || null, schemaSource: schema.swaggerSource },
       fetchedAt: new Date().toISOString(), elapsedMs: Date.now() - startedAt,
       records: sanitized.records, sourceRecordCount: sanitized.sourceRecordCount ?? sanitized.records.length, totalRecordsReported: sanitized.totalRecordsReported,
       pagination, analytics: buildAnalytics(resourceId, sanitized.records, sanitized.totalRecordsReported),
@@ -317,7 +393,7 @@ export async function getSourceStatus() {
   let resourcesDocumented = 0;
   try {
     const spec = await getSwagger();
-    swagger = 'online';
+    swagger = swaggerSource;
     version = spec.info?.version || null;
     resourcesDocumented = Object.values(spec.paths || {}).reduce((sum, item) => sum + (item.get ? 1 : 0), 0);
   } catch { swagger = 'unavailable'; }
@@ -337,7 +413,8 @@ export async function getSourceStatus() {
   }
   return {
     title: 'API de Dados Abertos — DEMAS', version, resourcesDocumented,
-    swagger, api, apiHttpStatus, apiMessage,
+    swagger, swaggerSource, swaggerFetchedAt: swaggerFetchedAt ? new Date(swaggerFetchedAt).toISOString() : null,
+    api, apiHttpStatus, apiMessage,
     checkedAt, cache: CACHE_VERSION
   };
 }
