@@ -23,6 +23,10 @@ const CACHE_VERSION = 'v3-cnes-root-safe';
 const SWAGGER_CACHE_KEY = 'demas:swagger:v1';
 const SWAGGER_CACHE_TTL_SECONDS = 30 * 60;
 const SWAGGER_MAX_STALE_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+const ARBOVIRUS_FALLBACK_FIELDS = {
+  nu_ano: { type: 'string', description: 'Ano de referência' },
+  id_municip: { type: 'string', description: 'Código IBGE do município' }
+};
 let swaggerPromise;
 let swaggerLoadedAt = 0;
 let swaggerFetchedAt = 0;
@@ -173,6 +177,38 @@ function normalizedParameter(parameter) {
   };
 }
 
+export function buildFallbackResourceSchema(resourceId) {
+  const resource = RESOURCES[resourceId];
+  if (resource?.profile !== 'arbovirus' || !Array.isArray(resource.safeQueryFields)) return null;
+
+  const fields = resource.safeQueryFields.filter(name => Object.hasOwn(ARBOVIRUS_FALLBACK_FIELDS, name));
+  if (!fields.length) return null;
+
+  return {
+    id: resourceId,
+    ...resource,
+    summary: resource.description,
+    operationDescription: 'Esquema de contingência limitado aos filtros explicitamente aprovados para arboviroses. A paginação não é habilitada sem validação da documentação oficial.',
+    parameters: fields.map(name => ({
+      name,
+      in: 'query',
+      required: false,
+      ...ARBOVIRUS_FALLBACK_FIELDS[name],
+      enum: null,
+      format: null,
+      minimum: null,
+      maximum: null,
+      default: null
+    })),
+    pagination: null,
+    security: [],
+    responseContentType: ['application/json'],
+    swaggerVersion: null,
+    swaggerSource: 'fallback_allowlist',
+    lastSwaggerCheck: null
+  };
+}
+
 export async function getResourceSchema(resourceId) {
   const resource = RESOURCES[resourceId];
   if (!resource) {
@@ -180,7 +216,14 @@ export async function getResourceSchema(resourceId) {
     if (restricted) throw Object.assign(new Error(`${restricted.label}: consulta pública bloqueada. ${restricted.reason}`), { status: 403, accessStatus: restricted.status });
     throw Object.assign(new Error('Recurso não reconhecido.'), { status: 404 });
   }
-  const spec = await getSwagger();
+  let spec;
+  try {
+    spec = await getSwagger();
+  } catch (error) {
+    const fallback = buildFallbackResourceSchema(resourceId);
+    if (fallback) return fallback;
+    throw error;
+  }
   const pathItem = spec.paths?.[resource.path];
   const operation = pathItem?.get;
   if (!operation) throw Object.assign(new Error(`A operação GET ${resource.path} não foi encontrada no Swagger atual.`), { status: 503 });
