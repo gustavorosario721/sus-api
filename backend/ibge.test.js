@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { asFeatureCollection, IBGE_UFS, loadBrazilStateGeoJSON } from './ibge.js';
+import { asFeatureCollection, IBGE_UFS, loadBrazilCountryGeoJSON, loadBrazilStateGeoJSON } from './ibge.js';
 
 const feature = (code) => ({
   type: 'Feature',
@@ -68,5 +68,32 @@ test('rejects a municipality-mesh request with an unknown UF code', async () => 
   await assert.rejects(
     () => loadBrazilMunicipalityGeoJSON('99', async () => ({ data: { type: 'FeatureCollection', features: [] } })),
     error => error.code === 'INVALID_STATE_CODE' && error.status === 400
+  );
+});
+test('loads the official national Brazil outline as GeoJSON', async () => {
+  let requestedUrl = '';
+  const data = {
+    type: 'Feature',
+    properties: {},
+    geometry: {
+      type: 'MultiPolygon',
+      coordinates: [[[[ -74, -34 ], [ -34, -34 ], [ -34, 6 ], [ -74, 6 ], [ -74, -34 ]]]]
+    }
+  };
+  const result = await loadBrazilCountryGeoJSON(async url => {
+    requestedUrl = url;
+    return { data };
+  });
+
+  assert.match(requestedUrl, /\/paises\/BR\?formato=application\/vnd\.geo\+json/);
+  assert.equal(result.features.length, 1);
+  assert.equal(result.geography, 'Território nacional do Brasil');
+  assert.equal(result.completeness, 'complete');
+});
+
+test('rejects a country-outline response without polygon geometry', async () => {
+  await assert.rejects(
+    () => loadBrazilCountryGeoJSON(async () => ({ data: { type: 'FeatureCollection', features: [] } })),
+    error => error.code === 'IBGE_COUNTRY_GEO_UNAVAILABLE' && error.status === 502
   );
 });
