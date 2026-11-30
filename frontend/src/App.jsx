@@ -419,7 +419,7 @@ function ErrorPanel({ error, onRetry }) {
     ? 'Revise os filtros selecionados. Datas devem seguir o padrão AAAA-MM-DD; os campos avançados podem ficar vazios.'
     : error?.code === 'UPSTREAM_RATE_LIMIT'
       ? 'Aguarde alguns instantes antes de consultar novamente. Os filtros preenchidos foram mantidos.'
-      : error?.code === 'UPSTREAM_TIMEOUT' || error?.code === 'UPSTREAM_UNAVAILABLE'
+      : error?.code === 'UPSTREAM_TIMEOUT' || error?.code === 'UPSTREAM_UNAVAILABLE' || error?.code === 'UPSTREAM_SWAGGER_TIMEOUT' || error?.code === 'UPSTREAM_SWAGGER_UNAVAILABLE'
         ? 'O serviço oficial pode estar lento ou temporariamente indisponível. Tente novamente sem alterar seus filtros.'
         : error?.code === 'UPSTREAM_RESTRICTED'
           ? 'Este conjunto de dados pode estar com acesso temporariamente limitado pela fonte oficial.'
