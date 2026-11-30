@@ -7,7 +7,7 @@ import { RESOURCES, RESTRICTED_RESOURCES, RESOURCE_GROUPS } from './resources.js
 import { fetchResource, getResourceSchema, getSourceStatus, getResourceCatalog } from './ministry.js';
 import { cacheGet, cacheSet, cacheStats } from './cache.js';
 import { toGeoPoints } from './analytics.js';
-import { IBGE_UFS, loadBrazilMunicipalityGeoJSON, loadBrazilStateGeoJSON } from './ibge.js';
+import { IBGE_UFS, loadBrazilCountryGeoJSON, loadBrazilMunicipalityGeoJSON, loadBrazilStateGeoJSON } from './ibge.js';
 
 const app = express();
 app.disable('x-powered-by');
@@ -158,6 +158,21 @@ app.get('/api/indicadores/vacinacao', async (req, res, next) => {
     const params = getQuery(req);
     delete params.ano;
     res.json(await fetchResource(resource, params));
+  } catch (error) { next(error); }
+});
+
+app.get('/api/geo/brasil', async (_req, res, next) => {
+  const key = 'ibge:malhas-brasil:geojson-minima-v1';
+  const cached = cacheGet(key);
+  if (cached) return res.json({ ...cached, cache: { hit: true } });
+  try {
+    const geojson = await loadBrazilCountryGeoJSON((url, config) => axios.get(url, config));
+    const payload = {
+      ...geojson,
+      reference: 'Contorno nacional oficial do IBGE, qualidade mínima; usado para recortar a área externa do mapa.'
+    };
+    cacheSet(key, payload, 43200);
+    res.json({ ...payload, cache: { hit: false } });
   } catch (error) { next(error); }
 });
 
