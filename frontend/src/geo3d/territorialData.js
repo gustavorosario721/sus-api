@@ -24,7 +24,12 @@ const YEAR_FIELDS = ['nu_ano', 'ano', 'ano_aplicacao'];
 // Mesma regra de contagem usada desde a versão anterior: linhas sem valor
 // numérico contam como um registro. Nunca transformamos ausência em zero.
 function valueOf(row) {
-  return Number(getField(row, VALUE_FIELDS)) || 1;
+  const raw = getField(row, VALUE_FIELDS);
+  if (raw === undefined) return 1;
+  const value = Number(raw);
+  // Zero é uma medida válida; somente valores ausentes ou inválidos usam a
+  // regra de contagem de linhas. Valores negativos não são medidas públicas.
+  return Number.isFinite(value) && value >= 0 ? value : 1;
 }
 
 /**
