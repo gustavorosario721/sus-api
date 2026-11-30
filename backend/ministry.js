@@ -11,6 +11,23 @@ import { classifyApiHttpStatus } from './status.js';
 import { validateParameter } from './validation.js';
 export { describedMaximum, buildPageMetadata } from './pagination.js';
 
+export function classifyUpstreamError(error) {
+  const status = error?.response?.status;
+  const message = String(error?.message || '');
+  const tooLarge = status === 413
+    || error?.code === 'ERR_FR_MAX_BODY_LENGTH_EXCEEDED'
+    || /maxContentLength size of/i.test(message);
+  if (tooLarge) return { code: 'UPSTREAM_RESPONSE_TOO_LARGE', status: 502, kind: 'too_large' };
+  if (status === 400) return { code: 'UPSTREAM_INVALID_FILTER', status: 422, kind: 'invalid_filter' };
+  if (status === 429) return { code: 'UPSTREAM_RATE_LIMIT', status: 503, kind: 'rate_limit' };
+  if (status === 401 || status === 403) return { code: 'UPSTREAM_RESTRICTED', status: 503, kind: 'restricted' };
+  if (['ECONNABORTED', 'ETIMEDOUT'].includes(error?.code)) {
+    return { code: 'UPSTREAM_TIMEOUT', status: 502, kind: 'timeout' };
+  }
+  if (!status) return { code: 'UPSTREAM_CONNECTION_ERROR', status: 502, kind: 'connection' };
+  return { code: 'UPSTREAM_UNAVAILABLE', status: 502, kind: 'unavailable' };
+}
+
 const querySchema = z.record(z.string(), z.string()).superRefine((value, ctx) => {
   if (Object.keys(value).length > 40) ctx.addIssue({ code: 'custom', message: 'Quantidade excessiva de parâmetros.' });
   for (const [key, item] of Object.entries(value)) {
@@ -286,26 +303,26 @@ export async function fetchResource(resourceId, rawParams = {}) {
     const stale = cached?.payload;
     if (stale) return { ...stale, sourceStatus: 'cached_stale', cache: { hit: true, stale: true }, warning: 'A fonte não respondeu. Os dados abaixo vieram de cache e não representam atualização atual.' };
     const status = error.response?.status;
-    const accessStatus = status === 401 || status === 403 ? 'restricted'
-      : status === 429 ? 'limited'
-      : status && status >= 500 ? 'unavailable' : null;
-    const timeout = ['ECONNABORTED', 'ETIMEDOUT'].includes(error.code);
-    const publicMessage = status === 400
+    const classification = classifyUpstreamError(error);
+    const accessStatus = classification.kind === 'restricted' ? 'restricted'
+      : classification.kind === 'rate_limit' ? 'limited'
+        : classification.kind === 'unavailable' ? 'unavailable' : null;
+    const publicMessage = classification.kind === 'invalid_filter'
       ? 'A fonte oficial recusou os filtros informados. Revise os campos e tente novamente.'
-      : status === 401 || status === 403
+      : classification.kind === 'restricted'
         ? 'A fonte oficial restringiu temporariamente o acesso a este conjunto de dados.'
-        : status === 429
+        : classification.kind === 'rate_limit'
           ? 'A fonte oficial recebeu muitas consultas. Aguarde um pouco antes de tentar novamente.'
-          : timeout || !status
-            ? 'A fonte oficial demorou para responder. Tente novamente em instantes; seus filtros foram mantidos.'
-            : 'A fonte oficial está temporariamente indisponível. Tente novamente em instantes.';
-    const errorCode = status === 400 ? 'UPSTREAM_INVALID_FILTER'
-      : status === 429 ? 'UPSTREAM_RATE_LIMIT'
-        : status === 401 || status === 403 ? 'UPSTREAM_RESTRICTED'
-          : timeout || !status ? 'UPSTREAM_TIMEOUT' : 'UPSTREAM_UNAVAILABLE';
+          : classification.kind === 'timeout'
+            ? 'A fonte oficial excedeu o tempo de resposta. Tente novamente em instantes; seus filtros foram mantidos.'
+            : classification.kind === 'too_large'
+              ? 'A resposta da fonte oficial excedeu o tamanho suportado por esta consulta. Reduza o período ou aplique filtros mais específicos.'
+              : classification.kind === 'connection'
+                ? 'Não foi possível estabelecer conexão com a fonte oficial. Tente novamente em instantes.'
+                : 'A fonte oficial está temporariamente indisponível. Tente novamente em instantes.';
     throw Object.assign(new Error(publicMessage), {
-      status: status === 400 ? 422 : status === 401 || status === 403 || status === 429 ? 503 : 502,
-      publicMessage, upstreamStatus: status, accessStatus, code: errorCode
+      status: classification.status,
+      publicMessage, upstreamStatus: status, accessStatus, code: classification.code
     });
   }
 }
