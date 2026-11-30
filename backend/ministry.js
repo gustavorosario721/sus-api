@@ -29,7 +29,7 @@ let swaggerFetchedAt = 0;
 let swaggerSource = 'unverified';
 
 function isSwaggerDocument(spec) {
-  return Boolean(spec && typeof spec === 'object' && spec.paths && typeof spec.paths === 'object');
+  return Boolean(spec && typeof spec === 'object' && !Array.isArray(spec) && spec.paths && typeof spec.paths === 'object' && !Array.isArray(spec.paths));
 }
 
 export function resolveStoredSwaggerCache(cached, now = Date.now()) {
