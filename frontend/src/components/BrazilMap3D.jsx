@@ -181,7 +181,7 @@ function countryOuterRings(collection) {
     for (const polygon of polygons) {
       const ring = closeRing(polygon?.[0]);
       if (!ring) continue;
-      // O anel externo do retângulo mundial é anti-horário; furos devem ser horários.
+      // O anel externo do retângulo é anti-horário; os furos devem ser horários.
       rings.push(ringArea(ring) > 0 ? ring.reverse() : ring);
     }
   }
@@ -189,17 +189,25 @@ function countryOuterRings(collection) {
 }
 
 function createOutsideBrazilMask(country) {
-  const worldRing = [
-    [-180, -85], [180, -85], [180, 85], [-180, 85], [-180, -85]
-  ];
+  const bounds = geometryBounds(country?.features || []);
   const holes = countryOuterRings(country);
-  if (!holes.length) throw new Error('A malha nacional do IBGE não contém polígonos para recortar o mapa.');
+  if (!bounds || !holes.length) throw new Error('A malha nacional do IBGE não contém polígonos para recortar o mapa.');
+  // Retângulo local, fora dos limites máximos da câmera, evita a costura do antimeridiano.
+  const paddingLng = Math.max(9, (bounds[1][0] - bounds[0][0]) * 0.24);
+  const paddingLat = Math.max(8, (bounds[1][1] - bounds[0][1]) * 0.24);
+  const west = bounds[0][0] - paddingLng;
+  const south = bounds[0][1] - paddingLat;
+  const east = bounds[1][0] + paddingLng;
+  const north = bounds[1][1] + paddingLat;
+  const outerRing = [
+    [west, south], [east, south], [east, north], [west, north], [west, south]
+  ];
   return {
     type: 'FeatureCollection',
     features: [{
       type: 'Feature',
       properties: { name: 'Área externa ao Brasil' },
-      geometry: { type: 'Polygon', coordinates: [worldRing, ...holes] }
+      geometry: { type: 'Polygon', coordinates: [outerRing, ...holes] }
     }]
   };
 }
@@ -456,7 +464,7 @@ export default function BrazilMap3D({
       active.setLayoutProperty('municipalities-labels', 'visibility', 'visible');
       setMapStats(stats => ({ ...stats, municipalities: municipal.features.length }));
       const bounds = geometryBounds([feature]);
-      if (bounds) active.fitBounds(bounds, { padding: { top: 70, right: 64, bottom: 70, left: 64 }, duration: 900, maxZoom: 8.2 });
+      if (bounds) active.fitBounds(bounds, { padding: { top: 78, right: 68, bottom: 78, left: 68 }, duration: 900, maxZoom: 7.5, pitch: dimension3D ? 62 : 0, bearing: -12 });
       setMapMessage(municipal.features.length.toLocaleString('pt-BR') + ' municípios carregados do IBGE.');
     } catch (error) {
       if (requestId !== municipalityRequestRef.current) return;
@@ -514,7 +522,7 @@ export default function BrazilMap3D({
     const prefix = selectedState ? 'municipalities' : 'states';
     if (map.getLayer(prefix + '-3d')) map.setLayoutProperty(prefix + '-3d', 'visibility', next ? 'visible' : 'none');
     if (map.getLayer(prefix + '-flat')) map.setLayoutProperty(prefix + '-flat', 'visibility', next ? 'none' : 'visible');
-    map.easeTo({ pitch: next ? 48 : 0, duration: 550 });
+    map.easeTo({ pitch: next ? 62 : 0, duration: 650 });
   }, [is3D, selectedState]);
 
   useEffect(() => {
@@ -627,19 +635,18 @@ export default function BrazilMap3D({
             });
             map.addSource('brazil-country', { type: 'geojson', data: country });
             map.addSource('brazil-outside-mask', { type: 'geojson', data: createOutsideBrazilMask(country) });
-            map.addLayer({
-              id: 'brazil-country-outline',
-              type: 'line',
-              source: 'brazil-country',
-              paint: { 'line-color': '#0b526b', 'line-width': 2.6, 'line-opacity': 1 }
-            });
-            if (mode === 'facilities') addFacilityLayers(map, pointCollection(latestRef.current.points || []));
-            // A máscara é a última camada: oculta tudo fora do contorno oficial do país.
+            // A máscara fica acima das camadas de dados para esconder qualquer feição fora do país.
             map.addLayer({
               id: 'brazil-outside-mask-layer',
               type: 'fill',
               source: 'brazil-outside-mask',
               paint: { 'fill-color': '#cbd7da', 'fill-opacity': 0.98 }
+            });
+            map.addLayer({
+              id: 'brazil-country-outline',
+              type: 'line',
+              source: 'brazil-country',
+              paint: { 'line-color': '#0b526b', 'line-width': 2.8, 'line-opacity': 1 }
             });
             map.fitBounds(countryBounds, {
               padding: { top: 74, right: 74, bottom: 74, left: 74 },
@@ -743,7 +750,7 @@ export default function BrazilMap3D({
         mapRef.current.jumpTo({
           center: [Number(data.center_lng), Number(data.center_lat)],
           zoom: Number(data.zoom) || 3.25,
-          pitch: 48
+          pitch: 62
         });
       });
     return () => { active = false; };
