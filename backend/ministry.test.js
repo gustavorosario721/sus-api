@@ -18,6 +18,7 @@ test('extractRecords does not fabricate records', () => {
 });
 
 import { describedMaximum, buildPageMetadata } from './pagination.js';
+import { classifyUpstreamError } from './ministry.js';
 import { sanitizePublicPayload, normalizeFieldName } from './privacy.js';
 import { buildAnalytics, toGeoPoints } from './analytics.js';
 import { RESOURCES } from './resources.js';
@@ -240,4 +241,20 @@ test('map conversion does not invent zero coordinates when one coordinate is abs
   ]);
   assert.equal(points.length, 1);
   assert.equal(points[0].id, '3');
+});
+
+
+test('upstream errors distinguish timeouts, oversized payloads and connection failures', () => {
+  assert.deepEqual(classifyUpstreamError({ code: 'ECONNABORTED', message: 'timeout' }), {
+    code: 'UPSTREAM_TIMEOUT', status: 502, kind: 'timeout'
+  });
+  assert.deepEqual(classifyUpstreamError({ code: 'ERR_BAD_RESPONSE', message: 'maxContentLength size of 20971520 exceeded' }), {
+    code: 'UPSTREAM_RESPONSE_TOO_LARGE', status: 502, kind: 'too_large'
+  });
+  assert.deepEqual(classifyUpstreamError({ code: 'ENOTFOUND', message: 'getaddrinfo ENOTFOUND api.example' }), {
+    code: 'UPSTREAM_CONNECTION_ERROR', status: 502, kind: 'connection'
+  });
+  assert.deepEqual(classifyUpstreamError({ response: { status: 429 } }), {
+    code: 'UPSTREAM_RATE_LIMIT', status: 503, kind: 'rate_limit'
+  });
 });
