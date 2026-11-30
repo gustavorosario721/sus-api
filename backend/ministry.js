@@ -209,6 +209,24 @@ function stableQueryString(params) {
   return sorted.toString();
 }
 
+export function resolveResourceQueryParameter(resource, parameters, name) {
+  const documented = parameters.find(parameter => parameter.in === 'query' && parameter.name === name);
+  if (documented) return documented;
+
+  // A API de arboviroses aceita estes filtros, embora algumas versões do
+  // Swagger não os publiquem. A allowlist vem do cadastro interno do recurso;
+  // nenhum outro parâmetro deixa de passar pela validação documental.
+  if (resource?.profile !== 'arbovirus' || !resource.safeQueryFields?.includes(name)) return null;
+
+  if (name === 'nu_ano') {
+    return { name, in: 'query', type: 'integer', minimum: 1900, maximum: 9999, description: 'Ano de referência (AAAA)' };
+  }
+  if (name === 'id_municip') {
+    return { name, in: 'query', type: 'integer', minimum: 1000000, maximum: 9999999, description: 'Código IBGE do município (7 dígitos)' };
+  }
+  return null;
+}
+
 export async function fetchResource(resourceId, rawParams = {}) {
   const parsed = querySchema.safeParse(rawParams);
   if (!parsed.success) throw Object.assign(new Error('Parâmetros de consulta inválidos.'), { status: 400 });
@@ -226,7 +244,7 @@ export async function fetchResource(resourceId, rawParams = {}) {
 
   for (const [name, value] of Object.entries(parsed.data)) {
     if (!String(value).trim()) continue;
-    const parameter = allowed.get(`query:${name}`) || allowed.get(`path:${name}`);
+    const parameter = resolveResourceQueryParameter(resource, schema.parameters, name) || allowed.get(`path:${name}`);
     if (!parameter) {
       const supported = schema.parameters.filter(item => item.in === 'query' || item.in === 'path').map(item => item.name);
       throw Object.assign(new Error(`Parâmetro "${name}" não documentado para este endpoint. Parâmetros aceitos: ${supported.join(', ') || 'nenhum'}.`), { status: 400, supportedParameters: supported });
