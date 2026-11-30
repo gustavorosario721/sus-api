@@ -7,7 +7,7 @@ import { RESOURCES, RESTRICTED_RESOURCES, RESOURCE_GROUPS } from './resources.js
 import { fetchResource, getResourceSchema, getSourceStatus, getResourceCatalog } from './ministry.js';
 import { cacheGet, cacheSet, cacheStats } from './cache.js';
 import { toGeoPoints } from './analytics.js';
-import { loadBrazilStateGeoJSON } from './ibge.js';
+import { IBGE_UFS, loadBrazilMunicipalityGeoJSON, loadBrazilStateGeoJSON } from './ibge.js';
 
 const app = express();
 app.disable('x-powered-by');
@@ -174,6 +174,29 @@ app.get('/api/geo/estados', async (_req, res, next) => {
       reference: 'Malhas oficiais do IBGE, qualidade mínima; geometrias agregadas por Unidade da Federação.'
     };
     cacheSet(key, payload, 43200);
+    res.json({ ...payload, cache: { hit: false } });
+  } catch (error) { next(error); }
+});
+
+app.get('/api/geo/municipios/uf/:uf', async (req, res, next) => {
+  try {
+    const stateId = String(req.params.uf || '').trim();
+    if (!IBGE_UFS.some(state => state.id === stateId)) {
+      throw Object.assign(new Error('Informe um código IBGE de UF válido.'), { status: 400, code: 'INVALID_STATE_CODE' });
+    }
+    const cacheKey = `ibge:malhas:municipios-uf:v1:${stateId}`;
+    const cached = cacheGet(cacheKey);
+    if (cached) return res.json({ ...cached, cache: { hit: true } });
+
+    const geojson = await loadBrazilMunicipalityGeoJSON(
+      stateId,
+      (url, config) => axios.get(url, config)
+    );
+    const payload = {
+      ...geojson,
+      reference: 'Malhas oficiais do IBGE, qualidade mínima; todos os municípios da UF selecionada.'
+    };
+    cacheSet(cacheKey, payload, 86400);
     res.json({ ...payload, cache: { hit: false } });
   } catch (error) { next(error); }
 });
