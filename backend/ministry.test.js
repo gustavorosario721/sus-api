@@ -241,3 +241,45 @@ test('map conversion does not invent zero coordinates when one coordinate is abs
   assert.equal(points.length, 1);
   assert.equal(points[0].id, '3');
 });
+
+
+import { resolveStoredSwaggerCache } from './ministry.js';
+
+test('Swagger cache accepts a recent validated document', () => {
+  const now = Date.parse('2026-11-30T18:00:00.000Z');
+  const spec = { openapi: '3.0.0', paths: { '/arboviroses/dengue': { get: {} } } };
+  const cached = resolveStoredSwaggerCache({
+    payload: { spec, cachedAt: new Date(now - 10 * 60 * 1000).toISOString() },
+    fresh: true
+  }, now);
+  assert.equal(cached?.stale, false);
+  assert.equal(cached?.spec, spec);
+});
+
+test('Swagger cache uses a validated copy as stale fallback for up to seven days', () => {
+  const now = Date.parse('2026-11-30T18:00:00.000Z');
+  const spec = { openapi: '3.0.0', paths: { '/arboviroses/dengue': { get: {} } } };
+  const cached = resolveStoredSwaggerCache({
+    payload: { spec, cachedAt: new Date(now - 3 * 24 * 60 * 60 * 1000).toISOString() },
+    fresh: false
+  }, now);
+  assert.equal(cached?.stale, true);
+  assert.equal(cached?.spec, spec);
+});
+
+test('Swagger cache rejects expired or malformed documents', () => {
+  const now = Date.parse('2026-11-30T18:00:00.000Z');
+  const expired = resolveStoredSwaggerCache({
+    payload: {
+      spec: { openapi: '3.0.0', paths: { '/arboviroses/dengue': { get: {} } } },
+      cachedAt: new Date(now - 8 * 24 * 60 * 60 * 1000).toISOString()
+    },
+    fresh: false
+  }, now);
+  const malformed = resolveStoredSwaggerCache({
+    payload: { spec: { openapi: '3.0.0', paths: [] }, cachedAt: new Date(now).toISOString() },
+    fresh: true
+  }, now);
+  assert.equal(expired, null);
+  assert.equal(malformed, null);
+});
