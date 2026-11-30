@@ -238,7 +238,7 @@ app.get('/api/geo/municipios', async (req, res, next) => {
     const cached = cacheGet(cacheKey);
     if (cached) return res.json({ ...cached, cache: { hit: true } });
 
-    const features = [];
+    const rawFeatures = [];
     const failures = [];
     let cursor = 0;
     const workers = Array.from({ length: Math.min(5, codes.length) }, async () => {
@@ -248,13 +248,27 @@ app.get('/api/geo/municipios', async (req, res, next) => {
           const url = `https://servicodados.ibge.gov.br/api/v3/malhas/municipios/${code}?formato=application/vnd.geo+json&qualidade=minima`;
           const response = await axios.get(url, { timeout: 12000, headers: { Accept: 'application/geo+json, application/json' }, maxContentLength: 2 * 1024 * 1024 });
           const data = response.data;
-          if (data?.type === 'FeatureCollection' && Array.isArray(data.features)) features.push(...data.features);
-          else if (data?.type === 'Feature') features.push(data);
+          if (data?.type === 'FeatureCollection' && Array.isArray(data.features)) rawFeatures.push(...data.features);
+          else if (data?.type === 'Feature') rawFeatures.push(data);
           else failures.push(code);
         } catch { failures.push(code); }
       }
     });
     await Promise.all(workers);
+
+    // Complementa os nomes por UF em lote e padroniza os códigos das feições,
+    // assim o mapa recebe a mesma estrutura da rota de malhas por estado.
+    const ufCodes = [...new Set(codes.map(code => code.slice(0, 2)))];
+    const nameResults = await Promise.allSettled(ufCodes.map(uf =>
+      axios.get(municipalNamesUrl(uf), { timeout: 10000, headers: { Accept: 'application/json' } })
+    ));
+    const namesById = new Map();
+    for (const result of nameResults) {
+      if (result.status === 'fulfilled') {
+        for (const [code, name] of namesFromLocalidades(result.value.data)) namesById.set(code, name);
+      }
+    }
+    const features = normalizeMunicipalityCollection({ type: 'FeatureCollection', features: rawFeatures }, namesById).features;
     const payload = {
       type: 'FeatureCollection', features,
       source: 'IBGE — API de Malhas Geográficas',
