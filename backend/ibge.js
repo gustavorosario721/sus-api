@@ -97,3 +97,54 @@ export async function loadBrazilStateGeoJSON(get) {
     missingStates
   };
 }
+
+/**
+ * Carrega todos os municípios de uma UF em uma única malha oficial do IBGE.
+ * A geometria é buscada sob demanda (somente após a seleção do estado).
+ */
+export async function loadBrazilMunicipalityGeoJSON(stateId, get) {
+  const state = IBGE_UFS.find(item => item.id === String(stateId));
+  if (!state) {
+    throw Object.assign(new Error('Código IBGE de UF inválido.'), {
+      status: 400,
+      code: 'INVALID_STATE_CODE'
+    });
+  }
+
+  const url = `${IBGE_BASE}/estados/${state.id}?intrarregiao=municipio&formato=application/vnd.geo+json&qualidade=minima`;
+  const response = await get(url, {
+    timeout: 20000,
+    headers: { Accept: 'application/geo+json, application/json' },
+    maxContentLength: 12 * 1024 * 1024
+  });
+  const collection = asFeatureCollection(response?.data);
+  if (!collection.features.length) {
+    throw Object.assign(new Error(`O IBGE não retornou a malha municipal de ${state.sigla}.`), {
+      status: 502,
+      upstreamStatus: 502,
+      code: 'IBGE_MUNICIPAL_GEO_UNAVAILABLE'
+    });
+  }
+
+  const features = collection.features.map(feature => {
+    const properties = { ...(feature.properties || {}) };
+    const rawCode = properties.codarea ?? properties.CD_MUN ?? properties.cd_mun ?? feature.id;
+    const code = String(rawCode ?? '').replace(/\\D/g, '');
+    if (code.length === 7 && !properties.codarea) properties.codarea = code;
+    if (!properties.nome) {
+      properties.nome = properties.NM_MUN ?? properties.name ?? properties.NM_MUNICIP ?? `Município ${code}`;
+    }
+    return { ...feature, properties };
+  });
+
+  return {
+    type: 'FeatureCollection',
+    features,
+    source: 'IBGE — API de Malhas Geográficas',
+    geography: 'Municípios da Unidade da Federação',
+    stateCode: state.id,
+    stateAbbreviation: state.sigla,
+    returnedFeatures: features.length,
+    completeness: 'complete'
+  };
+}
