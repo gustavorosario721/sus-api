@@ -243,7 +243,7 @@ test('map conversion does not invent zero coordinates when one coordinate is abs
 });
 
 
-import { resolveStoredSwaggerCache } from './ministry.js';
+import { resolveStoredSwaggerCache, buildFallbackResourceSchema } from './ministry.js';
 
 test('Swagger cache accepts a recent validated document', () => {
   const now = Date.parse('2026-11-30T18:00:00.000Z');
@@ -282,4 +282,21 @@ test('Swagger cache rejects expired or malformed documents', () => {
   }, now);
   assert.equal(expired, null);
   assert.equal(malformed, null);
+});
+
+
+test('arbovirus fallback exposes only the two explicitly approved filters', () => {
+  for (const resourceId of ['dengue', 'zika', 'chikungunya']) {
+    const schema = buildFallbackResourceSchema(resourceId);
+    assert.ok(schema, `fallback should exist for ${resourceId}`);
+    assert.deepEqual(schema.parameters.map(parameter => parameter.name), ['nu_ano', 'id_municip']);
+    assert.equal(schema.pagination, null);
+    assert.equal(schema.swaggerSource, 'fallback_allowlist');
+  }
+});
+
+test('arbovirus fallback is not available for unrelated or restricted resources', () => {
+  assert.equal(buildFallbackResourceSchema('cnesEstablishments'), null);
+  assert.equal(buildFallbackResourceSchema('yellowFever'), null);
+  assert.equal(buildFallbackResourceSchema('unknownResource'), null);
 });
