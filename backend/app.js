@@ -8,6 +8,9 @@ import { fetchResource, getResourceSchema, getSourceStatus, getResourceCatalog }
 import { cacheGet, cacheSet, cacheStats } from './cache.js';
 import { toGeoPoints } from './analytics.js';
 import { loadBrazilStateGeoJSON } from './ibge.js';
+import {
+  isValidUfCode, municipalMeshUrl, municipalNamesUrl, namesFromLocalidades, normalizeMunicipalityCollection
+} from './geoMunicipal.js';
 
 const app = express();
 app.disable('x-powered-by');
@@ -174,6 +177,52 @@ app.get('/api/geo/estados', async (_req, res, next) => {
       reference: 'Malhas oficiais do IBGE, qualidade mínima; geometrias agregadas por Unidade da Federação.'
     };
     cacheSet(key, payload, 43200);
+    res.json({ ...payload, cache: { hit: false } });
+  } catch (error) { next(error); }
+});
+
+// Malhas municipais de uma UF (IBGE). Diferente de /api/geo/municipios, não exige
+// lista de códigos: retorna todos os municípios da UF, com cache de 24 horas.
+app.get('/api/geo/estados/:uf/municipios', async (req, res, next) => {
+  try {
+    const uf = String(req.params.uf || '');
+    if (!isValidUfCode(uf)) {
+      throw Object.assign(new Error('Informe um código IBGE de UF válido, com 2 dígitos.'), { status: 400 });
+    }
+    const cacheKey = `ibge:malhas:uf:${uf}:municipios:v1`;
+    const cached = cacheGet(cacheKey);
+    if (cached) return res.json({ ...cached, cache: { hit: true } });
+
+    const headers = { Accept: 'application/geo+json, application/json' };
+    const [meshResult, namesResult] = await Promise.allSettled([
+      axios.get(municipalMeshUrl(uf), { timeout: 15000, headers, maxContentLength: 12 * 1024 * 1024 }),
+      axios.get(municipalNamesUrl(uf), { timeout: 10000, headers: { Accept: 'application/json' } })
+    ]);
+
+    if (meshResult.status !== 'fulfilled') {
+      throw Object.assign(new Error('O serviço de malhas do IBGE não respondeu para esta Unidade da Federação.'), {
+        status: 502, upstreamStatus: 502, code: 'IBGE_GEO_UNAVAILABLE'
+      });
+    }
+    const namesById = namesResult.status === 'fulfilled' ? namesFromLocalidades(namesResult.value.data) : new Map();
+    const collection = normalizeMunicipalityCollection(meshResult.value.data, namesById);
+    if (!collection.features.length) {
+      throw Object.assign(new Error('O IBGE não retornou malhas municipais para esta Unidade da Federação.'), {
+        status: 502, upstreamStatus: 502, code: 'IBGE_GEO_UNAVAILABLE'
+      });
+    }
+
+    const payload = {
+      ...collection,
+      uf,
+      source: 'IBGE — API de Malhas Geográficas',
+      namesSource: namesResult.status === 'fulfilled' ? 'IBGE — Localidades' : null,
+      geography: 'Municípios da Unidade da Federação',
+      returnedFeatures: collection.features.length,
+      namedFeatures: collection.features.filter(feature => feature.properties.nome).length,
+      reference: 'Malhas oficiais do IBGE, qualidade mínima, com código IBGE de 7 dígitos.'
+    };
+    cacheSet(cacheKey, payload, 86400);
     res.json({ ...payload, cache: { hit: false } });
   } catch (error) { next(error); }
 });

@@ -23,6 +23,9 @@ import {
   getGeoStates, getGeoMunicipalities
 } from './api';
 import { supabase, authReady } from './supabase';
+import Territory3DMap from './geo3d/Territory3DMap.jsx';
+import { aggregateTerritorialTotals, getField } from './geo3d/territorialData.js';
+import { stateCodeFromFeature } from './geo3d/territories.js';
 import { buildSafeCsv } from '../../shared/csv.js';
 
 const navItems = [
@@ -46,17 +49,6 @@ function formatNumber(value) {
 }
 function recordsFrom(result) {
   return Array.isArray(result?.records) ? result.records : [];
-}
-function getField(row, candidates) {
-  if (!row || typeof row !== 'object') return undefined;
-  const entries = Object.entries(row);
-  for (const wanted of candidates) {
-    const exact = row[wanted];
-    if (exact !== undefined && exact !== null && exact !== '') return exact;
-    const found = entries.find(([key]) => key.toLowerCase() === wanted.toLowerCase());
-    if (found && found[1] !== undefined && found[1] !== null && found[1] !== '') return found[1];
-  }
-  return undefined;
 }
 function numericCoordinate(value) {
   if (value === null || value === undefined || value === '') return null;
@@ -731,22 +723,14 @@ function FacilityMap({ rows, full = false, user, onOpenAuth, filters = {}, mapVi
   </>;
 }
 
-const UF_CODES = {
-  RO: '11', AC: '12', AM: '13', RR: '14', PA: '15', AP: '16', TO: '17',
-  MA: '21', PI: '22', CE: '23', RN: '24', PB: '25', PE: '26', AL: '27',
-  SE: '28', BA: '29', MG: '31', ES: '32', RJ: '33', SP: '35', PR: '41',
-  SC: '42', RS: '43', MS: '50', MT: '51', GO: '52', DF: '53'
-};
-
-function stateCodeFromFeature(feature) {
-  const properties = feature?.properties || {};
-  const raw = properties.codarea ?? properties.CD_UF ?? properties.cd_uf ?? feature?.id ?? properties.id;
-  const digits = String(raw ?? '').replace(/\D/g, '');
-  return digits ? digits.slice(-2).padStart(2, '0') : null;
-}
-
-function EpidemiologicalMap({ rows, indicatorLabel = 'Registros agregados' }) {
+function EpidemiologicalMap({ rows, indicatorLabel = 'Registros agregados', unitLabel = 'registros na página', context = {} }) {
   const [geojson, setGeojson] = useState(null);
+  const [view, setView] = useState('3d');
+  const [renderNotice, setRenderNotice] = useState('');
+  const handleRenderFailure = useCallback(error => {
+    setView('2d');
+    setRenderNotice(`O mapa 3D não pôde ser exibido${error?.message ? ` (${error.message})` : ''}. A visão 2D foi carregada.`);
+  }, []);
   const [municipalityGeojson, setMunicipalityGeojson] = useState(null);
   const [geoError, setGeoError] = useState('');
   const [showHeat, setShowHeat] = useState(true);
@@ -756,30 +740,10 @@ function EpidemiologicalMap({ rows, indicatorLabel = 'Registros agregados' }) {
     getGeoStates().then(data => { if (active) setGeojson(data); }).catch(error => { if (active) setGeoError(error.message); });
     return () => { active = false; };
   }, []);
-  const totals = useMemo(() => {
-    const map = new Map();
-    for (const row of rows) {
-      const raw = getField(row, ['id_municip', 'id_municipio', 'co_ibge', 'codigo_municipio']);
-      const digits = String(raw ?? '').replace(/\D/g, '');
-      const uf = getField(row, ['sg_uf', 'uf']);
-      const code = digits.length === 7 ? digits.slice(0, 2) : UF_CODES[String(uf || '').toUpperCase()] || (/^\d+$/.test(String(uf || '')) ? String(uf).padStart(2, '0') : null);
-      if (!code) continue;
-      const value = Number(getField(row, ['registros_na_pagina', 'doses_aplicadas'])) || 1;
-      map.set(code, (map.get(code) || 0) + value);
-    }
-    return map;
-  }, [rows]);
-  const municipalityTotals = useMemo(() => {
-    const map = new Map();
-    for (const row of rows) {
-      const raw = getField(row, ['id_municip', 'id_municipio', 'co_ibge', 'codigo_municipio']);
-      const code = String(raw ?? '').replace(/\D/g, '');
-      if (code.length !== 7) continue;
-      const value = Number(getField(row, ['registros_na_pagina', 'doses_aplicadas'])) || 1;
-      map.set(code, (map.get(code) || 0) + value);
-    }
-    return map;
-  }, [rows]);
+  // Agregação compartilhada com o mapa 3D: mesmas regras de UF, município e contagem.
+  const aggregated = useMemo(() => aggregateTerritorialTotals(rows), [rows]);
+  const totals = aggregated.byUf;
+  const municipalityTotals = aggregated.byMunicipality;
   const selectedMunicipalityCodes = useMemo(() => [...municipalityTotals.entries()]
     .sort((a, b) => b[1] - a[1]).slice(0, 25).map(([code]) => code), [municipalityTotals]);
   useEffect(() => {
@@ -825,8 +789,15 @@ function EpidemiologicalMap({ rows, indicatorLabel = 'Registros agregados' }) {
     layer.bindPopup(popup);
   };
   const activeGeojson = showMunicipalities ? municipalityGeojson : geojson;
+  if (view === '3d') return <section className="epidemiology-map-card">
+    <div className="map-result-heading"><span><MapPinned size={16} /> Distribuição territorial em 3D · Brasil e UFs</span><div className="map-view-switch" role="group" aria-label="Modo de visualização do mapa"><button type="button" className="active" aria-pressed="true">3D</button><button type="button" aria-pressed="false" onClick={() => setView('2d')}>2D</button></div></div>
+    {renderNotice && <div className="methodology-warning"><AlertCircle size={16} /> {renderNotice}</div>}
+    {geoError && <div className="methodology-warning"><AlertCircle size={16} /> Não foi possível carregar as malhas territoriais do IBGE: {geoError}</div>}
+    <Territory3DMap statesGeojson={geojson} data={aggregated} hasQuery unitLabel={unitLabel} context={context} onRenderFailure={handleRenderFailure} />
+  </section>;
   return <section className="epidemiology-map-card">
-    <div className="map-result-heading"><span><MapPinned size={16} /> Distribuição territorial {showMunicipalities ? 'por município' : 'por UF'}</span><div className="map-layer-toggles"><label><input type="checkbox" checked={showMunicipalities} onChange={event => setShowMunicipalities(event.target.checked)} disabled={!municipalityTotals.size} /> Municípios (até 25 da página)</label><label><input type="checkbox" checked={showHeat} onChange={event => setShowHeat(event.target.checked)} disabled={showMunicipalities} /> Intensidade agregada</label></div></div>
+    {renderNotice && <div className="methodology-warning"><AlertCircle size={16} /> {renderNotice}</div>}
+    <div className="map-result-heading"><span><MapPinned size={16} /> Distribuição territorial {showMunicipalities ? 'por município' : 'por UF'}</span><div className="map-view-switch" role="group" aria-label="Modo de visualização do mapa"><button type="button" aria-pressed="false" onClick={() => setView('3d')}>3D</button><button type="button" className="active" aria-pressed="true">2D</button></div><div className="map-layer-toggles"><label><input type="checkbox" checked={showMunicipalities} onChange={event => setShowMunicipalities(event.target.checked)} disabled={!municipalityTotals.size} /> Municípios (até 25 da página)</label><label><input type="checkbox" checked={showHeat} onChange={event => setShowHeat(event.target.checked)} disabled={showMunicipalities} /> Intensidade agregada</label></div></div>
       {geoError && <div className="methodology-warning"><AlertCircle size={16} /> Não foi possível carregar as malhas territoriais do IBGE: {geoError}</div>}
     {showMunicipalities && !municipalityGeojson && selectedMunicipalityCodes.length > 0 && <Loading label="Carregando malhas dos municípios da página…" />}
     {activeGeojson?.features && <div className="map-frame epidemiology-map-frame"><MapContainer center={[-14.2, -51.9]} zoom={showMunicipalities ? 5 : 4} minZoom={3} maxZoom={12} scrollWheelZoom preferCanvas><TileLayer attribution='Malhas territoriais: IBGE · &copy; OpenStreetMap contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />{showMunicipalities ? <GeoJSON data={municipalityGeojson} style={municipalStyle} onEachFeature={onEachMunicipality} /> : <><GeoJSON data={geojson} style={styleFeature} onEachFeature={onEachFeature} /><StateHeatLayer features={geojson.features} totals={totals} maxValue={maxValue} enabled={showHeat} /></>}</MapContainer></div>}
@@ -870,6 +841,7 @@ function ResourceExplorer({ initialResource, allowedResources, user, onOpenAuth,
   const [error, setError] = useState(null);
   const [saveMessage, setSaveMessage] = useState('');
   const [selectedFacilityId, setSelectedFacilityId] = useState(null);
+  const [resultFilters, setResultFilters] = useState({});
   const requestController = useRef(null);
   const restoredQueryKey = useRef(null);
   const allowedSet = useMemo(() => new Set(allowedResources || [initialResource]), [allowedResources, initialResource]);
@@ -936,6 +908,7 @@ function ResourceExplorer({ initialResource, allowedResources, user, onOpenAuth,
       const data = await getResourceData(resource, cleanFilters, { signal: controller.signal });
       if (controller.signal.aborted) return;
       setResult(data);
+      setResultFilters(cleanFilters);
       if (user && supabase) {
         const { error: historyError } = await supabase.from('search_history').insert({ user_id: user.id, source_key: resource, filters: cleanFilters, result_count: data.records?.length || 0 });
         if (historyError) setSaveMessage('Consulta concluída, mas não foi possível registrar no histórico da conta.');
@@ -1077,7 +1050,19 @@ function ResourceExplorer({ initialResource, allowedResources, user, onOpenAuth,
           </div>
           {params.id_municip && <button className="btn-outline-custom" onClick={() => { const broader = { ...params }; delete broader.id_municip; run(broader); }} disabled={loadingData}>Consultar sem município</button>}
         </div>}
-        {withMap && isEpidemiological && <EpidemiologicalMap rows={rows} indicatorLabel={resource} />}
+        {withMap && isEpidemiological && <EpidemiologicalMap
+          rows={rows}
+          indicatorLabel={resource}
+          unitLabel="registros de notificação na página"
+          context={{
+            sourceLabel: source?.label || resource,
+            endpoint: source?.endpoint,
+            competence: source?.competence,
+            fetchedAt: result?.fetchedAt,
+            privacyNote: result?.privacy?.note,
+            filters: Object.entries(resultFilters).map(([name, value]) => `${PARAMETER_LABELS[name] || name}: ${value}`)
+          }}
+        />}
         {withMap && !isEpidemiological && !immersiveMap && <><div className="map-result-heading"><span><MapPinned size={16} /> Estabelecimentos georreferenciados</span><small>{rows.map(facilityPoint).filter(Boolean).length} de {rows.length} registros com coordenadas válidas</small></div><FacilityMap rows={rows} user={user} onOpenAuth={onOpenAuth} filters={{ resource, query: params }} mapViewId={mapViewId} selectedId={selectedFacilityId} onSelectPoint={setSelectedFacilityId} /></>}
         <div className="table-heading"><b>Registros retornados</b><span>{pagination ? `Página ${pagination.page}${pagination.totalRecordsReported !== null ? ` · ${formatNumber(pagination.totalRecordsReported)} registros informados pela fonte` : ''}` : 'Resultado sem paginação documentada'}</span></div>
         <DataTable rows={rows.slice(0, 60)} onRowClick={withMap && !isEpidemiological ? setSelectedFacilityId : undefined} selectedId={selectedFacilityId} />

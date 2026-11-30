@@ -720,3 +720,68 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 .auth-gate-status b{font:700 17px Manrope,sans-serif}
 .auth-gate-status small{max-width:360px;color:var(--muted);font-size:11px;line-height:1.6}
 @media(max-width:520px){.auth-gate-screen{padding:14px}.auth-gate-screen .dialog-backdrop{min-height:calc(100vh - 28px)}.auth-gate-screen .auth-dialog{padding:22px}}
+
+/* ============================================================
+   MAPA TERRITORIAL 3D · visão de glass dashboard
+   Canvas 2D com projeção própria; sem dependências externas.
+   ============================================================ */
+.map-view-switch{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--glass-surface,var(--surface));margin-left:auto;margin-right:10px}
+.map-view-switch button{border:0;background:transparent;color:var(--muted);font-size:10px;font-weight:700;padding:6px 12px;cursor:pointer;min-height:30px}
+.map-view-switch button.active{background:var(--blue);color:#fff}
+.map-view-switch button:focus-visible,.territory3d button:focus-visible,.territory3d select:focus-visible,.territory3d-canvas:focus-visible{outline:2px solid #3fb7cb;outline-offset:2px}
+
+.territory3d{display:flex;flex-direction:column;gap:12px}
+.territory3d-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.territory3d-breadcrumb{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--muted)}
+.territory3d-breadcrumb b{color:var(--text);font-weight:700}
+.territory3d-crumb{border:0;background:transparent;color:var(--blue);font-weight:700;font-size:11px;padding:4px 6px;border-radius:6px;cursor:pointer}
+.territory3d-crumb:disabled{color:var(--text);cursor:default}
+.territory3d-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.territory3d-select{display:flex;align-items:center;gap:6px;font-size:9px;color:var(--muted);font-weight:650;margin:0}
+.territory3d-select select{border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--text);font-size:10px;padding:6px 8px;min-height:34px}
+.territory3d-iconbtn,.territory3d-textbtn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);background:var(--glass-surface,var(--surface));color:var(--text);border-radius:8px;min-height:34px;padding:6px 10px;font-size:10px;font-weight:650;cursor:pointer;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.territory3d-iconbtn{width:34px;padding:0}
+.territory3d-iconbtn:hover,.territory3d-textbtn:hover{background:var(--surface-2);color:var(--blue)}
+
+.territory3d-body{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:14px;align-items:start}
+.territory3d-stage{position:relative;min-width:0;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--glass-surface,var(--surface));box-shadow:0 18px 50px rgba(18,62,86,.13),inset 0 1px rgba(255,255,255,.5)}
+.territory3d-canvas{display:block;max-width:100%;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.territory3d-canvas:active{cursor:grabbing}
+.territory3d-tooltip{position:absolute;pointer-events:none;z-index:5;display:flex;flex-direction:column;gap:2px;min-width:150px;max-width:220px;padding:8px 10px;border-radius:9px;background:rgba(12,29,53,.9);color:#eef6fa;font-size:10px;box-shadow:0 10px 26px rgba(0,0,0,.24);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.territory3d-tooltip span{color:#bcd6e0;font-size:9px}
+.territory3d-overlay{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;max-width:90%;padding:12px 16px;border-radius:12px;background:rgba(255,255,255,.88);color:#31495b;font-size:10px;box-shadow:0 8px 24px rgba(0,0,0,.12);z-index:6}
+.territory3d-overlay-error{color:#9b4a3f;border:1px solid rgba(193,92,75,.25)}
+.territory3d-hint{position:absolute;left:12px;bottom:10px;right:12px;font-size:8px;color:var(--muted);background:var(--glass-surface,rgba(255,255,255,.7));border-radius:6px;padding:5px 8px;pointer-events:none;line-height:1.5}
+
+.territory3d-side{display:flex;flex-direction:column;gap:12px;min-width:0}
+.territory3d-legend,.territory3d-detail{padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--glass-surface,var(--surface));backdrop-filter:blur(16px) saturate(140%);-webkit-backdrop-filter:blur(16px) saturate(140%)}
+.territory3d-legend h3,.territory3d-detail h3{font-family:Manrope,sans-serif;font-size:12px;margin:0 0 10px;color:var(--text)}
+.territory3d-legend-row{display:flex;align-items:center;gap:8px;font-size:9px;color:var(--text);margin:6px 0}
+.territory3d-legend-row i{width:14px;height:14px;border-radius:4px;flex:none;border:1px solid rgba(0,0,0,.08)}
+.territory3d-legend-row small{margin-left:auto;color:var(--muted);font-size:8px;white-space:nowrap}
+.territory3d-legend-note{font-size:8.5px;line-height:1.55;color:var(--muted);margin:8px 0 0}
+.territory3d-detail dl{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;margin:0;font-size:9px}
+.territory3d-detail dt{color:var(--muted);font-weight:650}
+.territory3d-detail dd{margin:0;color:var(--text);overflow-wrap:anywhere}
+.territory3d-table{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--surface)}
+.territory3d-table summary{cursor:pointer;font-size:10px;font-weight:700;color:var(--blue)}
+.territory3d-table .data-table-wrap{margin-top:10px;max-height:320px}
+.territory3d-table .row-selected td{background:rgba(23,123,148,.14)}
+
+:root[data-theme="dark"] .territory3d-stage{background:rgba(17,42,61,.6);box-shadow:0 18px 50px rgba(0,0,0,.3),inset 0 1px rgba(255,255,255,.08)}
+:root[data-theme="dark"] .territory3d-overlay{background:rgba(20,34,50,.92);color:#d6e1eb}
+:root[data-theme="dark"] .territory3d-overlay-error{color:#f0b1a6}
+:root[data-theme="dark"] .territory3d-hint{background:rgba(20,34,50,.8);color:#b8c8d6}
+
+@media(max-width:1000px){.territory3d-body{grid-template-columns:1fr}.territory3d-side{display:grid;grid-template-columns:1fr 1fr}}
+@media(max-width:680px){
+  .territory3d-side{grid-template-columns:1fr}
+  .territory3d-controls{width:100%;justify-content:flex-start}
+  .territory3d-textbtn,.territory3d-iconbtn,.territory3d-select select{min-height:44px}
+  .territory3d-iconbtn{width:44px}
+  .territory3d-hint{display:none}
+  .territory3d-stage{border-radius:12px}
+  .territory3d-legend,.territory3d-detail{backdrop-filter:none;-webkit-backdrop-filter:none}
+  .territory3d-iconbtn,.territory3d-textbtn{backdrop-filter:none;-webkit-backdrop-filter:none}
+}
+@media(prefers-reduced-motion:reduce){.territory3d-canvas{transition:none}}
