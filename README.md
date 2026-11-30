@@ -78,7 +78,7 @@ A existência de uma operação no Swagger não significa autorização para exp
 - Marcadores de estabelecimento só são colocados com coordenadas válidas presentes na resposta da fonte. Não há geocodificação automática; ausência de coordenadas não é substituída por endereço aproximado.
 - O heatmap de estabelecimentos mostra concentração de unidades, não casos epidemiológicos.
 - O mapa epidemiológico usa agregados territoriais; o coroplético municipal mostra somente até 25 municípios com códigos disponíveis na página atual. Não representa localização de pacientes.
-- O modo 3D e a cobertura cartográfica nacional por todos os municípios não estão concluídos.
+- Mapa territorial 3D (visão padrão em **Epidemiologia**, alternável para 2D): Brasil → UF → municípios, com malhas oficiais do IBGE. Detalhes em `docs/MAPA-3D-TERRITORIAL.md`. A cobertura cartográfica nacional por todos os municípios de uma só vez não é carregada, por desempenho; os municípios são carregados por UF sob demanda.
 
 ## Segurança e LGPD
 
@@ -175,3 +175,13 @@ A consulta de estados não usa mais a rota inválida `/api/v3/malhas/estados` se
 
 A página **Mapa interativo** oferece busca nos estabelecimentos retornados pela consulta atual, métricas de georreferenciamento e visualização Leaflet/OpenStreetMap. A rota **Infográfico** transforma a resposta real da fonte em indicadores, gráficos por território/período/composição, tabela, CSV e impressão em PDF. Visualizações sem campos suficientes são identificadas como indisponíveis; nenhum dado é inventado. Veja `docs/EXPERIENCIA-MAPA-INFOGRAFICO.md`.
 
+
+
+## Mapa territorial 3D e redesign visual (revisão atual)
+
+- Visão 3D integrada à página **Epidemiologia**, usando as mesmas linhas e filtros da consulta. O 2D continua disponível e é usado automaticamente se a renderização 3D falhar.
+- Renderização própria em Canvas 2D (extrusão de polígonos do IBGE, projeção com rotação, inclinação e zoom). **Não há dependência nova**: Three.js não foi adicionado porque não pôde ser instalado e travado no `package-lock.json` nesta revisão; a troca por Three.js continua possível.
+- Endpoint novo: `GET /api/geo/estados/:uf/municipios` (malhas municipais de uma UF, com nomes oficiais do IBGE; cache de 24 horas).
+- Indicadores: somente contagem de registros da página e participação percentual dentro da própria consulta. Incidência, mortalidade e letalidade **não** são calculadas, porque as bases públicas liberadas não trazem óbitos, casos confirmados nem população de referência.
+- Ausência de registro nunca é exibida como zero; a legenda e o painel explicam essa diferença.
+- Redesign: a camada glass existente foi estendida (controles, tooltip, legenda, painel de detalhes), com foco visível, alvos de toque de 44 px em telas pequenas e blur reduzido em celulares.
