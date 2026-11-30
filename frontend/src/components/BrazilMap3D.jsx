@@ -203,6 +203,7 @@ export default function BrazilMap3D({
   const frameRef = useRef(null);
   const mapRef = useRef(null);
   const popupRef = useRef(null);
+  const municipalityRequestRef = useRef(0);
   const stateGeoRef = useRef(null);
   const municipalityGeoRef = useRef(null);
   const latestRef = useRef({});
@@ -226,7 +227,7 @@ export default function BrazilMap3D({
   }, [points, facilitySearch]);
 
   latestRef.current = {
-    mode, rows, points: filteredPoints, indicator, indicatorLabel, selectedId, onSelectPoint
+    mode, rows, points: filteredPoints, indicator, indicatorLabel, selectedId, onSelectPoint, is3D
   };
 
   const setLayerVisibility = useCallback((map, prefix, visible) => {
@@ -328,20 +329,25 @@ export default function BrazilMap3D({
   const selectState = useCallback(async (feature) => {
     const map = mapRef.current;
     if (!map || !feature) return;
+    const requestId = ++municipalityRequestRef.current;
+    const currentIndicator = latestRef.current.indicator || indicator;
     const code = featureCode(feature);
     if (!code || !UF[code]) return;
     const name = feature.properties?.__name || UF[code][1];
     setSelectedState({ code, name, abbreviation: UF[code][0] });
-    setSelectedPlace({ type: 'state', code, name, value: indicator.valuesByState.get(code) });
+    setSelectedPlace({ type: 'state', code, name, value: currentIndicator.valuesByState.get(code) });
     setGeoError('');
     setMunicipalityLoading(true);
     setMapMessage('Carregando os municípios de ' + name + '…');
     try {
       const data = await getGeoMunicipalitiesByState(code);
+      if (requestId !== municipalityRequestRef.current) return;
       const active = mapRef.current;
       if (!active) return;
+      const latestIndicator = latestRef.current.indicator || currentIndicator;
+      const dimension3D = latestRef.current.is3D ?? is3D;
       municipalityGeoRef.current = data;
-      const municipal = decorateFeatures(data, indicator.valuesByMunicipality, Math.max(1, ...indicator.valuesByMunicipality.values()), true);
+      const municipal = decorateFeatures(data, latestIndicator.valuesByMunicipality, Math.max(1, ...latestIndicator.valuesByMunicipality.values()), true);
       const municipalityLayersExist = Boolean(active.getLayer('municipalities-3d'));
       if (active.getSource('municipalities')) {
         active.getSource('municipalities').setData(municipal);
@@ -369,8 +375,8 @@ export default function BrazilMap3D({
       }
       active.setLayoutProperty('states-3d', 'visibility', 'none');
       active.setLayoutProperty('states-flat', 'visibility', 'none');
-      active.setLayoutProperty('municipalities-3d', 'visibility', is3D ? 'visible' : 'none');
-      active.setLayoutProperty('municipalities-flat', 'visibility', is3D ? 'none' : 'visible');
+      active.setLayoutProperty('municipalities-3d', 'visibility', dimension3D ? 'visible' : 'none');
+      active.setLayoutProperty('municipalities-flat', 'visibility', dimension3D ? 'none' : 'visible');
       active.setLayoutProperty('municipalities-outline', 'visibility', 'visible');
       active.setLayoutProperty('municipalities-labels', 'visibility', 'visible');
       setMapStats(stats => ({ ...stats, municipalities: municipal.features.length }));
@@ -378,10 +384,12 @@ export default function BrazilMap3D({
       if (bounds) active.fitBounds(bounds, { padding: { top: 70, right: 64, bottom: 70, left: 64 }, duration: 900, maxZoom: 8.2 });
       setMapMessage(municipal.features.length.toLocaleString('pt-BR') + ' municípios carregados do IBGE.');
     } catch (error) {
+      if (requestId !== municipalityRequestRef.current) return;
       const active = mapRef.current;
       if (active) {
-        if (active.getLayer('states-3d')) active.setLayoutProperty('states-3d', 'visibility', is3D ? 'visible' : 'none');
-        if (active.getLayer('states-flat')) active.setLayoutProperty('states-flat', 'visibility', is3D ? 'none' : 'visible');
+        const dimension3D = latestRef.current.is3D ?? is3D;
+        if (active.getLayer('states-3d')) active.setLayoutProperty('states-3d', 'visibility', dimension3D ? 'visible' : 'none');
+        if (active.getLayer('states-flat')) active.setLayoutProperty('states-flat', 'visibility', dimension3D ? 'none' : 'visible');
         if (active.getLayer('states-outline')) active.setLayoutProperty('states-outline', 'visibility', 'visible');
         if (active.getLayer('states-labels')) active.setLayoutProperty('states-labels', 'visibility', 'visible');
       }
@@ -390,13 +398,15 @@ export default function BrazilMap3D({
       setSelectedState(null);
       setSelectedPlace(null);
     } finally {
-      setMunicipalityLoading(false);
+      if (requestId === municipalityRequestRef.current) setMunicipalityLoading(false);
     }
   }, [indicator, addBoundaryLayers, is3D, showPopup]);
 
   const showBrazil = useCallback(() => {
     const map = mapRef.current;
     if (!map) return;
+    municipalityRequestRef.current += 1;
+    setMunicipalityLoading(false);
     setSelectedState(null);
     setSelectedPlace(null);
     setGeoError('');
@@ -543,6 +553,7 @@ export default function BrazilMap3D({
     initialize();
     return () => {
       disposed = true;
+      municipalityRequestRef.current += 1;
       popupRef.current?.remove();
       map?.remove();
       mapRef.current = null;
