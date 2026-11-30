@@ -129,7 +129,7 @@ export async function loadBrazilMunicipalityGeoJSON(stateId, get) {
   const features = collection.features.map(feature => {
     const properties = { ...(feature.properties || {}) };
     const rawCode = properties.codarea ?? properties.CD_MUN ?? properties.cd_mun ?? feature.id;
-    const code = String(rawCode ?? '').replace(/\\D/g, '');
+    const code = String(rawCode ?? '').replace(/\D/g, '');
     if (code.length === 7 && !properties.codarea) properties.codarea = code;
     if (!properties.nome) {
       properties.nome = properties.NM_MUN ?? properties.name ?? properties.NM_MUNICIP ?? `Município ${code}`;
