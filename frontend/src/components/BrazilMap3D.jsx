@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Activity, ArrowLeft, Building2, Layers3, MapPinned, Maximize2, Search, ShieldCheck } from 'lucide-react';
-import { getGeoStates, getGeoMunicipalitiesByState } from '../api';
+import { getGeoBrazil, getGeoStates, getGeoMunicipalitiesByState } from '../api';
 import { supabase } from '../supabase';
 import './BrazilMap3D.css';
 
@@ -129,7 +129,7 @@ function decorateFeatures(collection, values, maxValue, municipality = false) {
           __value: hasData ? value : null,
           __hasData: hasData ? 1 : 0,
           __intensity: intensity,
-          __height: hasData ? 1800 + intensity * 56000 : 650
+          __height: hasData ? 0.4 + intensity * 0.6 : 0.4
         }
       };
     })
@@ -151,6 +151,67 @@ function geometryBounds(features) {
   };
   (features || []).forEach(feature => visit(feature.geometry?.coordinates));
   return Number.isFinite(bounds[0][0]) ? bounds : null;
+}
+
+function ringArea(ring) {
+  let area = 0;
+  for (let index = 0; index < ring.length - 1; index += 1) {
+    const [x1, y1] = ring[index];
+    const [x2, y2] = ring[index + 1];
+    area += (x1 * y2) - (x2 * y1);
+  }
+  return area / 2;
+}
+
+function closeRing(source) {
+  if (!Array.isArray(source) || source.length < 4) return null;
+  const ring = source.map(position => [...position]);
+  const first = ring[0];
+  const last = ring[ring.length - 1];
+  if (first[0] !== last[0] || first[1] !== last[1]) ring.push([...first]);
+  return ring.length >= 4 ? ring : null;
+}
+
+function countryOuterRings(collection) {
+  const rings = [];
+  for (const feature of collection?.features || []) {
+    const geometry = feature?.geometry;
+    const polygons = geometry?.type === 'Polygon' ? [geometry.coordinates]
+      : geometry?.type === 'MultiPolygon' ? geometry.coordinates : [];
+    for (const polygon of polygons) {
+      const ring = closeRing(polygon?.[0]);
+      if (!ring) continue;
+      // O anel externo do retângulo mundial é anti-horário; furos devem ser horários.
+      rings.push(ringArea(ring) > 0 ? ring.reverse() : ring);
+    }
+  }
+  return rings;
+}
+
+function createOutsideBrazilMask(country) {
+  const worldRing = [
+    [-180, -85], [180, -85], [180, 85], [-180, 85], [-180, -85]
+  ];
+  const holes = countryOuterRings(country);
+  if (!holes.length) throw new Error('A malha nacional do IBGE não contém polígonos para recortar o mapa.');
+  return {
+    type: 'FeatureCollection',
+    features: [{
+      type: 'Feature',
+      properties: { name: 'Área externa ao Brasil' },
+      geometry: { type: 'Polygon', coordinates: [worldRing, ...holes] }
+    }]
+  };
+}
+
+function paddedBounds(bounds, ratio = 0.018) {
+  if (!bounds) return null;
+  const longitudePadding = Math.max(0.55, (bounds[1][0] - bounds[0][0]) * ratio);
+  const latitudePadding = Math.max(0.5, (bounds[1][1] - bounds[0][1]) * ratio);
+  return [
+    [bounds[0][0] - longitudePadding, bounds[0][1] - latitudePadding],
+    [bounds[1][0] + longitudePadding, bounds[1][1] + latitudePadding]
+  ];
 }
 
 function pointCollection(points) {
@@ -209,6 +270,7 @@ export default function BrazilMap3D({
   const municipalityRequestRef = useRef(0);
   const stateGeoRef = useRef(null);
   const municipalityGeoRef = useRef(null);
+  const brazilBoundsRef = useRef(null);
   const latestRef = useRef({});
   const [mapReady, setMapReady] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -257,9 +319,19 @@ export default function BrazilMap3D({
       id: prefix + '-3d', type: 'fill-extrusion', source: sourceId,
       paint: {
         'fill-extrusion-color': colorExpression,
-        'fill-extrusion-height': ['get', '__height'],
+        'fill-extrusion-height': [
+          '*',
+          ['get', '__height'],
+          ['interpolate', ['linear'], ['zoom'],
+            2.8, 450000,
+            4.5, 260000,
+            6.5, 55000,
+            8.5, 18000,
+            10, 9000
+          ]
+        ],
         'fill-extrusion-base': 0,
-        'fill-extrusion-opacity': 0.96,
+        'fill-extrusion-opacity': 1,
         'fill-extrusion-vertical-gradient': true
       }
     });
@@ -424,7 +496,14 @@ export default function BrazilMap3D({
     if (map.getLayer('states-flat')) map.setLayoutProperty('states-flat', 'visibility', is3D ? 'none' : 'visible');
     if (map.getLayer('states-outline')) map.setLayoutProperty('states-outline', 'visibility', 'visible');
     if (map.getLayer('states-labels')) map.setLayoutProperty('states-labels', 'visibility', 'visible');
-    map.fitBounds([[-74, -34], [-34, 6]], { padding: 42, duration: 850 });
+    const bounds = brazilBoundsRef.current;
+    if (bounds) map.fitBounds(bounds, {
+      padding: { top: 72, right: 72, bottom: 72, left: 72 },
+      duration: 850,
+      maxZoom: 4.4,
+      pitch: is3D ? 62 : 0,
+      bearing: -12
+    });
   }, [is3D]);
 
   const toggleDimension = useCallback(() => {
@@ -461,16 +540,18 @@ export default function BrazilMap3D({
             layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#edf3f4' } }]
           },
           center: [-51.9, -14.2],
-          zoom: 3.25,
+          zoom: 3.5,
           minZoom: 2.8,
           maxZoom: 10.5,
-          pitch: 48,
-          bearing: -8,
-          maxPitch: 62,
+          pitch: 62,
+          bearing: -12,
+          maxPitch: 75,
+          centerClampedToGround: false,
+          canvasContextAttributes: { antialias: true },
           maxBounds: [[-76, -37], [-31, 8]],
           renderWorldCopies: false,
           attributionControl: false,
-          fadeDuration: 180
+          fadeDuration: 120
         });
         mapRef.current = map;
         map.addControl(new lib.NavigationControl({ visualizePitch: true }), 'top-right');
@@ -480,8 +561,19 @@ export default function BrazilMap3D({
         map.on('load', async () => {
           if (disposed) return;
           try {
-            const states = await getGeoStates();
+            const [states, country] = await Promise.all([getGeoStates(), getGeoBrazil()]);
             if (disposed || !mapRef.current) return;
+            const countryBounds = geometryBounds(country.features);
+            if (!countryBounds) throw new Error('O IBGE não forneceu limites nacionais válidos para o Brasil.');
+            const navigationBounds = paddedBounds(countryBounds);
+            brazilBoundsRef.current = countryBounds;
+            map.setMaxBounds(navigationBounds);
+            map.setLight?.({
+              anchor: 'viewport',
+              color: '#ffffff',
+              intensity: 0.68,
+              position: [1.5, 90, 35]
+            });
             const index = mode === 'epidemiology' ? normalizeIndicator(latestRef.current.rows || []) : {
               valuesByState: new Map(),
               valuesByMunicipality: new Map(),
@@ -533,11 +625,29 @@ export default function BrazilMap3D({
               latestRef.current.onSelectPoint?.(props.id);
               if (point) setSelectedPlace({ type: 'facility', name: point.name, code: point.id, value: null });
             });
-            const nationalBounds = geometryBounds(stateGeo.features);
-            if (nationalBounds) {
-              map.setMaxBounds(nationalBounds);
-              map.fitBounds(nationalBounds, { padding: 48, duration: 0, maxZoom: 4.1 });
-            }
+            map.addSource('brazil-country', { type: 'geojson', data: country });
+            map.addSource('brazil-outside-mask', { type: 'geojson', data: createOutsideBrazilMask(country) });
+            map.addLayer({
+              id: 'brazil-country-outline',
+              type: 'line',
+              source: 'brazil-country',
+              paint: { 'line-color': '#0b526b', 'line-width': 2.6, 'line-opacity': 1 }
+            });
+            if (mode === 'facilities') addFacilityLayers(map, pointCollection(latestRef.current.points || []));
+            // A máscara é a última camada: oculta tudo fora do contorno oficial do país.
+            map.addLayer({
+              id: 'brazil-outside-mask-layer',
+              type: 'fill',
+              source: 'brazil-outside-mask',
+              paint: { 'fill-color': '#cbd7da', 'fill-opacity': 0.98 }
+            });
+            map.fitBounds(countryBounds, {
+              padding: { top: 74, right: 74, bottom: 74, left: 74 },
+              duration: 0,
+              maxZoom: 4.4,
+              pitch: 62,
+              bearing: -12
+            });
             setMapStats({ states: stateGeo.features.length, municipalities: 0 });
             setMapReady(true);
             setLoading(false);
@@ -674,7 +784,7 @@ export default function BrazilMap3D({
         </div>
         <div className="hd-map3d-actions">
           {selectedState && <button type="button" onClick={showBrazil}><ArrowLeft size={14} /> Brasil</button>}
-          <button type="button" onClick={toggleDimension}><Layers3 size={14} /> {is3D ? 'Visão 2D' : 'Visão 3D'}</button>
+          <button type="button" onClick={toggleDimension}><Layers3 size={14} /> {is3D ? 'Visão 2D' : 'Ativar 3D'}</button>
           {mode === 'facilities' && <button type="button" onClick={saveView}>Salvar vista</button>}
           <button type="button" onClick={() => frameRef.current?.requestFullscreen?.()} title="Tela cheia"><Maximize2 size={14} /> Tela cheia</button>
         </div>
@@ -698,12 +808,12 @@ export default function BrazilMap3D({
           <b>{mode === 'facilities' ? 'Rede consultada' : legendTitle}</b>
           <span><i className="hd-legend-dot hd-legend-low" /> Menor valor</span>
           <span><i className="hd-legend-dot hd-legend-high" /> Maior valor</span>
-          <small>{mode === 'facilities' ? 'A altura estadual considera somente os pontos da página atual.' : 'A altura representa os valores informados pela fonte nesta página; não é taxa populacional sem denominador.'}</small>
+          <small>Altura vertical exagerada para leitura dos dados e ajustada ao zoom; não representa relevo ou altitude física. {mode === 'facilities' ? 'O indicador considera somente os pontos desta consulta.' : 'Os valores representam apenas a página consultada e não são taxas populacionais sem denominador.'}</small>
         </div>
       </div>
       <div className="hd-map3d-footer">
         <span>{mapStats.states} UFs · {mapStats.municipalities ? mapStats.municipalities.toLocaleString('pt-BR') + ' municípios na UF' : 'Selecione um estado para detalhar municípios'}</span>
-        <span>Malhas geográficas: IBGE · Renderização: MapLibre GL JS {MAPLIBRE_VERSION}</span>
+        <span>Malha nacional e limites estaduais: IBGE · Renderização 3D: MapLibre GL JS {MAPLIBRE_VERSION}</span>
       </div>
       {mapMessage && <div className="hd-map3d-message" role="status">{mapMessage}</div>}
       {!rows.length && mode === 'epidemiology' && <div className="hd-map3d-empty"><Activity size={16} /> Consulte uma base epidemiológica para carregar os indicadores no mapa.</div>}
