@@ -41,3 +41,32 @@ test('falls back to the documented state-id endpoint when the national malha fai
   assert.equal(result.completeness, 'complete');
   assert.match(requested[1], /\/estados\/\d{2}\?/);
 });
+
+test('loads every municipality for a selected UF from the official IBGE malha', async () => {
+  let requestedUrl = '';
+  const data = {
+    type: 'FeatureCollection',
+    features: [
+      { type: 'Feature', id: '2900001', properties: { codarea: '2900001', nome: 'Município A' }, geometry: { type: 'Polygon', coordinates: [] } },
+      { type: 'Feature', id: '2900002', properties: { codarea: '2900002', nome: 'Município B' }, geometry: { type: 'Polygon', coordinates: [] } }
+    ]
+  };
+  const { loadBrazilMunicipalityGeoJSON } = await import('./ibge.js');
+  const result = await loadBrazilMunicipalityGeoJSON('29', async url => {
+    requestedUrl = url;
+    return { data };
+  });
+
+  assert.match(requestedUrl, /estados\/29\?intrarregiao=municipio/);
+  assert.equal(result.stateAbbreviation, 'BA');
+  assert.equal(result.features.length, 2);
+  assert.equal(result.completeness, 'complete');
+});
+
+test('rejects a municipality-mesh request with an unknown UF code', async () => {
+  const { loadBrazilMunicipalityGeoJSON } = await import('./ibge.js');
+  await assert.rejects(
+    () => loadBrazilMunicipalityGeoJSON('99', async () => ({ data: { type: 'FeatureCollection', features: [] } })),
+    error => error.code === 'INVALID_STATE_CODE' && error.status === 400
+  );
+});
