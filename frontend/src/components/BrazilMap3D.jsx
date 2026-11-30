@@ -464,7 +464,7 @@ export default function BrazilMap3D({
       active.setLayoutProperty('municipalities-labels', 'visibility', 'visible');
       setMapStats(stats => ({ ...stats, municipalities: municipal.features.length }));
       const bounds = geometryBounds([feature]);
-      if (bounds) active.fitBounds(bounds, { padding: { top: 78, right: 68, bottom: 78, left: 68 }, duration: 900, maxZoom: 7.5, pitch: dimension3D ? 62 : 0, bearing: -12 });
+      if (bounds) active.fitBounds(bounds, { padding: { top: 78, right: 68, bottom: 78, left: 68 }, duration: 900, maxZoom: 7.5, pitch: dimension3D ? 58 : 0, bearing: -12 });
       setMapMessage(municipal.features.length.toLocaleString('pt-BR') + ' municípios carregados do IBGE.');
     } catch (error) {
       if (requestId !== municipalityRequestRef.current) return;
@@ -509,7 +509,7 @@ export default function BrazilMap3D({
       padding: { top: 72, right: 72, bottom: 72, left: 72 },
       duration: 850,
       maxZoom: 4.4,
-      pitch: is3D ? 62 : 0,
+      pitch: is3D ? 58 : 0,
       bearing: -12
     });
   }, [is3D]);
@@ -522,7 +522,7 @@ export default function BrazilMap3D({
     const prefix = selectedState ? 'municipalities' : 'states';
     if (map.getLayer(prefix + '-3d')) map.setLayoutProperty(prefix + '-3d', 'visibility', next ? 'visible' : 'none');
     if (map.getLayer(prefix + '-flat')) map.setLayoutProperty(prefix + '-flat', 'visibility', next ? 'none' : 'visible');
-    map.easeTo({ pitch: next ? 62 : 0, duration: 650 });
+    map.easeTo({ pitch: next ? 58 : 0, duration: 650 });
   }, [is3D, selectedState]);
 
   useEffect(() => {
@@ -551,9 +551,9 @@ export default function BrazilMap3D({
           zoom: 3.5,
           minZoom: 2.8,
           maxZoom: 10.5,
-          pitch: 62,
+          pitch: 58,
           bearing: -12,
-          maxPitch: 75,
+          maxPitch: 60,
           centerClampedToGround: false,
           canvasContextAttributes: { antialias: true },
           maxBounds: [[-76, -37], [-31, 8]],
@@ -652,7 +652,7 @@ export default function BrazilMap3D({
               padding: { top: 74, right: 74, bottom: 74, left: 74 },
               duration: 0,
               maxZoom: 4.4,
-              pitch: 62,
+              pitch: 58,
               bearing: -12
             });
             setMapStats({ states: stateGeo.features.length, municipalities: 0 });
@@ -750,7 +750,7 @@ export default function BrazilMap3D({
         mapRef.current.jumpTo({
           center: [Number(data.center_lng), Number(data.center_lat)],
           zoom: Number(data.zoom) || 3.25,
-          pitch: 62
+          pitch: 58
         });
       });
     return () => { active = false; };
