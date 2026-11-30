@@ -339,12 +339,31 @@ export default function BrazilMap3D({
       const data = await getGeoMunicipalitiesByState(code);
       const active = mapRef.current;
       if (!active) return;
+      municipalityGeoRef.current = data;
       const municipal = decorateFeatures(data, indicator.valuesByMunicipality, Math.max(1, ...indicator.valuesByMunicipality.values()), true);
+      const municipalityLayersExist = Boolean(active.getLayer('municipalities-3d'));
       if (active.getSource('municipalities')) {
         active.getSource('municipalities').setData(municipal);
       } else {
         active.addSource('municipalities', { type: 'geojson', data: municipal, promoteId: 'codarea' });
         addBoundaryLayers(active, 'municipalities', 'municipalities', true);
+      }
+      if (!municipalityLayersExist) {
+        const handleMunicipalityClick = event => {
+          const selected = event.features?.[0];
+          if (!selected) return;
+          const props = selected.properties || {};
+          const municipalityCode = String(props.__code || featureCode(selected, true) || '');
+          const municipalityName = props.__name || 'Município';
+          const value = indicator.valuesByMunicipality.get(municipalityCode);
+          setSelectedPlace({ type: 'municipality', code: municipalityCode, name: municipalityName, value });
+          showPopup(active, event.lngLat.toArray(), municipalityName, [
+            value === undefined ? 'Sem indicador disponível nesta consulta.' : formatNumber(value) + ' · ' + indicator.metricLabel,
+            'Código IBGE: ' + municipalityCode
+          ]);
+        };
+        active.on('click', 'municipalities-3d', handleMunicipalityClick);
+        active.on('click', 'municipalities-flat', handleMunicipalityClick);
       }
       active.setLayoutProperty('states-3d', 'visibility', 'none');
       active.setLayoutProperty('states-flat', 'visibility', 'none');
@@ -364,7 +383,7 @@ export default function BrazilMap3D({
     } finally {
       setMunicipalityLoading(false);
     }
-  }, [indicator, addBoundaryLayers, is3D]);
+  }, [indicator, addBoundaryLayers, is3D, showPopup]);
 
   const showBrazil = useCallback(() => {
     const map = mapRef.current;
