@@ -33,9 +33,16 @@ export function buildScale(values, classes = RAMP.length) {
   const thresholds = [];
   for (let index = 1; index < classes; index += 1) {
     const position = Math.max(0, Math.floor((index * positive.length) / classes) - 1);
-    thresholds.push(positive[position]);
+    const threshold = positive[position];
+    if (thresholds[thresholds.length - 1] !== threshold) thresholds.push(threshold);
   }
-  const scale = { thresholds, classes, min: positive[0], max: positive[positive.length - 1], counts: Array(classes).fill(0) };
+  const scale = {
+    thresholds,
+    classes,
+    min: positive[0],
+    max: positive[positive.length - 1],
+    counts: Array(thresholds.length + 1).fill(0)
+  };
   for (const value of positive) scale.counts[classIndex(value, scale)] += 1;
   return scale;
 }
@@ -44,7 +51,7 @@ export function classIndex(value, scale) {
   for (let index = 0; index < scale.thresholds.length; index += 1) {
     if (value <= scale.thresholds[index]) return index;
   }
-  return scale.classes - 1;
+  return scale.thresholds.length;
 }
 
 /** Altura de extrusão: territórios sem registro ficam rasos; com registro, crescem com o valor. */
@@ -90,12 +97,14 @@ export function formatIndicator(value, indicator) {
 export function legendRanges(scale, indicator) {
   const fmt = value => formatIndicator(value, indicator);
   const bounds = [scale.min, ...scale.thresholds, scale.max];
-  return RAMP.map((color, index) => {
+  return scale.counts.map((count, index) => {
     const from = bounds[index];
     const to = bounds[index + 1];
-    const label = index === 0
-      ? `${fmt(from)} a ${fmt(to)}`
-      : `mais de ${fmt(bounds[index])} até ${fmt(to)}`;
-    return { color, label, count: scale.counts[index] ?? 0 };
-  }).filter(() => scale.max > 0);
+    const label = from === to
+      ? fmt(from)
+      : index === 0
+        ? `${fmt(from)} a ${fmt(to)}`
+        : `mais de ${fmt(from)} até ${fmt(to)}`;
+    return { color: RAMP[index] ?? RAMP[RAMP.length - 1], label, count };
+  }).filter(entry => entry.count > 0);
 }
