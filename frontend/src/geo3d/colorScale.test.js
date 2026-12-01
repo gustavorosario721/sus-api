@@ -19,7 +19,7 @@ test('absent records are never coloured like a real value', () => {
 test('quantile breaks are sorted and classification is monotonic', () => {
   const values = [1, 2, 3, 5, 8, 13, 21, 34, 55, 89];
   const scale = buildScale(values);
-  assert.equal(scale.thresholds.length, RAMP.length - 1);
+  assert.ok(scale.thresholds.length <= RAMP.length - 1);
   for (let i = 1; i < scale.thresholds.length; i += 1) {
     assert.ok(scale.thresholds[i] >= scale.thresholds[i - 1]);
   }
@@ -56,4 +56,17 @@ test('legend ranges cover every class and their counts add up', () => {
 test('share values are formatted as percentages in pt-BR', () => {
   assert.equal(formatIndicator(0.1234, 'share'), '12,3%');
   assert.equal(formatIndicator(1, 'share'), '100%');
+});
+
+test('legend collapses repeated quantile breaks and omits empty classes', () => {
+  const scale = buildScale([93]);
+  const legend = legendRanges(scale, 'count');
+  assert.deepEqual(legend.map(entry => ({ label: entry.label, count: entry.count })), [
+    { label: '93', count: 1 }
+  ]);
+
+  const repeated = buildScale([93, 93, 93, 94]);
+  const repeatedLegend = legendRanges(repeated, 'count');
+  assert.deepEqual(repeatedLegend.map(entry => entry.count), [3, 1]);
+  assert.deepEqual(repeatedLegend.map(entry => entry.label), ['93', 'mais de 93 até 94']);
 });
