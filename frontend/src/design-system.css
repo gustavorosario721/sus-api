@@ -6,8 +6,8 @@
 
 /* ---------- 1. Tokens ---------- */
 :root {
-  --font-display: 'Manrope', 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-body: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Bricolage Grotesque', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-body: 'Bricolage Grotesque', system-ui, -apple-system, 'Segoe UI', sans-serif;
 
   /* Palette: soft off-white, blue-gray, deep blue, cyan/teal, lavender and mint accents */
   --bg: #edf3f8;
@@ -77,6 +77,7 @@
 /* ---------- 2. Atmosphere ---------- */
 body {
   font-family: var(--font-body);
+  font-optical-sizing: auto;
   letter-spacing: -.005em;
   background:
     radial-gradient(900px 520px at 4% -8%, rgba(63, 182, 200, .2), transparent 62%),
@@ -84,6 +85,10 @@ body {
     radial-gradient(640px 420px at 62% 112%, rgba(127, 216, 185, .14), transparent 60%),
     linear-gradient(160deg, #f4f9fc 0%, var(--bg) 100%);
   background-attachment: fixed;
+}
+button, input, select, textarea {
+  font-family: var(--font-body);
+  font-optical-sizing: auto;
 }
 :root[data-theme="dark"] body {
   background:

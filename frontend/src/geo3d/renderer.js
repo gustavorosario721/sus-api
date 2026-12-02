@@ -103,7 +103,7 @@ export function drawScene(ctx, model) {
   }
 
   if (showLabels) {
-    ctx.font = '600 11px "DM Sans", sans-serif';
+    ctx.font = '600 11px "Bricolage Grotesque", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = palette.label;
