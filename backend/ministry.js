@@ -1,4 +1,3 @@
-import axios from 'axios';
 import { z } from 'zod';
 import { RESOURCES, RESTRICTED_RESOURCES } from './resources.js';
 import { cacheGet, cacheSet } from './cache.js';
@@ -9,6 +8,7 @@ import { buildAnalytics } from './analytics.js';
 import { describedMaximum, buildPageMetadata } from './pagination.js';
 import { classifyApiHttpStatus } from './status.js';
 import { validateParameter } from './validation.js';
+import { requestExternalJson } from './dataGateway.js';
 export { describedMaximum, buildPageMetadata } from './pagination.js';
 
 export function classifyUpstreamError(error) {
@@ -40,21 +40,21 @@ const CACHE_VERSION = 'v3-cnes-root-safe';
 let swaggerPromise;
 let swaggerLoadedAt = 0;
 
-function httpClient(timeout) {
-  return axios.create({
+function httpConfig(timeout) {
+  return {
     timeout: timeout || Math.min(Number(process.env.HEALTH_API_TIMEOUT_MS || 12000), 15000),
     headers: { Accept: 'application/json', 'User-Agent': 'HealthData-Brasil/1.2 (dados públicos de saúde)' },
     maxContentLength: 20 * 1024 * 1024,
     maxBodyLength: 2 * 1024 * 1024,
     validateStatus: status => status >= 200 && status < 300
-  });
+  };
 }
 
 export async function requestWithRetry(url, attempts = 2, options = {}) {
   let lastError;
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     try {
-      return await httpClient(options.timeout).get(url, options.config || {});
+      return await requestExternalJson(url, { ...httpConfig(options.timeout), ...(options.config || {}) });
     } catch (error) {
       lastError = error;
       const status = error.response?.status;

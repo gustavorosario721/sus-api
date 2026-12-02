@@ -1,9 +1,9 @@
 import express from 'express';
 import cors from 'cors';
 import rateLimit from 'express-rate-limit';
-import axios from 'axios';
 import { z } from 'zod';
 import { RESOURCES, RESTRICTED_RESOURCES, RESOURCE_GROUPS } from './resources.js';
+import { requestExternalJson, getDataGatewayStatus } from './dataGateway.js';
 import { fetchResource, getResourceSchema, getSourceStatus, getResourceCatalog } from './ministry.js';
 import { cacheGet, cacheSet, cacheStats } from './cache.js';
 import { toGeoPoints } from './analytics.js';
@@ -64,7 +64,7 @@ function assertResource(id) {
 }
 
 app.get('/api/health', (_req, res) => res.json({
-  status: 'ok', service: 'HealthData Brasil API', time: new Date().toISOString(), cache: cacheStats()
+  status: 'ok', service: 'HealthData Brasil API', time: new Date().toISOString(), cache: cacheStats(), dataGateway: getDataGatewayStatus()
 }));
 
 app.get('/api/sources', (_req, res) => res.json({ groups: RESOURCE_GROUPS, ...getResourceCatalog() }));
@@ -171,7 +171,7 @@ app.get('/api/geo/estados', async (_req, res, next) => {
   try {
     // /malhas/estados sem código de UF retorna 404. O helper usa a malha
     // nacional com divisões por UF e, se necessário, consulta cada UF por ID.
-    const geojson = await loadBrazilStateGeoJSON((url, config) => axios.get(url, config));
+    const geojson = await loadBrazilStateGeoJSON((url, config) => requestExternalJson(url, config));
     const payload = {
       ...geojson,
       reference: 'Malhas oficiais do IBGE, qualidade mínima; geometrias agregadas por Unidade da Federação.'
@@ -195,8 +195,8 @@ app.get('/api/geo/estados/:uf/municipios', async (req, res, next) => {
 
     const headers = { Accept: 'application/geo+json, application/json' };
     const [meshResult, namesResult] = await Promise.allSettled([
-      axios.get(municipalMeshUrl(uf), { timeout: 15000, headers, maxContentLength: 12 * 1024 * 1024 }),
-      axios.get(municipalNamesUrl(uf), { timeout: 10000, headers: { Accept: 'application/json' } })
+      requestExternalJson(municipalMeshUrl(uf), { timeout: 15000, headers, maxContentLength: 12 * 1024 * 1024 }),
+      requestExternalJson(municipalNamesUrl(uf), { timeout: 10000, headers: { Accept: 'application/json' } })
     ]);
 
     if (meshResult.status !== 'fulfilled') {
@@ -246,7 +246,7 @@ app.get('/api/geo/municipios', async (req, res, next) => {
         const code = codes[cursor++];
         try {
           const url = `https://servicodados.ibge.gov.br/api/v3/malhas/municipios/${code}?formato=application/vnd.geo+json&qualidade=minima`;
-          const response = await axios.get(url, { timeout: 12000, headers: { Accept: 'application/geo+json, application/json' }, maxContentLength: 2 * 1024 * 1024 });
+          const response = await requestExternalJson(url, { timeout: 12000, headers: { Accept: 'application/geo+json, application/json' }, maxContentLength: 2 * 1024 * 1024 });
           const data = response.data;
           if (data?.type === 'FeatureCollection' && Array.isArray(data.features)) rawFeatures.push(...data.features);
           else if (data?.type === 'Feature') rawFeatures.push(data);
@@ -260,7 +260,7 @@ app.get('/api/geo/municipios', async (req, res, next) => {
     // assim o mapa recebe a mesma estrutura da rota de malhas por estado.
     const ufCodes = [...new Set(codes.map(code => code.slice(0, 2)))];
     const nameResults = await Promise.allSettled(ufCodes.map(uf =>
-      axios.get(municipalNamesUrl(uf), { timeout: 10000, headers: { Accept: 'application/json' } })
+      requestExternalJson(municipalNamesUrl(uf), { timeout: 10000, headers: { Accept: 'application/json' } })
     ));
     const namesById = new Map();
     for (const result of nameResults) {
