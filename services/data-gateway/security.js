@@ -1,3 +1,4 @@
+import { timingSafeEqual } from 'node:crypto';
 import { RESOURCES } from '../../backend/resources.js';
 import { IBGE_UFS } from '../../backend/ibge.js';
 
@@ -8,7 +9,8 @@ function isValidQuery(url, allowedKeys = null) {
   const entries = [...url.searchParams.entries()];
   if (entries.length > 40) return false;
   return entries.every(([key, value]) =>
-    key.length > 80 &&
+    key.length > 0 &&
+    key.length <= 80 &&
     value.length <= 500 &&
     (!allowedKeys || allowedKeys.has(key))
   );
@@ -84,12 +86,5 @@ export function matchesBearerToken(authorization, expectedToken) {
   const expected = Buffer.from(String(expectedToken));
   const provided = Buffer.from(match[1]);
   if (expected.length !== provided.length) return false;
-  return timingSafeEqualSafe(expected, provided);
+  return timingSafeEqual(expected, provided);
 }
-
-function timingSafeEqualSafe(left, right) {
-  // Keep the crypto import local to this module and compare equal-length buffers only.
-  return timingSafeEqual(left, right);
-}
-
-import { timingSafeEqual } from 'node:crypto';
