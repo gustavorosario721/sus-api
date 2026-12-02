@@ -69,6 +69,7 @@ async function getWithRetry(url, options) {
         },
         maxContentLength: MAX_RESPONSE_BYTES,
         maxBodyLength: 2 * 1024 * 1024,
+        maxRedirects: 0,
         validateStatus: status => status >= 200 && status < 300
       });
     } catch (error) {
