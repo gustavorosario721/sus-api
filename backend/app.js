@@ -183,7 +183,7 @@ function ibgeSourceFailure(reason, message) {
 }
 
 app.get('/api/geo/estados', async (_req, res, next) => {
-  const key = 'ibge:malhas-estados:geojson-minima-v2';
+  const key = 'ibge:malhas-estados:geojson-minima-v3';
   const cached = cacheGet(key);
   if (cached) return res.json({ ...cached, cache: { hit: true } });
   try {
