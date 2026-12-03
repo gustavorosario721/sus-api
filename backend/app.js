@@ -14,7 +14,7 @@ import { mapWithConcurrency } from './concurrency.js';
 import { toClientError } from './upstreamErrors.js';
 import { invalidResponseError, isGeoJsonPayload } from './responseValidation.js';
 import {
-  isValidUfCode, municipalMeshUrl, municipalNamesUrl, namesFromLocalidades, normalizeMunicipalityCollection
+  isValidUfCode, municipalMeshUrl, municipalityMeshUrl, municipalNamesUrl, namesFromLocalidades, normalizeMunicipalityCollection
 } from './geoMunicipal.js';
 
 const app = express();
@@ -271,7 +271,7 @@ app.get('/api/geo/municipios', async (req, res, next) => {
     const geoGet = (url, config) => requestExternalJson(url, { ...config, deadline });
 
     const meshResults = await mapWithConcurrency(codes, 5, code => geoGet(
-      `https://servicodados.ibge.gov.br/api/v3/malhas/municipios/${code}?formato=application/vnd.geo+json&qualidade=minima`,
+      municipalityMeshUrl(code),
       { timeout: 12000, headers: { Accept: 'application/geo+json, application/json' }, maxContentLength: 2 * 1024 * 1024 }
     ));
     const rawFeatures = [];
