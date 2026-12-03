@@ -8,8 +8,21 @@ export function isValidUfCode(value) {
 }
 
 /** URL oficial das malhas municipais de uma UF (todos os municípios de uma vez). */
+function withGeoJsonFormat(url) {
+  const parsed = new URL(url);
+  parsed.searchParams.set('formato', 'application/vnd.geo+json');
+  parsed.searchParams.set('qualidade', 'minima');
+  return parsed.toString();
+}
+
 export function municipalMeshUrl(ufCode) {
-  return `${IBGE_MALHAS_BASE}/estados/${ufCode}?intrarregiao=municipio&formato=application/vnd.geo+json&qualidade=minima`;
+  const url = new URL(`${IBGE_MALHAS_BASE}/estados/${ufCode}`);
+  url.searchParams.set('intrarregiao', 'municipio');
+  return withGeoJsonFormat(url.toString());
+}
+
+export function municipalityMeshUrl(municipalityCode) {
+  return withGeoJsonFormat(`${IBGE_MALHAS_BASE}/municipios/${municipalityCode}`);
 }
 
 /** URL oficial da lista de municípios com nomes, usada para completar as propriedades. */
@@ -37,16 +50,22 @@ export function normalizeMunicipalityCollection(data, namesById = new Map()) {
   if (data?.type === 'FeatureCollection' && Array.isArray(data.features)) features = data.features;
   else if (data?.type === 'Feature') features = [data];
 
-  const normalized = [];
+  const normalizedByCode = new Map();
   for (const feature of features) {
     const properties = { ...(feature?.properties || {}) };
     const code = String(properties.codarea ?? properties.CD_MUN ?? properties.cd_mun ?? feature?.id ?? '').replace(/\D/g, '');
     if (!/^\d{7}$/.test(code)) continue;
+
+    const geometry = feature?.geometry;
+    if (!geometry || !['Polygon', 'MultiPolygon'].includes(geometry.type)
+      || !Array.isArray(geometry.coordinates) || geometry.coordinates.length === 0) continue;
+    if (normalizedByCode.has(code)) continue;
+
     properties.codarea = code;
     if (!properties.nome && !properties.name && !properties.NM_MUN && namesById.has(code)) {
       properties.nome = namesById.get(code);
     }
-    normalized.push({ type: 'Feature', id: code, geometry: feature.geometry, properties });
+    normalizedByCode.set(code, { type: 'Feature', id: code, geometry, properties });
   }
-  return { type: 'FeatureCollection', features: normalized };
+  return { type: 'FeatureCollection', features: [...normalizedByCode.values()] };
 }

@@ -739,13 +739,28 @@ function EpidemiologicalMap({ rows, indicatorLabel = 'Registros agregados', unit
   }, []);
   const [municipalityGeojson, setMunicipalityGeojson] = useState(null);
   const [geoError, setGeoError] = useState('');
+  const [geoLoading, setGeoLoading] = useState(false);
   const [showHeat, setShowHeat] = useState(true);
   const [showMunicipalities, setShowMunicipalities] = useState(false);
-  useEffect(() => {
-    let active = true;
-    getGeoStates().then(data => { if (active) setGeojson(data); }).catch(error => { if (active) setGeoError(error.message); });
-    return () => { active = false; };
+  const loadStateGeometries = useCallback(async () => {
+    setGeoLoading(true);
+    setGeoError('');
+    try {
+      const data = await getGeoStates();
+      if (data?.type !== 'FeatureCollection' || !Array.isArray(data.features) || data.features.length < 20) {
+        throw new Error('O IBGE retornou uma coleção territorial incompleta. Tente novamente.');
+      }
+      setGeojson(data);
+      setGeoError(data.completeness === 'partial'
+        ? `O mapa foi carregado parcialmente. Unidades da Federação sem malha: ${(data.missingStates || []).join(', ') || 'não identificadas'}.`
+        : '');
+    } catch (error) {
+      setGeoError(error.message || 'Não foi possível carregar as malhas territoriais do IBGE.');
+    } finally {
+      setGeoLoading(false);
+    }
   }, []);
+  useEffect(() => { loadStateGeometries(); }, [loadStateGeometries]);
   // Agregação compartilhada com o mapa 3D: mesmas regras de UF, município e contagem.
   const aggregated = useMemo(() => aggregateTerritorialTotals(rows), [rows]);
   const totals = aggregated.byUf;
@@ -798,13 +813,14 @@ function EpidemiologicalMap({ rows, indicatorLabel = 'Registros agregados', unit
   if (view === '3d') return <section className="epidemiology-map-card">
     <div className="map-result-heading"><span><MapPinned size={16} /> Distribuição territorial em 3D · Brasil e UFs</span><div className="map-view-switch" role="group" aria-label="Modo de visualização do mapa"><button type="button" className="active" aria-pressed="true">3D</button><button type="button" aria-pressed="false" onClick={() => setView('2d')}>2D</button></div></div>
     {renderNotice && <div className="methodology-warning"><AlertCircle size={16} /> {renderNotice}</div>}
-    {geoError && <div className="methodology-warning"><AlertCircle size={16} /> Não foi possível carregar as malhas territoriais do IBGE: {geoError}</div>}
-    <Territory3DMap statesGeojson={geojson} data={aggregated} hasQuery unitLabel={unitLabel} context={context} onRenderFailure={handleRenderFailure} />
+    {geoError && <div className="methodology-warning"><AlertCircle size={16} /> {geoError} <button type="button" className="btn-outline-custom" onClick={loadStateGeometries} disabled={geoLoading}>{geoLoading ? 'Tentando…' : 'Tentar novamente'}</button></div>}
+    {geojson ? <Territory3DMap statesGeojson={geojson} data={aggregated} hasQuery unitLabel={unitLabel} context={context} onRenderFailure={handleRenderFailure} /> : geoLoading ? <Loading label="Carregando limites das Unidades da Federação…" /> : null}
   </section>;
   return <section className="epidemiology-map-card">
     {renderNotice && <div className="methodology-warning"><AlertCircle size={16} /> {renderNotice}</div>}
     <div className="map-result-heading"><span><MapPinned size={16} /> Distribuição territorial {showMunicipalities ? 'por município' : 'por UF'}</span><div className="map-view-switch" role="group" aria-label="Modo de visualização do mapa"><button type="button" aria-pressed="false" onClick={() => setView('3d')}>3D</button><button type="button" className="active" aria-pressed="true">2D</button></div><div className="map-layer-toggles"><label><input type="checkbox" checked={showMunicipalities} onChange={event => setShowMunicipalities(event.target.checked)} disabled={!municipalityTotals.size} /> Municípios (até 25 da página)</label><label><input type="checkbox" checked={showHeat} onChange={event => setShowHeat(event.target.checked)} disabled={showMunicipalities} /> Intensidade agregada</label></div></div>
-      {geoError && <div className="methodology-warning"><AlertCircle size={16} /> Não foi possível carregar as malhas territoriais do IBGE: {geoError}</div>}
+      {geoError && <div className="methodology-warning"><AlertCircle size={16} /> {geoError} <button type="button" className="btn-outline-custom" onClick={loadStateGeometries} disabled={geoLoading}>{geoLoading ? 'Tentando…' : 'Tentar novamente'}</button></div>}
+    {!showMunicipalities && !geojson && geoLoading && <Loading label="Carregando malhas das Unidades da Federação…" />}
     {showMunicipalities && !municipalityGeojson && selectedMunicipalityCodes.length > 0 && <Loading label="Carregando malhas dos municípios da página…" />}
     {activeGeojson?.features && <div className="map-frame epidemiology-map-frame"><MapContainer center={[-14.2, -51.9]} zoom={showMunicipalities ? 5 : 4} minZoom={3} maxZoom={12} scrollWheelZoom preferCanvas><TileLayer attribution='Malhas territoriais: IBGE · &copy; OpenStreetMap contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />{showMunicipalities ? <GeoJSON data={municipalityGeojson} style={municipalStyle} onEachFeature={onEachMunicipality} /> : <><GeoJSON data={geojson} style={styleFeature} onEachFeature={onEachFeature} /><StateHeatLayer features={geojson.features} totals={totals} maxValue={maxValue} enabled={showHeat} /></>}</MapContainer></div>}
     <div className="map-attribution-note">Dados epidemiológicos agregados. {showMunicipalities ? `Mapa limitado aos ${selectedMunicipalityCodes.length} municípios com maiores contagens na página atual; a paginação e os filtros alteram essa seleção.` : 'O mapa estadual agrega municípios por UF.'} Nenhum polígono ou centroide representa localização individual de pacientes. Fonte dos limites territoriais: IBGE; base cartográfica: OpenStreetMap. Valores referem-se somente à página consultada.</div>
