@@ -12,7 +12,7 @@ function stateCodeFromFeature(feature) {
     ?? feature?.properties?.CD_UF
     ?? feature?.properties?.cd_uf
     ?? feature?.id;
-  const digits = String(raw ?? '').replace(/\\D/g, '');
+  const digits = String(raw ?? '').replace(/\D/g, '');
   const code = digits.length > 2 ? digits.slice(-2) : digits.padStart(2, '0');
   return IBGE_UFS.some(state => state.id === code) ? code : null;
 }
@@ -113,8 +113,8 @@ export async function loadBrazilStateGeoJSON(get, deadline = null) {
         const collection = asFeatureCollection(response?.data);
         const normalized = normalizeStateFeatures(collection.features, state.id);
         if (normalized.length) featuresByCode.set(state.id, normalized[0]);
-        else { /* invalid geometry is excluded from the result */ }
       } catch {
+        // Uma UF indisponível é listada em missingStates no resultado parcial.
       }
     }
   });
