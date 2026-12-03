@@ -6,8 +6,8 @@
 
 /* ---------- 1. Tokens ---------- */
 :root {
-  --font-display: 'Manrope', 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-body: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Bricolage Grotesque', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-body: 'Bricolage Grotesque', system-ui, -apple-system, 'Segoe UI', sans-serif;
 
   /* Palette: soft off-white, blue-gray, deep blue, cyan/teal, lavender and mint accents */
   --bg: #edf3f8;
@@ -276,4 +276,10 @@ h1, h2, h3, .page-heading h1, .hero-panel h2, .section-title-row h2,
   .hero-panel { border-radius: 22px; }
   .page-heading p { font-size: 13px; }
   .section-title-row h2 { font-size: 21px; }
+}
+
+
+/* Ensure legacy component declarations also use the selected family. */
+html, body, body *:not(svg):not(svg *) {
+  font-family: "Bricolage Grotesque", system-ui, -apple-system, "Segoe UI", sans-serif !important;
 }
