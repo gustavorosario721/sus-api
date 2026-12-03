@@ -96,13 +96,11 @@ export async function loadBrazilStateGeoJSON(get, deadline = null) {
   }
 
   const featuresByCode = new Map();
-  const missingStates = [];
   let cursor = 0;
   const workers = Array.from({ length: 6 }, async () => {
     while (cursor < IBGE_UFS.length) {
       const state = IBGE_UFS[cursor++];
       if (deadline?.expired()) {
-        missingStates.push(state.sigla);
         continue;
       }
       const url = withGeoJsonFormat(`${IBGE_BASE}/estados/${state.id}`);
@@ -115,9 +113,8 @@ export async function loadBrazilStateGeoJSON(get, deadline = null) {
         const collection = asFeatureCollection(response?.data);
         const normalized = normalizeStateFeatures(collection.features, state.id);
         if (normalized.length) featuresByCode.set(state.id, normalized[0]);
-        else missingStates.push(state.sigla);
+        else { /* invalid geometry is excluded from the result */ }
       } catch {
-        missingStates.push(state.sigla);
       }
     }
   });
