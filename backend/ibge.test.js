@@ -53,7 +53,7 @@ test('a partial national response triggers the per-UF fallback', async () => {
     if (url.includes('/paises/BR?')) {
       return { data: { type: 'FeatureCollection', features: IBGE_UFS.slice(0, 26).map(state => feature(state.id)) } };
     }
-    const stateId = url.match(/\\/estados\\/(\\d{2})\\?/)[1];
+    const stateId = new URL(url).pathname.split('/').at(-1);
     return { data: feature(stateId) };
   });
   assert.equal(requested.length, IBGE_UFS.length + 1);
