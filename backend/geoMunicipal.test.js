@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  isValidUfCode, municipalMeshUrl, municipalNamesUrl, namesFromLocalidades, normalizeMunicipalityCollection
+  isValidUfCode, municipalMeshUrl, municipalityMeshUrl, municipalNamesUrl, namesFromLocalidades, normalizeMunicipalityCollection
 } from './geoMunicipal.js';
 
 test('only the 27 official UF codes are accepted by the municipal route', () => {
@@ -15,8 +15,9 @@ test('only the 27 official UF codes are accepted by the municipal route', () => 
 test('mesh and names URLs point to the documented IBGE operations', () => {
   assert.equal(
     municipalMeshUrl('29'),
-    'https://servicodados.ibge.gov.br/api/v3/malhas/estados/29?intrarregiao=municipio&formato=application/vnd.geo+json&qualidade=minima'
+    'https://servicodados.ibge.gov.br/api/v3/malhas/estados/29?intrarregiao=municipio&formato=application%2Fvnd.geo%2Bjson&qualidade=minima'
   );
+  assert.equal(municipalityMeshUrl('2927408'), 'https://servicodados.ibge.gov.br/api/v3/malhas/municipios/2927408?formato=application%2Fvnd.geo%2Bjson&qualidade=minima');
   assert.equal(municipalNamesUrl('29'), 'https://servicodados.ibge.gov.br/api/v1/localidades/estados/29/municipios');
 });
 
