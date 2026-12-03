@@ -112,7 +112,8 @@ export async function loadBrazilStateGeoJSON(get, deadline = null) {
         });
         const collection = asFeatureCollection(response?.data);
         const normalized = normalizeStateFeatures(collection.features, state.id);
-        if (normalized.length) featuresByCode.set(state.id, normalized[0]);
+        const matchingFeature = normalized.find(feature => feature.properties.codarea === state.id);
+        if (matchingFeature) featuresByCode.set(state.id, matchingFeature);
       } catch {
         // Uma UF indisponível é listada em missingStates no resultado parcial.
       }
