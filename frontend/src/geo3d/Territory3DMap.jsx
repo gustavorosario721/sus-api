@@ -1,5 +1,5 @@
 import { Component, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, Minus, Plus, RotateCcw } from 'lucide-react';
+import { AlertCircle, Maximize2, Minimize2, Minus, Plus, RotateCcw } from 'lucide-react';
 import { getGeoStateMunicipalities } from '../api';
 import { buildScene } from './projection.js';
 import { drawScene, hitTest } from './renderer.js';
@@ -17,9 +17,11 @@ const TILT_MAX = 82;
 const DEFAULT_CAMERA = { yaw: 0, tilt: 55, zoom: 1, panX: 0, panY: 0 };
 
 const PALETTES = {
-  light: { bgInner: '#ffffff', bgOuter: '#dce9f0', label: '#183247', stroke: 'rgba(255,255,255,.95)', hover: '#0c1d35', select: '#0f6f87' },
-  dark: { bgInner: '#17324b', bgOuter: '#0a1624', label: '#e7eef5', stroke: 'rgba(214,236,243,.28)', hover: '#ffffff', select: '#7ed0db' }
+  light: { bgInner: '#f4fbfe', bgOuter: '#cfe6f1', label: '#12304a', stroke: 'rgba(255,255,255,.95)', hover: '#0c3a63', select: '#0b7fa0', glow: 'rgba(40,200,230,.9)', rim: '#ffffff', glowA: 'rgba(120,225,240,.35)', glowB: 'rgba(120,190,255,.28)' },
+  dark: { bgInner: '#12395a', bgOuter: '#08233b', label: '#e7f3fa', stroke: 'rgba(190,235,248,.34)', hover: '#ffffff', select: '#7ee6f2', glow: 'rgba(90,230,250,.95)', rim: '#bfefff', glowA: 'rgba(70,200,235,.22)', glowB: 'rgba(80,140,255,.18)' }
 };
+
+const prefersReducedMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -45,7 +47,7 @@ function formatDateTime(value) {
   return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString('pt-BR');
 }
 
-function Territory3DInner({ statesGeojson, data, hasQuery, unitLabel = 'registros na página', context = {}, onRenderFailure }) {
+function Territory3DInner({ statesGeojson, data, hasQuery, unitLabel = 'registros na página', context = {}, onRenderFailure, variant = 'full' }) {
   const isDark = typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark';
   const palette = isDark ? PALETTES.dark : PALETTES.light;
   const [indicator, setIndicator] = useState('count');
@@ -57,6 +59,10 @@ function Territory3DInner({ statesGeojson, data, hasQuery, unitLabel = 'registro
   const [selectedCode, setSelectedCode] = useState(null);
   const [hover, setHover] = useState(null);
   const [size, setSize] = useState({ width: 640, height: 440 });
+  const [fullscreen, setFullscreen] = useState(false);
+  const rootRef = useRef(null);
+  const cameraRef = useRef(DEFAULT_CAMERA);
+  const tweenRef = useRef(0);
   const containerRef = useRef(null);
   const canvasRef = useRef(null);
   const hitsRef = useRef([]);
@@ -64,6 +70,7 @@ function Territory3DInner({ statesGeojson, data, hasQuery, unitLabel = 'registro
   const pointersRef = useRef(new Map());
   const gestureRef = useRef(null);
   const ufRef = useRef(null);
+  cameraRef.current = camera;
 
   const activeFeatures = level === 'uf'
     ? municipalCache[ufCode]?.features || null
@@ -107,13 +114,51 @@ function Territory3DInner({ statesGeojson, data, hasQuery, unitLabel = 'registro
     if (!element || typeof ResizeObserver === 'undefined') return undefined;
     const update = () => {
       const nextWidth = Math.max(280, Math.floor(element.clientWidth));
-      setSize({ width: nextWidth, height: nextWidth < 680 ? 360 : 440 });
+      const inFullscreen = Boolean(document.fullscreenElement && document.fullscreenElement === rootRef.current);
+      const base = variant === 'hero' ? (nextWidth < 680 ? 380 : 500) : nextWidth < 680 ? 380 : 480;
+      setSize({ width: nextWidth, height: inFullscreen ? Math.max(360, Math.floor(element.clientHeight)) : base });
     };
     update();
     const observer = new ResizeObserver(update);
     observer.observe(element);
     return () => observer.disconnect();
+  }, [variant, fullscreen]);
+
+  useEffect(() => {
+    const onChange = () => setFullscreen(Boolean(document.fullscreenElement && document.fullscreenElement === rootRef.current));
+    document.addEventListener('fullscreenchange', onChange);
+    return () => document.removeEventListener('fullscreenchange', onChange);
   }, []);
+  useEffect(() => () => cancelAnimationFrame(tweenRef.current), []);
+
+  // Transição de câmera: interpolação suave, ativa somente durante o movimento e
+  // desligada quando o sistema pede redução de animações.
+  const tweenCamera = (patch, duration = 650) => {
+    cancelAnimationFrame(tweenRef.current);
+    const from = cameraRef.current;
+    const to = { ...from, ...patch };
+    if (duration <= 0 || prefersReducedMotion()) { setCamera(to); return; }
+    const startedAt = performance.now();
+    const step = now => {
+      const t = Math.min(1, (now - startedAt) / duration);
+      const e = 1 - Math.pow(1 - t, 3);
+      setCamera({
+        yaw: from.yaw + (to.yaw - from.yaw) * e,
+        tilt: from.tilt + (to.tilt - from.tilt) * e,
+        zoom: from.zoom + (to.zoom - from.zoom) * e,
+        panX: from.panX + (to.panX - from.panX) * e,
+        panY: from.panY + (to.panY - from.panY) * e
+      });
+      if (t < 1) tweenRef.current = requestAnimationFrame(step);
+    };
+    tweenRef.current = requestAnimationFrame(step);
+  };
+  const zoomBy = factor => tweenCamera({ zoom: clamp(cameraRef.current.zoom * factor, ZOOM_MIN, ZOOM_MAX) }, 220);
+  const resetCamera = () => tweenCamera(DEFAULT_CAMERA, 600);
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement) document.exitFullscreen?.();
+    else rootRef.current?.requestFullscreen?.();
+  };
 
   // Desenho sob demanda: agrupa mudanças em um único quadro.
   useEffect(() => {
@@ -163,7 +208,10 @@ function Territory3DInner({ statesGeojson, data, hasQuery, unitLabel = 'registro
     setUfCode(uf);
     setSelectedCode(null);
     setHover(null);
-    setCamera(current => ({ ...current, zoom: 1, panX: 0, panY: 0, yaw: 0 }));
+    // Aproximação animada: parte de uma vista mais próxima e assenta na vista padrão do estado.
+    cancelAnimationFrame(tweenRef.current);
+    setCamera(current => ({ ...current, zoom: 0.55, panX: 0, panY: 0, yaw: 0 }));
+    requestAnimationFrame(() => tweenCamera({ zoom: 1, panX: 0, panY: 0, yaw: 0, tilt: 52 }, 750));
     if (municipalCache[uf]) {
       // Ao reutilizar o cache, encerra qualquer estado de carregamento/erro
       // deixado por uma navegação anterior.
@@ -187,10 +235,11 @@ function Territory3DInner({ statesGeojson, data, hasQuery, unitLabel = 'registro
     setSelectedCode(null);
     setHover(null);
     setMunicipalState({ loading: false, error: '' });
-    setCamera(current => ({ ...current, zoom: 1, panX: 0, panY: 0 }));
+    tweenCamera({ zoom: 1, panX: 0, panY: 0, yaw: 0, tilt: DEFAULT_CAMERA.tilt }, 600);
   };
 
   const onPointerDown = event => {
+    cancelAnimationFrame(tweenRef.current);
     const point = localPoint(event);
     pointersRef.current.set(event.pointerId, point);
     canvasRef.current.setPointerCapture?.(event.pointerId);
@@ -265,10 +314,11 @@ function Territory3DInner({ statesGeojson, data, hasQuery, unitLabel = 'registro
       ArrowRight: () => setCamera(current => ({ ...current, yaw: current.yaw + 6 })),
       ArrowUp: () => setCamera(current => ({ ...current, tilt: clamp(current.tilt + 4, TILT_MIN, TILT_MAX) })),
       ArrowDown: () => setCamera(current => ({ ...current, tilt: clamp(current.tilt - 4, TILT_MIN, TILT_MAX) })),
-      '+': () => setCamera(current => ({ ...current, zoom: clamp(current.zoom * 1.2, ZOOM_MIN, ZOOM_MAX) })),
-      '=': () => setCamera(current => ({ ...current, zoom: clamp(current.zoom * 1.2, ZOOM_MIN, ZOOM_MAX) })),
-      '-': () => setCamera(current => ({ ...current, zoom: clamp(current.zoom / 1.2, ZOOM_MIN, ZOOM_MAX) })),
-      '0': () => setCamera(DEFAULT_CAMERA),
+      '+': () => zoomBy(1.2),
+      '=': () => zoomBy(1.2),
+      '-': () => zoomBy(1 / 1.2),
+      '0': resetCamera,
+      f: toggleFullscreen,
       Escape: () => { if (level === 'uf') backToNational(); },
       Enter: () => { if (level === 'national' && selectedCode) openUf(selectedCode); }
     };
@@ -290,11 +340,13 @@ function Territory3DInner({ statesGeojson, data, hasQuery, unitLabel = 'registro
   const tableRows = [...itemsWithValues].sort((a, b) => b.raw - a.raw || String(a.code).localeCompare(String(b.code)));
 
   return (
-    <div className="territory3d">
+    <div className={`territory3d territory3d--${variant}${fullscreen ? ' is-fullscreen' : ''}`} ref={rootRef}>
       <div className="territory3d-toolbar">
         <div className="territory3d-breadcrumb" aria-label="Nível geográfico">
           <button type="button" className="territory3d-crumb" onClick={backToNational} disabled={level === 'national'}>Brasil</button>
-          {level === 'uf' && <><span aria-hidden="true">/</span><b>{ufName}</b></>}
+          {level === 'national' && selectedItem && <><span aria-hidden="true">›</span><b>{territoryName(selectedItem, 'national')}</b></>}
+          {level === 'uf' && <><span aria-hidden="true">›</span><button type="button" className="territory3d-crumb" onClick={() => { setSelectedCode(null); tweenCamera({ zoom: 1, panX: 0, panY: 0 }, 450); }} disabled={!selectedItem}>{ufName}</button></>}
+          {level === 'uf' && selectedItem && <><span aria-hidden="true">›</span><b>{territoryName(selectedItem, 'uf')}</b></>}
         </div>
         <div className="territory3d-controls">
           <label className="territory3d-select">
@@ -304,9 +356,10 @@ function Territory3DInner({ statesGeojson, data, hasQuery, unitLabel = 'registro
               <option value="share">Participação na consulta (%)</option>
             </select>
           </label>
-          <button type="button" className="territory3d-iconbtn" aria-label="Aproximar" onClick={() => setCamera(current => ({ ...current, zoom: clamp(current.zoom * 1.2, ZOOM_MIN, ZOOM_MAX) }))}><Plus size={16} /></button>
-          <button type="button" className="territory3d-iconbtn" aria-label="Afastar" onClick={() => setCamera(current => ({ ...current, zoom: clamp(current.zoom / 1.2, ZOOM_MIN, ZOOM_MAX) }))}><Minus size={16} /></button>
-          <button type="button" className="territory3d-textbtn" onClick={() => setCamera(DEFAULT_CAMERA)}><RotateCcw size={14} /> Redefinir vista</button>
+          <button type="button" className="territory3d-iconbtn" aria-label="Aproximar" onClick={() => zoomBy(1.2)}><Plus size={16} /></button>
+          <button type="button" className="territory3d-iconbtn" aria-label="Afastar" onClick={() => zoomBy(1 / 1.2)}><Minus size={16} /></button>
+          <button type="button" className="territory3d-textbtn" onClick={resetCamera}><RotateCcw size={14} /> Redefinir vista</button>
+          <button type="button" className="territory3d-iconbtn" aria-label={fullscreen ? 'Sair da tela cheia' : 'Expandir em tela cheia'} aria-pressed={fullscreen} onClick={toggleFullscreen}>{fullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}</button>
           {level === 'national' && selectedItem && (
             <button type="button" className="territory3d-textbtn" onClick={() => openUf(selectedItem.code)}>
               Ver municípios de {territorySigla(selectedItem.code, 'national')}
@@ -367,6 +420,22 @@ function Territory3DInner({ statesGeojson, data, hasQuery, unitLabel = 'registro
             <p className="territory3d-legend-note">Sem registro não significa zero: a fonte pode não ter enviado a linha, ou o grupo pode ter sido ocultado por privacidade.</p>
             <div className="territory3d-legend-row"><i style={{ background: geometryNeutral(isDark, STATUS.NOT_QUERIED) }} /><span>{hasQuery ? 'Malha sem correspondência' : 'Ainda não consultado'}</span></div>
           </section>
+
+          {tableRows.some(item => item.status === STATUS.WITH_RECORDS) && (
+            <section className="territory3d-rank" aria-label="Territórios com mais registros nesta consulta">
+              <h3>Maiores contagens · {level === 'uf' ? 'municípios' : 'UFs'}</h3>
+              <ol>
+                {tableRows.filter(item => item.status === STATUS.WITH_RECORDS).slice(0, 5).map(item => (
+                  <li key={item.code}>
+                    <button type="button" onClick={() => setSelectedCode(item.code)} aria-pressed={item.code === selectedCode}>
+                      <span>{territoryName(item, level)}</span>
+                      <b>{formatIndicator(item.raw, 'count')}</b>
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
 
           <section className="territory3d-detail" aria-live="polite">
             {selectedItem ? (

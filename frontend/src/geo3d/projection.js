@@ -5,6 +5,13 @@
 export const DEG = Math.PI / 180;
 export const BRAZIL_CENTER = { lng: -52, lat: -15 };
 
+/** Projeta longitude/latitude reais para o espaço normalizado de uma cena (sem inventar coordenadas). */
+export function scenePoint(scene, lng, lat) {
+  const [x, y] = planarPoint(lng, lat);
+  const { cx, cy, k } = scene.norm;
+  return [(x - cx) * k, (y - cy) * k];
+}
+
 export function planarPoint(lng, lat, center = BRAZIL_CENTER) {
   return [(lng - center.lng) * Math.cos(center.lat * DEG), lat - center.lat];
 }
@@ -92,7 +99,7 @@ export function buildScene(features = [], { codeOf = () => null, maxPoints = 180
     }
     item.centroid = count ? [sumX / count, sumY / count] : [0, 0];
   }
-  return { items };
+  return { items, norm: { cx, cy, k } };
 }
 
 /**

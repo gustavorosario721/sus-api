@@ -24,6 +24,7 @@ import {
 } from './api';
 import { supabase, authReady } from './supabase';
 import Territory3DMap from './geo3d/Territory3DMap.jsx';
+import Facility3DMap from './geo3d/Facility3DMap.jsx';
 import { aggregateTerritorialTotals, getField } from './geo3d/territorialData.js';
 import { stateCodeFromFeature } from './geo3d/territories.js';
 import { buildSafeCsv } from '../../shared/csv.js';
@@ -290,7 +291,14 @@ function App() {
   const [preferencesLoaded, setPreferencesLoaded] = useState(false);
   const [mobileNav, setMobileNav] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   const location = useLocation();
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 12);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     localStorage.setItem('healthdata-theme', theme);
@@ -318,8 +326,10 @@ function App() {
   if (!user) return <div className="auth-gate-screen"><AuthDialog user={null} required onClose={() => {}} /></div>;
   return (
     <div className="app-shell">
-      <main className="main-area">
-        <header className={`topbar ${mobileNav ? 'topbar-menu-open' : ''}`}>
+      <div className="ambient-backdrop" aria-hidden="true"><i /><i /><i /></div>
+      <a className="skip-link" href="#conteudo-principal">Ir para o conteúdo</a>
+      <main className="main-area" id="conteudo-principal" tabIndex={-1}>
+        <header className={`topbar ${mobileNav ? 'topbar-menu-open' : ''} ${scrolled ? 'topbar-scrolled' : ''}`}>
           <div className="topbar-inner">
             <div className="topbar-brand-group">
               <Link to="/" className="brand-lockup" aria-label="HealthData Brasil — início">
@@ -373,7 +383,7 @@ function App() {
             </div>
           </div>
         </header>
-        <div className="page-content">
+        <div className="page-content" key={location.pathname}>
           <Routes>
             <Route path="/" element={<DashboardPage onOpenAuth={() => setAuthOpen(true)} />} />
             <Route path="/mapa" element={<MapPage user={user} onOpenAuth={() => setAuthOpen(true)} />} />
@@ -427,6 +437,32 @@ function ErrorPanel({ error, onRetry }) {
       {error?.upstreamStatus ? <details className="error-technical"><summary>Detalhe técnico</summary><span>A fonte oficial retornou HTTP {error.upstreamStatus}.</span></details> : null}
     </div>
     {onRetry && <button className="btn btn-sm btn-outline-secondary" onClick={onRetry}>Tentar novamente</button>}
+  </div>;
+}
+
+function HomeTerritoryMap({ hasQuery, data }) {
+  const [geojson, setGeojson] = useState(null);
+  const [geoError, setGeoError] = useState('');
+  const [failed, setFailed] = useState('');
+  const load = useCallback(() => {
+    setGeoError('');
+    getGeoStates().then(value => {
+      if (value?.type !== 'FeatureCollection' || !Array.isArray(value.features) || value.features.length < 20) throw new Error('O IBGE retornou uma coleção territorial incompleta. Tente novamente.');
+      setGeojson(value);
+    }).catch(error => setGeoError(error.message || 'Não foi possível carregar as malhas territoriais do IBGE.'));
+  }, []);
+  useEffect(() => { load(); }, [load]);
+  const aggregated = useMemo(() => aggregateTerritorialTotals(recordsFrom(data)), [data]);
+  const onFailure = useCallback(error => setFailed(error?.message || 'Renderização indisponível'), []);
+  const context = useMemo(() => ({
+    sourceLabel: data?.source?.label, endpoint: data?.source?.endpoint, competence: data?.source?.competence,
+    fetchedAt: data?.fetchedAt, privacyNote: data?.privacy?.note, filters: []
+  }), [data]);
+  return <div className="hero-map glass-panel" role="region" aria-label="Mapa territorial 3D do Brasil">
+    {geoError && <div className="methodology-warning" role="alert"><AlertCircle size={16} /> {geoError} <button type="button" className="btn-outline-custom" onClick={load}>Tentar novamente</button></div>}
+    {failed && <div className="methodology-warning" role="alert"><AlertCircle size={16} /> O mapa 3D não pôde ser exibido neste navegador ({failed}). Os indicadores e tabelas continuam disponíveis.</div>}
+    {!geojson && !geoError && <div className="hero-map-skeleton" aria-busy="true"><Loading label="Carregando limites das Unidades da Federação (IBGE)…" /></div>}
+    {geojson && !failed && <Territory3DMap variant="hero" statesGeojson={geojson} data={aggregated} hasQuery={hasQuery} unitLabel="registros na página" context={context} onRenderFailure={onFailure} />}
   </div>;
 }
 
@@ -484,7 +520,7 @@ function DashboardPage({ onOpenAuth }) {
     <PageHeading eyebrow="CENTRO DE INTELIGÊNCIA · BRASIL" title="Saúde pública, em perspectiva." description="Explore a estrutura da rede de saúde e os indicadores públicos do SUS a partir de fontes oficiais e rastreáveis." right={<div className="heading-date"><CalendarDays size={15} /> {new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' })}</div>} />
     <section className="hero-panel">
       <div className="hero-copy"><span className="hero-kicker"><span className="hero-kicker-dot" /> INTELIGÊNCIA TERRITORIAL EM SAÚDE</span><h2>Dados que revelam<br /><em>o território.</em></h2><p>Uma visão integrada de serviços, vigilância e vacinação para apoiar pesquisa, gestão e transparência pública.</p><div className="hero-actions"><Link to="/mapa" className="btn-primary-custom">Explorar mapa <ArrowRight size={16} /></Link><Link to="/fontes" className="btn-link-custom">Conhecer as fontes <ArrowRight size={15} /></Link></div></div>
-      <div className="hero-graphic" aria-hidden="true"><div className="orbit orbit-one" /><div className="orbit orbit-two" /><div className="orbit-center"><HeartPulse size={45} strokeWidth={1.2} /></div><div className="orbit-node node-one"><Activity size={16} /></div><div className="orbit-node node-two"><MapPinned size={16} /></div><div className="orbit-node node-three"><Syringe size={16} /></div><span className="graphic-coord coord-a">BR · 05°</span><span className="graphic-coord coord-b">DADOS ABERTOS</span></div>
+      <HomeTerritoryMap hasQuery={Boolean(data)} data={data} />
     </section>
     <section className="quick-access-section" aria-labelledby="quick-access-title">
       <div className="quick-access-heading">
@@ -673,7 +709,19 @@ function FacilityMap({ rows, full = false, user, onOpenAuth, filters = {}, mapVi
   const [mapView, setMapView] = useState({ center_lat: -14.2, center_lng: -51.9, zoom: 4 });
   const [mapSaveMessage, setMapSaveMessage] = useState('');
   const [facilitySearch, setFacilitySearch] = useState('');
+  const [mode, setMode] = useState(() => (mapViewId ? '2d' : '3d'));
+  const [modeNotice, setModeNotice] = useState('');
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const frameRef = useRef(null);
+  const handle3dFailure = useCallback(error => {
+    setMode('2d');
+    setModeNotice(`O mapa 3D não pôde ser exibido${error?.message ? ` (${error.message})` : ''}. A visão 2D foi carregada.`);
+  }, []);
+  useEffect(() => {
+    const onChange = () => setIsFullscreen(Boolean(document.fullscreenElement && document.fullscreenElement === frameRef.current));
+    document.addEventListener('fullscreenchange', onChange);
+    return () => document.removeEventListener('fullscreenchange', onChange);
+  }, []);
   const allPoints = useMemo(() => rows.map(facilityPoint).filter(Boolean), [rows]);
   const matchingPoints = useMemo(() => {
     const term = facilitySearch.trim().toLocaleLowerCase('pt-BR');
@@ -717,14 +765,21 @@ function FacilityMap({ rows, full = false, user, onOpenAuth, filters = {}, mapVi
       </div>
     </div>
     <div ref={frameRef} className={`map-frame map-frame-immersive ${full ? 'map-frame-full' : ''}`}>
-      {fallbackMap}
-      <div className="map-toolbar">
-        <label><input type="checkbox" checked={showHeat} onChange={event => setShowHeat(event.target.checked)} /> Concentração de unidades</label>
-        <div><button type="button" onClick={saveMapView}>Salvar vista</button><button type="button" onClick={() => frameRef.current?.requestFullscreen?.()}>Tela cheia</button></div>
+      {mode === '3d'
+        ? <Facility3DMap points={points} selectedId={selectedId} onSelectPoint={onSelectPoint} onRenderFailure={handle3dFailure} />
+        : fallbackMap}
+      <div className="map-toolbar glass-panel">
+        <div className="map-view-switch" role="group" aria-label="Modo de visualização do mapa">
+          <button type="button" className={mode === '3d' ? 'active' : ''} aria-pressed={mode === '3d'} onClick={() => { setModeNotice(''); setMode('3d'); }}>3D</button>
+          <button type="button" className={mode === '2d' ? 'active' : ''} aria-pressed={mode === '2d'} onClick={() => setMode('2d')}>2D</button>
+        </div>
+        {mode === '2d' && <label><input type="checkbox" checked={showHeat} onChange={event => setShowHeat(event.target.checked)} /> Concentração de unidades</label>}
+        <div><button type="button" onClick={saveMapView} disabled={mode === '3d'} title={mode === '3d' ? 'Salvar vista está disponível no modo 2D' : undefined}>Salvar vista</button><button type="button" aria-pressed={isFullscreen} onClick={() => (document.fullscreenElement ? document.exitFullscreen?.() : frameRef.current?.requestFullscreen?.())}>{isFullscreen ? 'Sair da tela cheia' : 'Tela cheia'}</button></div>
       </div>
       {mapSaveMessage && <div className="map-save-message" role="status">{mapSaveMessage}</div>}
-      <div className="map-floating-legend"><span><i className="legend-point" /> Estabelecimento</span><span><i className="legend-cluster" /> Agrupamento</span></div>
+      {mode === '2d' && <div className="map-floating-legend glass-panel"><span><i className="legend-point" /> Estabelecimento</span><span><i className="legend-cluster" /> Agrupamento</span></div>}
     </div>
+    {modeNotice && <div className="methodology-warning"><AlertCircle size={16} /> {modeNotice}</div>}
     <div className="map-attribution-note map-immersive-note">{matchingPoints.length > points.length ? `Exibindo ${formatNumber(points.length)} de ${formatNumber(matchingPoints.length)} estabelecimentos encontrados nesta página da consulta. ` : ''}{facilitySearch && matchingPoints.length === 0 ? 'Nenhum estabelecimento desta página corresponde à busca.' : ''} Marcadores usam apenas coordenadas publicadas na base consultada. A camada de concentração representa a distribuição dos estabelecimentos, não incidência de doenças.</div>
   </>;
 }

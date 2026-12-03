@@ -39,6 +39,20 @@ export function drawScene(ctx, model) {
   ctx.fillStyle = background;
   ctx.fillRect(0, 0, width, height);
 
+  // Iluminação ambiental: dois focos suaves dão profundidade ao fundo de vidro.
+  if (palette.glowA && palette.glowB) {
+    const lightA = ctx.createRadialGradient(width * 0.2, height * 0.12, 4, width * 0.2, height * 0.12, Math.max(width, height) * 0.55);
+    lightA.addColorStop(0, palette.glowA);
+    lightA.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = lightA;
+    ctx.fillRect(0, 0, width, height);
+    const lightB = ctx.createRadialGradient(width * 0.85, height * 0.92, 4, width * 0.85, height * 0.92, Math.max(width, height) * 0.5);
+    lightB.addColorStop(0, palette.glowB);
+    lightB.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = lightB;
+    ctx.fillRect(0, 0, width, height);
+  }
+
   const view = makeView({ width, height, ...camera });
   const camDir = cameraPlaneDirection(view);
 
@@ -81,6 +95,11 @@ export function drawScene(ctx, model) {
       }
       ctx.fillStyle = info.style.wall;
       ctx.fill();
+      ctx.globalAlpha = 0.22;
+      ctx.lineWidth = 0.6;
+      ctx.strokeStyle = palette.rim || '#ffffff';
+      ctx.stroke();
+      ctx.globalAlpha = 1;
     }
 
     const screenRings = item.rings.map(ring => ring.map(([x, y]) => {
@@ -95,15 +114,33 @@ export function drawScene(ctx, model) {
     }
     ctx.fillStyle = info.style.top;
     ctx.fill('evenodd');
-    ctx.lineWidth = isSelected ? 2.2 : isHover ? 1.8 : 0.7;
+
+    const bbox = boundsOf(screenRings);
+    // Brilho de vidro: reflexo diagonal sobre a face superior (ignorado em contextos sem gradiente linear).
+    if (typeof ctx.createLinearGradient === 'function' && Number.isFinite(bbox[0])) {
+      const sheen = ctx.createLinearGradient(bbox[0], bbox[1], bbox[2], bbox[3]);
+      sheen.addColorStop(0, 'rgba(255,255,255,0.42)');
+      sheen.addColorStop(0.5, 'rgba(255,255,255,0.04)');
+      sheen.addColorStop(1, 'rgba(8,40,70,0.16)');
+      ctx.fillStyle = sheen;
+      ctx.fill('evenodd');
+    }
+
+    // Contorno luminoso: halo apenas para o território ativo, evitando custo em toda a malha.
+    if (isSelected || isHover) {
+      ctx.shadowColor = isSelected ? (palette.glow || palette.select) : palette.hover;
+      ctx.shadowBlur = isSelected ? 16 : 10;
+    }
+    ctx.lineWidth = isSelected ? 2.4 : isHover ? 1.9 : 0.7;
     ctx.strokeStyle = isSelected ? palette.select : isHover ? palette.hover : palette.stroke;
     ctx.stroke();
+    ctx.shadowBlur = 0;
 
-    hits.push({ code: item.code, rings: screenRings, bbox: boundsOf(screenRings) });
+    hits.push({ code: item.code, rings: screenRings, bbox });
   }
 
   if (showLabels) {
-    ctx.font = '600 11px "DM Sans", sans-serif';
+    ctx.font = '600 11px "Bricolage Grotesque", system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = palette.label;
