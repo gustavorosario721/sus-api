@@ -28,6 +28,10 @@ As variáveis abaixo são opcionais e só devem ser cadastradas em **Settings �
 | `HEALTH_API_TIMEOUT_MS` | `12000` | Não |
 | `HEALTH_API_CACHE_TTL_SECONDS` | `600` | Não |
 | `HEALTH_MIN_AGGREGATE_COUNT` | `5` | Não |
+| `RENDER_DATA_GATEWAY_URL` | URL HTTPS base do serviço no Render | Sim em produção (fail-closed) |
+| `RENDER_DATA_GATEWAY_TOKEN` | Segredo compartilhado com o Render (não registrar valor em documentos) | Sim em produção |
+| `RENDER_DATA_GATEWAY_TIMEOUT_MS` | `45000` recomendado. Limitado à faixa de 5000 a 50000 | Recomendado |
+| `HEALTH_ALLOW_DIRECT_UPSTREAM` | Deixar **sem valor** em produção. `true` permite consumo direto (exceção temporária e explícita) | Não |
 | `CORS_ORIGINS` | origens externas confiáveis, uma por vírgula | Só para frontend/API em domínios diferentes |
 
 A API permite a própria origem automaticamente. Se a interface e a API forem chamadas pelo mesmo domínio Vercel, `CORS_ORIGINS` não precisa incluir URLs de preview. Para consumo cross-origin, informe apenas origens exatas, incluindo `https://`.

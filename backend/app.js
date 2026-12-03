@@ -8,6 +8,11 @@ import { fetchResource, getResourceSchema, getSourceStatus, getResourceCatalog }
 import { cacheGet, cacheSet, cacheStats } from './cache.js';
 import { toGeoPoints } from './analytics.js';
 import { loadBrazilStateGeoJSON } from './ibge.js';
+import { BACKEND_REQUEST_BUDGET_MS } from '../shared/timeouts.js';
+import { createDeadline } from './deadline.js';
+import { mapWithConcurrency } from './concurrency.js';
+import { toClientError } from './upstreamErrors.js';
+import { invalidResponseError, isGeoJsonPayload } from './responseValidation.js';
 import {
   isValidUfCode, municipalMeshUrl, municipalNamesUrl, namesFromLocalidades, normalizeMunicipalityCollection
 } from './geoMunicipal.js';
@@ -164,6 +169,19 @@ app.get('/api/indicadores/vacinacao', async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
+// Errors from a source call keep the route's own wording; gateway and internal errors keep their classification.
+function ibgeSourceFailure(reason, message) {
+  const failure = toClientError(reason);
+  if (failure.scope !== 'source' || !failure.publicMessage) return failure;
+  return Object.assign(new Error(message), {
+    status: failure.status,
+    code: failure.code,
+    publicMessage: message,
+    upstreamStatus: failure.upstreamStatus,
+    accessStatus: failure.accessStatus
+  });
+}
+
 app.get('/api/geo/estados', async (_req, res, next) => {
   const key = 'ibge:malhas-estados:geojson-minima-v2';
   const cached = cacheGet(key);
@@ -171,14 +189,19 @@ app.get('/api/geo/estados', async (_req, res, next) => {
   try {
     // /malhas/estados sem código de UF retorna 404. O helper usa a malha
     // nacional com divisões por UF e, se necessário, consulta cada UF por ID.
-    const geojson = await loadBrazilStateGeoJSON((url, config) => requestExternalJson(url, config));
+    const deadline = createDeadline(BACKEND_REQUEST_BUDGET_MS);
+    const geojson = await loadBrazilStateGeoJSON(
+      (url, config) => requestExternalJson(url, { ...config, deadline }),
+      deadline
+    );
     const payload = {
       ...geojson,
       reference: 'Malhas oficiais do IBGE, qualidade mínima; geometrias agregadas por Unidade da Federação.'
     };
-    cacheSet(key, payload, 43200);
+    // Dados incompletos (por falha ou prazo) são mantidos por pouco tempo, para que a próxima consulta tente novamente.
+    cacheSet(key, payload, geojson.completeness === 'complete' ? 43200 : 300);
     res.json({ ...payload, cache: { hit: false } });
-  } catch (error) { next(error); }
+  } catch (error) { next(toClientError(error)); }
 });
 
 // Malhas municipais de uma UF (IBGE). Diferente de /api/geo/municipios, não exige
@@ -193,22 +216,26 @@ app.get('/api/geo/estados/:uf/municipios', async (req, res, next) => {
     const cached = cacheGet(cacheKey);
     if (cached) return res.json({ ...cached, cache: { hit: true } });
 
+    const deadline = createDeadline(BACKEND_REQUEST_BUDGET_MS);
+    const geoGet = (url, config) => requestExternalJson(url, { ...config, deadline });
     const headers = { Accept: 'application/geo+json, application/json' };
     const [meshResult, namesResult] = await Promise.allSettled([
-      requestExternalJson(municipalMeshUrl(uf), { timeout: 15000, headers, maxContentLength: 12 * 1024 * 1024 }),
-      requestExternalJson(municipalNamesUrl(uf), { timeout: 10000, headers: { Accept: 'application/json' } })
+      geoGet(municipalMeshUrl(uf), { timeout: 15000, headers, maxContentLength: 12 * 1024 * 1024 }),
+      geoGet(municipalNamesUrl(uf), { timeout: 10000, headers: { Accept: 'application/json' } })
     ]);
 
     if (meshResult.status !== 'fulfilled') {
-      throw Object.assign(new Error('O serviço de malhas do IBGE não respondeu para esta Unidade da Federação.'), {
-        status: 502, upstreamStatus: 502, code: 'IBGE_GEO_UNAVAILABLE'
-      });
+      throw ibgeSourceFailure(meshResult.reason, 'O serviço de malhas do IBGE não respondeu para esta Unidade da Federação.');
+    }
+    if (!isGeoJsonPayload(meshResult.value.data)) {
+      throw invalidResponseError('ibge_mesh_structure', uf);
     }
     const namesById = namesResult.status === 'fulfilled' ? namesFromLocalidades(namesResult.value.data) : new Map();
     const collection = normalizeMunicipalityCollection(meshResult.value.data, namesById);
     if (!collection.features.length) {
       throw Object.assign(new Error('O IBGE não retornou malhas municipais para esta Unidade da Federação.'), {
-        status: 502, upstreamStatus: 502, code: 'IBGE_GEO_UNAVAILABLE'
+        status: 502, upstreamStatus: 502, code: 'IBGE_GEO_UNAVAILABLE',
+        publicMessage: 'O IBGE não retornou malhas municipais para esta Unidade da Federação.'
       });
     }
 
@@ -224,7 +251,7 @@ app.get('/api/geo/estados/:uf/municipios', async (req, res, next) => {
     };
     cacheSet(cacheKey, payload, 86400);
     res.json({ ...payload, cache: { hit: false } });
-  } catch (error) { next(error); }
+  } catch (error) { next(toClientError(error)); }
 });
 
 app.get('/api/geo/municipios', async (req, res, next) => {
@@ -238,29 +265,34 @@ app.get('/api/geo/municipios', async (req, res, next) => {
     const cached = cacheGet(cacheKey);
     if (cached) return res.json({ ...cached, cache: { hit: true } });
 
+    // One deadline and bounded concurrency for the whole request: fan-out cannot
+    // exceed the function limit, and the shared gateway quota is not exhausted by one request.
+    const deadline = createDeadline(BACKEND_REQUEST_BUDGET_MS);
+    const geoGet = (url, config) => requestExternalJson(url, { ...config, deadline });
+
+    const meshResults = await mapWithConcurrency(codes, 5, code => geoGet(
+      `https://servicodados.ibge.gov.br/api/v3/malhas/municipios/${code}?formato=application/vnd.geo+json&qualidade=minima`,
+      { timeout: 12000, headers: { Accept: 'application/geo+json, application/json' }, maxContentLength: 2 * 1024 * 1024 }
+    ));
     const rawFeatures = [];
     const failures = [];
-    let cursor = 0;
-    const workers = Array.from({ length: Math.min(5, codes.length) }, async () => {
-      while (cursor < codes.length) {
-        const code = codes[cursor++];
-        try {
-          const url = `https://servicodados.ibge.gov.br/api/v3/malhas/municipios/${code}?formato=application/vnd.geo+json&qualidade=minima`;
-          const response = await requestExternalJson(url, { timeout: 12000, headers: { Accept: 'application/geo+json, application/json' }, maxContentLength: 2 * 1024 * 1024 });
-          const data = response.data;
-          if (data?.type === 'FeatureCollection' && Array.isArray(data.features)) rawFeatures.push(...data.features);
-          else if (data?.type === 'Feature') rawFeatures.push(data);
-          else failures.push(code);
-        } catch { failures.push(code); }
+    meshResults.forEach((result, index) => {
+      const code = codes[index];
+      if (result.status !== 'fulfilled' || !isGeoJsonPayload(result.value.data)) {
+        failures.push(code);
+        return;
       }
+      const data = result.value.data;
+      if (data.type === 'FeatureCollection') rawFeatures.push(...data.features);
+      else rawFeatures.push(data);
     });
-    await Promise.all(workers);
 
-    // Complementa os nomes por UF em lote e padroniza os códigos das feições,
-    // assim o mapa recebe a mesma estrutura da rota de malhas por estado.
+    // Complementa os nomes por UF em lote (no máximo 3 simultâneas) e padroniza os
+    // códigos das feições, assim o mapa recebe a mesma estrutura da rota por UF.
     const ufCodes = [...new Set(codes.map(code => code.slice(0, 2)))];
-    const nameResults = await Promise.allSettled(ufCodes.map(uf =>
-      requestExternalJson(municipalNamesUrl(uf), { timeout: 10000, headers: { Accept: 'application/json' } })
+    const nameResults = await mapWithConcurrency(ufCodes, 3, uf => geoGet(
+      municipalNamesUrl(uf),
+      { timeout: 10000, headers: { Accept: 'application/json' } }
     ));
     const namesById = new Map();
     for (const result of nameResults) {
@@ -282,14 +314,17 @@ app.get('/api/geo/municipios', async (req, res, next) => {
       failedCodes: failures,
       completeness: failures.length ? 'partial' : 'complete'
     };
-    if (features.length) cacheSet(cacheKey, payload, 86400);
+    // Resultados parciais (falhas ou prazo) não permanecem por 24 horas.
+    if (features.length) cacheSet(cacheKey, payload, failures.length ? 300 : 86400);
     res.json({ ...payload, cache: { hit: false } });
-  } catch (error) { next(error); }
+  } catch (error) { next(toClientError(error)); }
 });
 
 app.use((req, res) => res.status(404).json({ error: 'Rota não encontrada.' }));
 
-app.use((error, _req, res, _next) => {
+app.use((rawError, _req, res, _next) => {
+  // Every failure passes through one mapping, so no path can leak an internal message or be mislabeled.
+  const error = toClientError(rawError);
   const status = Number(error.status || 500);
   const accessStatus = error.accessStatus || (error.upstreamStatus === 401 || error.upstreamStatus === 403 ? 'restricted' : error.upstreamStatus === 429 ? 'limited' : undefined);
   const safeMessage = error.publicMessage || (status >= 500 ? 'A consulta não pôde ser concluída porque um serviço externo não respondeu.' : error.message);

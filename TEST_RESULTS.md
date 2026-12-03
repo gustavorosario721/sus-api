@@ -1,0 +1,98 @@
+# Test results
+
+## Environment
+
+- Node.js v22.23.5 (sandbox).
+- No `npm ci` was possible: the sandbox has no network access and the npm cache was empty. Dependency-free tests run as written. Tests that import `zod` or `@supabase/supabase-js` were run against minimal stand-ins supplied by a loader hook (`--import` of a register module outside the project). The stand-ins are not part of this package.
+- `axios` was not available. `backend/dataGateway.js` now loads it lazily, and the tests replace the transport, so `axios` is never imported during tests.
+
+## Command (final verification)
+
+Run from a fresh extraction of the original archive with the patch applied:
+
+```
+node --import <stub-register.mjs> --test $(find backend services shared frontend/src -name "*.test.js" | sort)
+npm run check
+```
+
+Without the stub harness, the same command with real dependencies installed (`npm ci && npm test`) is the required check before merge; it has not been executed here.
+
+## Result
+
+| Metric | Value |
+|---|---|
+| Tests executed | 170 |
+| Passed | 170 |
+| Failed | 0 |
+| Skipped | 0 |
+| `npm run check` | exit 0 |
+
+## Per-file results (modified tree, clean apply)
+
+| Test file | Pass | Fail |
+|---|---|---|
+| backend/concurrency.test.js | 3 | 0 |
+| backend/dataGateway.request.test.js | 13 | 0 |
+| backend/dataGateway.test.js | 3 | 0 |
+| backend/deadline.test.js | 3 | 0 |
+| backend/geoMunicipal.test.js | 5 | 0 |
+| backend/ibge.deadline.test.js | 2 | 0 |
+| backend/ibge.test.js | 3 | 0 |
+| backend/ministry.pipeline.test.js | 12 | 0 |
+| backend/ministry.test.js | 24 | 0 |
+| backend/resources.test.js | 3 | 0 |
+| backend/responseValidation.test.js | 13 | 0 |
+| backend/retryPolicy.test.js | 11 | 0 |
+| backend/timeoutBudget.test.js | 4 | 0 |
+| backend/upstreamErrors.test.js | 14 | 0 |
+| backend/validation.test.js | 3 | 0 |
+| frontend/src/api.test.js | 3 | 0 |
+| frontend/src/geo3d/colorScale.test.js | 8 | 0 |
+| frontend/src/geo3d/projection.test.js | 11 | 0 |
+| frontend/src/geo3d/renderer.test.js | 5 | 0 |
+| frontend/src/geo3d/territorialData.test.js | 9 | 0 |
+| services/data-gateway/queryPolicy.test.js | 8 | 0 |
+| services/data-gateway/security.test.js | 5 | 0 |
+| services/data-gateway/semaphore.test.js | 5 | 0 |
+| **Total** | **170** | **0** |
+
+## Baseline (original archive, same harness)
+
+| Test file | Pass | Fail |
+|---|---|---|
+| backend/dataGateway.test.js | 0 | 1 (could not load: `axios` missing) |
+| backend/ministry.test.js | 0 | 1 (could not load: imports `axios` through `dataGateway.js`) |
+| backend/geoMunicipal.test.js | 5 | 0 |
+| backend/ibge.test.js | 3 | 0 |
+| backend/validation.test.js | 3 | 0 |
+| services/data-gateway/security.test.js | 5 | 0 |
+
+The two suites that previously could not load now run and pass; the original test assertions were not modified.
+
+## Mutation checks
+
+Two deliberate breakages were applied to a throwaway copy:
+
+1. Response validation disabled (`if (!inspection.ok) throw …` replaced by a no-op): 2 tests failed in `ministry.pipeline.test.js`.
+2. Upstream status extraction through the gateway reverted to the gateway's own HTTP status: 2 tests failed (one pipeline, one classification).
+
+The suite therefore detects regressions in the behavior it claims to cover.
+
+## Test-driven fixes made during verification
+
+- `toClientError` read the gateway's HTTP status instead of the upstream status reported in the body (caught by `upstreamErrors.test.js`). Fixed.
+- A test expected an oversized response to be retried; oversized responses are not retried. Expectation corrected.
+- A timeout-budget test compared seconds with milliseconds. Unit conversion added to the test.
+
+## Not executed
+
+| Item | Reason |
+|---|---|
+| `backend/app.js` HTTP routes | Express not installed; syntax-checked only |
+| `services/data-gateway/app.js` HTTP behavior (auth ordering, limiter headers, `GATEWAY_BUSY`) | Express and express-rate-limit not installed; syntax-checked only |
+| Real `zod` schema behavior in `ministry.js` | Stand-in used; real package must be exercised with `npm test` |
+| Real `@supabase/supabase-js` behavior | Stand-in used; no persistence was exercised |
+| Vite build of the frontend | Not run; `App.jsx` parsed with the TypeScript JSX parser: 0 syntax diagnostics (original file: 0) |
+| Live DEMAS, IBGE, Vercel, Render, Supabase calls | Forbidden for automated tests and not possible without network |
+| Cold-start duration on Render Free | Requires a deployed Preview |
+| Concurrency under real load | Not measured |

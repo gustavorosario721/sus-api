@@ -414,7 +414,13 @@ function ErrorPanel({ error, onRetry }) {
         ? 'O serviço oficial pode estar lento ou temporariamente indisponível. Tente novamente sem alterar seus filtros.'
         : error?.code === 'UPSTREAM_RESTRICTED'
           ? 'Este conjunto de dados pode estar com acesso temporariamente limitado pela fonte oficial.'
-          : 'Se o problema continuar, consulte o estado das integrações em “Fontes e metodologia”.';
+          : error?.code === 'CLIENT_TIMEOUT' || error?.code === 'GATEWAY_TIMEOUT'
+            ? 'A consulta demorou além do esperado, o que pode acontecer no primeiro acesso após um período de inatividade do serviço. Tente novamente em instantes; seus filtros foram mantidos.'
+            : error?.code?.startsWith('GATEWAY_')
+              ? 'O problema está no serviço intermediário de consulta da plataforma, não nos seus filtros. Tente novamente em alguns minutos.'
+              : error?.code === 'UPSTREAM_INVALID_RESPONSE'
+                ? 'A fonte oficial respondeu em formato inesperado. Nenhum dado desta consulta foi apresentado como atualizado.'
+                : 'Se o problema continuar, consulte o estado das integrações em “Fontes e metodologia”.';
   return <div className="error-panel" role="alert">
     <AlertCircle size={20} />
     <div><b>Não foi possível concluir esta consulta</b><p>{message}</p><small>{help}</small>

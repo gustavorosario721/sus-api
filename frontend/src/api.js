@@ -1,13 +1,30 @@
-const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api';
+import { CLIENT_REQUEST_TIMEOUT_MS } from '../../shared/timeouts.js';
+
+const API_BASE = import.meta.env?.VITE_API_BASE_URL || '/api';
+
+// A client-side timeout gets a stable code. A caller's own cancellation (AbortError) is
+// passed through unchanged, so callers can keep ignoring it.
+export function requestFailure(error, { timedOut }) {
+  if (!timedOut) return error;
+  return Object.assign(new Error('A consulta demorou mais do que o esperado. Tente novamente em instantes; os filtros foram mantidos.'), {
+    code: 'CLIENT_TIMEOUT',
+    status: 504
+  });
+}
 
 async function request(path, options = {}) {
-  const timeoutSignal = AbortSignal.timeout(45000);
+  const timeoutSignal = AbortSignal.timeout(CLIENT_REQUEST_TIMEOUT_MS);
   const signal = options.signal ? AbortSignal.any([options.signal, timeoutSignal]) : timeoutSignal;
-  const response = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers: { Accept: 'application/json', ...(options.headers || {}) },
-    signal
-  });
+  let response;
+  try {
+    response = await fetch(`${API_BASE}${path}`, {
+      ...options,
+      headers: { Accept: 'application/json', ...(options.headers || {}) },
+      signal
+    });
+  } catch (error) {
+    throw requestFailure(error, { timedOut: timeoutSignal.aborted && !options.signal?.aborted });
+  }
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
     const error = new Error(body.error || `Erro HTTP ${response.status}`);

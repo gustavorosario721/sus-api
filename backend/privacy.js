@@ -172,3 +172,12 @@ export function safeCsvRows(rows, resource) {
   const profileName = resource?.profile;
   return (Array.isArray(rows) ? rows : []).map(row => sanitizeRow(row, profileName)).filter(Boolean);
 }
+
+// True when a row contains at least one field that the profile's allowlist recognizes.
+// Profiles without an allowlist cannot be judged, so they are not rejected here.
+export function hasRecognizedFields(row, profileName) {
+  if (!row || typeof row !== 'object') return false;
+  if (!Object.hasOwn(FIELD_PROFILES, profileName)) return true;
+  const allowed = FIELD_PROFILES[profileName];
+  return Object.keys(row).some(key => allowed.has(normalizeFieldName(key)));
+}

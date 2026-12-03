@@ -1,0 +1,54 @@
+# Changed files
+
+All paths are repository-relative. Every file is new or modified; none is deleted. Line endings are CRLF.
+
+| Path | Status | Reason | Main change | Related finding |
+|---|---|---|---|---|
+| `DEPLOY-VERCEL.md` | modified | Document new deployment variables and their recommended values (no secret values). | Adds RENDER_DATA_GATEWAY_* and HEALTH_ALLOW_DIRECT_UPSTREAM rows. | F-01, F-05 |
+| `backend/app.js` | modified | Geographic routes and centralized error mapping. | Shared request deadline and bounded fan-out for /api/geo/*; partial results cached 5 min; mesh payload validated; error handler maps every failure through toClientError; ibgeSourceFailure keeps source wording. | F-01, F-03, F-04, F-06 |
+| `backend/concurrency.js` | new | New bounded-concurrency helper. | mapWithConcurrency: results in input order, per-item rejection capture, never more than the limit in flight. | F-06 |
+| `backend/concurrency.test.js` | new | Tests for bounded concurrency. | Limit enforced, rejections isolated, empty/zero-limit safe. | F-06 |
+| `backend/dataGateway.js` | modified | Gateway client rewrite. | Shared deadline; lazy HTTP client with injectable transport; gateway call clamped to remaining budget; gateway budget passed to gateway; errors marked as gateway/upstream; fail-closed in production unless HEALTH_ALLOW_DIRECT_UPSTREAM=true; status reports blocked mode. | F-01, F-04, F-05 |
+| `backend/dataGateway.request.test.js` | new | Tests for the gateway client using injected transports. | Modes, fail-closed behavior, timeout clamping, deadline exhaustion, error marking, Accept injection guard. | F-01, F-04, F-05 |
+| `backend/dataShape.js` | modified | Record extraction split into a locator. | locateRecords reports whether a recognized container exists; extractRecords keeps its previous results. | F-03 |
+| `backend/deadline.js` | new | New request-deadline helper. | createDeadline (injectable clock) and a deadline-exceeded error classified as timeout. | F-01 |
+| `backend/deadline.test.js` | new | Tests for the deadline helper. | Remaining budget, expiry, invalid budgets, error classification. | F-01 |
+| `backend/fixtures/upstream/README.md` | new | Explains the fixtures. | States they are structural, not captured responses. | F-03 |
+| `backend/fixtures/upstream/demas-arbovirus-array.json` | new | Structural fixture: valid top-level array. | Used by response-validation tests. | F-03 |
+| `backend/fixtures/upstream/demas-elasticsearch-hits.json` | new | Structural fixture: hits envelope. | Used by response-validation tests. | F-03 |
+| `backend/fixtures/upstream/demas-empty-array.json` | new | Structural fixture: valid empty array. | Valid empty dataset. | F-03 |
+| `backend/fixtures/upstream/demas-empty-data-wrapper.json` | new | Structural fixture: valid empty wrapper. | Valid empty dataset. | F-03 |
+| `backend/fixtures/upstream/demas-facilities-data-wrapper.json` | new | Structural fixture: facilities wrapper. | Valid response. | F-03 |
+| `backend/fixtures/upstream/demas-missing-expected-fields.json` | new | Structural fixture: no expected fields. | Must be rejected. | F-03 |
+| `backend/fixtures/upstream/demas-non-object-records.json` | new | Structural fixture: non-object rows. | Must be rejected. | F-03 |
+| `backend/fixtures/upstream/demas-unexpected-object.json` | new | Structural fixture: unrecognized object. | Must be rejected. | F-03 |
+| `backend/fixtures/upstream/demas-zero-total.json` | new | Structural fixture: explicit zero total. | Valid empty dataset. | F-03 |
+| `backend/fixtures/upstream/ibge-empty-collection.json` | new | Structural fixture: empty IBGE collection. | Valid empty collection. | F-03 |
+| `backend/fixtures/upstream/ibge-state-collection.json` | new | Structural fixture: IBGE state collection. | Valid response. | F-03 |
+| `backend/fixtures/upstream/ibge-unexpected-object.json` | new | Structural fixture: unrecognized IBGE object. | Must be rejected. | F-03 |
+| `backend/fixtures/upstream/non-json-body.html` | new | Structural fixture: HTML body returned with 200. | Must be rejected, not treated as empty. | F-03 |
+| `backend/ibge.deadline.test.js` | new | Tests for the IBGE loader under a deadline. | No requests after budget expiry; bounded fallback. | F-01, F-06 |
+| `backend/ibge.js` | modified | IBGE state loader. | Accepts a deadline; skips the national call and remaining state calls once expired; failure carries a public message. | F-01, F-04 |
+| `backend/ministry.js` | modified | DEMAS integration. | Shared deadline through schema, retries and fetch; retry via one policy; response validated before sanitizing or caching; errors mapped by toClientError; prototype-safe catalog lookup; source status separates gateway from source problems and validates the probe body. | F-01, F-03, F-04, F-06, F-10 |
+| `backend/ministry.pipeline.test.js` | new | End-to-end pipeline tests with mocked transports. | Valid/invalid/empty/non-JSON responses, caching rules, gateway 401 and 403 classification, fail-closed production, retry counts, prototype keys, source-status layering. | F-03, F-04, F-05, F-06, F-10 |
+| `backend/privacy.js` | modified | Field allowlist helper. | Adds hasRecognizedFields; no change to sanitization or aggregation rules. | F-03 |
+| `backend/resources.js` | modified | Resource catalog. | Adds getPublicResource (Object.hasOwn lookup). Catalog contents unchanged. | F-10 |
+| `backend/resources.test.js` | new | Tests for catalog lookups. | Legitimate IDs resolve; inherited properties do not. | F-10 |
+| `backend/responseValidation.js` | new | New upstream response validator. | inspectRecordPayload (non_json, empty_body, unexpected_structure, missing_expected_fields, no_object_records), invalidResponseError, isGeoJsonPayload. | F-03 |
+| `backend/responseValidation.test.js` | new | Fixture-based validation tests. | Valid, empty, malformed, non-JSON, unexpected, and IBGE payloads. | F-03 |
+| `backend/retryPolicy.js` | new | New retry policy. | One bounded runner shared by all calls; backend and gateway predicates; Retry-After respected within deadline. | F-06 |
+| `backend/retryPolicy.test.js` | new | Retry-budget tests. | Attempt bounds, non-retryable failures, deadline cutoff, Retry-After, layer rules. | F-06 |
+| `backend/timeoutBudget.test.js` | new | Timeout hierarchy tests. | Ordering of all budgets; backend budget mirrors vercel.json maxDuration. | F-01 |
+| `backend/upstreamErrors.js` | new | New error classifier and client error mapper. | Source and gateway kinds with codes, statuses, scope and Portuguese messages; toClientError; internal errors left unchanged. | F-04 |
+| `backend/upstreamErrors.test.js` | new | Status-mapping tests. | Gateway vs source separation, body codes, transport errors, no secret leakage in messages. | F-04 |
+| `docs/RENDER-DATA-GATEWAY.md` | modified | Gateway documentation. | Timeout budget, retries, rate limits, query policy, error codes, production fail-closed, manual checks. | F-01, F-02, F-05, F-11 |
+| `frontend/src/App.jsx` | modified | Error panel guidance. | Help text for CLIENT_TIMEOUT, GATEWAY_* and UPSTREAM_INVALID_RESPONSE. No other UI change. | F-04, F-12 |
+| `frontend/src/api.js` | modified | Browser request helper. | Shared client timeout constant; client-side timeout mapped to CLIENT_TIMEOUT; caller cancellation unchanged; import.meta.env read safely. | F-01, F-12 |
+| `frontend/src/api.test.js` | new | Tests for the timeout mapping. | Stable code and message; cancellation passthrough; timeout ordering. | F-01, F-12 |
+| `package.json` | modified | Syntax-check list. | Adds node --check for the new and changed modules so npm run build covers them. No dependency change. | — |
+| `services/data-gateway/app.js` | modified | Gateway HTTP app. | Auth before proxy limiter; failed-auth limiter; global ceiling keyed on trusted caller; bounded concurrency; query policy; upstream errors as structured JSON; non-JSON 2xx refused; gateway budget honored. | F-02, F-03, F-04, F-06, F-11 |
+| `services/data-gateway/queryPolicy.test.js` | new | Query-policy tests. | Accepted and rejected parameters per endpoint family; IBGE values; denial codes. | F-11 |
+| `services/data-gateway/security.js` | modified | Gateway allowlist. | explainUpstreamUrl returns specific denial codes; endpoint query policy; IBGE values restricted to those used; existing host/path/token checks unchanged. | F-11, F-04 |
+| `services/data-gateway/semaphore.js` | new | New concurrency semaphore. | Bounded in-flight upstream requests with timed queue; idempotent release. | F-02, F-06 |
+| `services/data-gateway/semaphore.test.js` | new | Semaphore tests. | Limit, FIFO handoff, timeout removal, idempotent release, invalid limit. | F-02 |
+| `shared/timeouts.js` | new | New single source of timeout constants. | Browser, Vercel, backend, gateway, and per-attempt budgets with documented ordering. | F-01 |

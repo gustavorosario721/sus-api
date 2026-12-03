@@ -27,9 +27,10 @@ export function asFeatureCollection(data) {
  * devolve 404. Primeiro tentamos a malha nacional com divisão por UF. Se o
  * serviço não retornar as 27 unidades, buscamos cada UF por seu código IBGE.
  */
-export async function loadBrazilStateGeoJSON(get) {
+export async function loadBrazilStateGeoJSON(get, deadline = null) {
   const nationalUrl = `${IBGE_BASE}/paises/BR?intrarregiao=UF&formato=application/vnd.geo+json&qualidade=minima`;
   try {
+    if (deadline?.expired()) throw new Error('prazo da consulta esgotado');
     const response = await get(nationalUrl, {
       timeout: 15000,
       headers: { Accept: 'application/geo+json, application/json' },
@@ -55,6 +56,11 @@ export async function loadBrazilStateGeoJSON(get) {
   const workers = Array.from({ length: 6 }, async () => {
     while (cursor < IBGE_UFS.length) {
       const state = IBGE_UFS[cursor++];
+      // Once the request budget is spent, remaining states are reported as missing instead of waiting.
+      if (deadline?.expired()) {
+        missingStates.push(state.sigla);
+        continue;
+      }
       const url = `${IBGE_BASE}/estados/${state.id}?formato=application/vnd.geo+json&qualidade=minima`;
       try {
         const response = await get(url, {
@@ -81,10 +87,12 @@ export async function loadBrazilStateGeoJSON(get) {
   await Promise.all(workers);
 
   if (features.length < 20) {
-    throw Object.assign(new Error('O serviço cartográfico do IBGE não retornou malhas suficientes para montar o mapa das Unidades da Federação.'), {
+    const message = 'O serviço cartográfico do IBGE não retornou malhas suficientes para montar o mapa das Unidades da Federação.';
+    throw Object.assign(new Error(message), {
       status: 502,
       upstreamStatus: 502,
-      code: 'IBGE_GEO_UNAVAILABLE'
+      code: 'IBGE_GEO_UNAVAILABLE',
+      publicMessage: message
     });
   }
 

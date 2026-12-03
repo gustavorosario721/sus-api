@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { RESOURCES, RESTRICTED_RESOURCES } from './resources.js';
+import { RESOURCES, RESTRICTED_RESOURCES, getPublicResource } from './resources.js';
 import { cacheGet, cacheSet } from './cache.js';
 import { getServiceSupabase } from './supabase.js';
 import { extractRecords } from './dataShape.js';
@@ -9,24 +9,13 @@ import { describedMaximum, buildPageMetadata } from './pagination.js';
 import { classifyApiHttpStatus } from './status.js';
 import { validateParameter } from './validation.js';
 import { requestExternalJson } from './dataGateway.js';
+import { BACKEND_REQUEST_BUDGET_MS } from '../shared/timeouts.js';
+import { createDeadline, deadlineExceededError } from './deadline.js';
+import { runWithRetry, isRetryableFailure } from './retryPolicy.js';
+import { toClientError, PUBLIC_MESSAGES } from './upstreamErrors.js';
+import { inspectRecordPayload, invalidResponseError } from './responseValidation.js';
+export { classifyUpstreamError } from './upstreamErrors.js';
 export { describedMaximum, buildPageMetadata } from './pagination.js';
-
-export function classifyUpstreamError(error) {
-  const status = error?.response?.status;
-  const message = String(error?.message || '');
-  const tooLarge = status === 413
-    || error?.code === 'ERR_FR_MAX_BODY_LENGTH_EXCEEDED'
-    || /maxContentLength size of/i.test(message);
-  if (tooLarge) return { code: 'UPSTREAM_RESPONSE_TOO_LARGE', status: 502, kind: 'too_large' };
-  if (status === 400) return { code: 'UPSTREAM_INVALID_FILTER', status: 422, kind: 'invalid_filter' };
-  if (status === 429) return { code: 'UPSTREAM_RATE_LIMIT', status: 503, kind: 'rate_limit' };
-  if (status === 401 || status === 403) return { code: 'UPSTREAM_RESTRICTED', status: 503, kind: 'restricted' };
-  if (['ECONNABORTED', 'ETIMEDOUT'].includes(error?.code)) {
-    return { code: 'UPSTREAM_TIMEOUT', status: 502, kind: 'timeout' };
-  }
-  if (!status) return { code: 'UPSTREAM_CONNECTION_ERROR', status: 502, kind: 'connection' };
-  return { code: 'UPSTREAM_UNAVAILABLE', status: 502, kind: 'unavailable' };
-}
 
 const querySchema = z.record(z.string(), z.string()).superRefine((value, ctx) => {
   if (Object.keys(value).length > 40) ctx.addIssue({ code: 'custom', message: 'Quantidade excessiva de parâmetros.' });
@@ -51,39 +40,40 @@ function httpConfig(timeout) {
 }
 
 export async function requestWithRetry(url, attempts = 2, options = {}) {
-  let lastError;
-  for (let attempt = 0; attempt < attempts; attempt += 1) {
-    try {
-      return await requestExternalJson(url, { ...httpConfig(options.timeout), ...(options.config || {}) });
-    } catch (error) {
-      lastError = error;
-      const status = error.response?.status;
-      const oversized = classifyUpstreamError(error).kind === 'too_large';
-      const retryable = !oversized && (!status || status === 408 || status === 425 || status === 429 || [500, 502, 503, 504].includes(status));
-      if (!retryable || attempt === attempts - 1) break;
-      const retryAfter = Number(error.response?.headers?.['retry-after']);
-      const waitMs = Number.isFinite(retryAfter) && retryAfter > 0
-        ? Math.min(retryAfter * 1000, 5000)
-        : Math.min(300 * (2 ** attempt), 1800);
-      await new Promise(resolve => setTimeout(resolve, waitMs));
-    }
-  }
-  throw lastError;
+  const deadline = options.deadline ?? createDeadline(BACKEND_REQUEST_BUDGET_MS);
+  return runWithRetry(
+    () => requestExternalJson(url, { ...httpConfig(options.timeout), ...(options.config || {}), deadline }),
+    { attempts, deadline, isRetryable: isRetryableFailure }
+  );
 }
 
-export async function getSwagger(force = false) {
-  if (!force && swaggerPromise && Date.now() - swaggerLoadedAt < 30 * 60 * 1000) return swaggerPromise;
-  swaggerPromise = requestWithRetry(process.env.HEALTH_API_SWAGGER_URL || DEFAULT_SWAGGER, 1, { timeout: 9000 })
+// Waits for a shared (possibly in-flight) promise without exceeding this caller's deadline.
+// The underlying promise keeps running so its result can still populate caches.
+function joinWithDeadline(promise, deadline) {
+  const remaining = deadline.remaining();
+  if (remaining <= 0) return Promise.reject(deadlineExceededError());
+  let timer;
+  const timeout = new Promise((_resolve, reject) => {
+    timer = setTimeout(() => reject(deadlineExceededError()), remaining);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+export async function getSwagger(force = false, deadline = createDeadline(BACKEND_REQUEST_BUDGET_MS)) {
+  if (!force && swaggerPromise && Date.now() - swaggerLoadedAt < 30 * 60 * 1000) {
+    return joinWithDeadline(swaggerPromise, deadline);
+  }
+  swaggerPromise = requestWithRetry(process.env.HEALTH_API_SWAGGER_URL || DEFAULT_SWAGGER, 1, { timeout: 9000, deadline })
     .then(({ data }) => {
-      if (!data || typeof data !== 'object' || !data.paths) throw new Error('O Swagger recebido não possui a estrutura de caminhos esperada.');
+      if (!data || typeof data !== 'object' || !data.paths) throw invalidResponseError('swagger_structure');
       swaggerLoadedAt = Date.now();
       return data;
     })
     .catch(error => {
       swaggerPromise = null;
-      throw new Error(`Não foi possível carregar o Swagger oficial: ${error.message}`);
+      throw toClientError(error);
     });
-  return swaggerPromise;
+  return joinWithDeadline(swaggerPromise, deadline);
 }
 
 function resolveParameterRef(parameter, spec) {
@@ -116,14 +106,14 @@ function normalizedParameter(parameter) {
   };
 }
 
-export async function getResourceSchema(resourceId) {
-  const resource = RESOURCES[resourceId];
+export async function getResourceSchema(resourceId, deadline = createDeadline(BACKEND_REQUEST_BUDGET_MS)) {
+  const resource = getPublicResource(resourceId);
   if (!resource) {
     const restricted = RESTRICTED_RESOURCES.find(item => item.id === resourceId);
     if (restricted) throw Object.assign(new Error(`${restricted.label}: consulta pública bloqueada. ${restricted.reason}`), { status: 403, accessStatus: restricted.status });
     throw Object.assign(new Error('Recurso não reconhecido.'), { status: 404 });
   }
-  const spec = await getSwagger();
+  const spec = await getSwagger(false, deadline);
   const pathItem = spec.paths?.[resource.path];
   const operation = pathItem?.get;
   if (!operation) throw Object.assign(new Error(`A operação GET ${resource.path} não foi encontrada no Swagger atual.`), { status: 503 });
@@ -230,14 +220,15 @@ export function resolveResourceQueryParameter(resource, parameters, name) {
 export async function fetchResource(resourceId, rawParams = {}) {
   const parsed = querySchema.safeParse(rawParams);
   if (!parsed.success) throw Object.assign(new Error('Parâmetros de consulta inválidos.'), { status: 400 });
-  const resource = RESOURCES[resourceId];
+  const deadline = createDeadline(BACKEND_REQUEST_BUDGET_MS);
+  const resource = getPublicResource(resourceId);
   if (!resource) {
     const restricted = RESTRICTED_RESOURCES.find(item => item.id === resourceId);
     if (restricted) throw Object.assign(new Error(`Consulta bloqueada por privacidade: ${restricted.reason}`), { status: 403, accessStatus: restricted.status });
     throw Object.assign(new Error('Recurso não reconhecido.'), { status: 404 });
   }
 
-  const schema = await getResourceSchema(resourceId);
+  const schema = await getResourceSchema(resourceId, deadline);
   const allowed = new Map(schema.parameters.map(parameter => [`${parameter.in}:${parameter.name}`, parameter]));
   const pathParams = new Map();
   const queryParams = new URLSearchParams();
@@ -300,7 +291,12 @@ export async function fetchResource(resourceId, rawParams = {}) {
 
   const startedAt = Date.now();
   try {
-    const response = await requestWithRetry(url, 2, { timeout: Math.min(Number(process.env.HEALTH_API_TIMEOUT_MS || 12000), 15000) });
+    const response = await requestWithRetry(url, 2, {
+      timeout: Math.min(Number(process.env.HEALTH_API_TIMEOUT_MS || 12000), 15000),
+      deadline
+    });
+    const inspection = inspectRecordPayload(response.data, resource.profile);
+    if (!inspection.ok) throw invalidResponseError(inspection.reason, resourceId);
     const sanitized = sanitizePublicPayload(resource, response.data, extractRecords);
     const pageParams = new URLSearchParams(queryParams);
     const pagination = buildPageMetadata(sanitized.sourceRecordCount ?? sanitized.records.length, pageParams, schema.pagination, sanitized.totalRecordsReported);
@@ -318,62 +314,68 @@ export async function fetchResource(resourceId, rawParams = {}) {
     await writeSyncLog(resourceId, 'success', { upstreamStatus: response.status, elapsedMs: payload.elapsedMs });
     return { ...payload, cache: { hit: false, persistent: false } };
   } catch (error) {
-    await writeSyncLog(resourceId, 'error', { upstreamStatus: error.response?.status, elapsedMs: Date.now() - startedAt, errorCode: error.code });
+    const failure = toClientError(error);
+    await writeSyncLog(resourceId, 'error', {
+      upstreamStatus: failure.upstreamStatus ?? error.response?.status,
+      elapsedMs: Date.now() - startedAt,
+      errorCode: failure.code || error.code || null
+    });
     const stale = cached?.payload;
     if (stale) return { ...stale, sourceStatus: 'cached_stale', cache: { hit: true, stale: true }, warning: 'A fonte não respondeu. Os dados abaixo vieram de cache e não representam atualização atual.' };
-    const status = error.response?.status;
-    const classification = classifyUpstreamError(error);
-    const accessStatus = classification.kind === 'restricted' ? 'restricted'
-      : classification.kind === 'rate_limit' ? 'limited'
-        : classification.kind === 'unavailable' ? 'unavailable' : null;
-    const publicMessage = classification.kind === 'invalid_filter'
-      ? 'A fonte oficial recusou os filtros informados. Revise os campos e tente novamente.'
-      : classification.kind === 'restricted'
-        ? 'A fonte oficial restringiu temporariamente o acesso a este conjunto de dados.'
-        : classification.kind === 'rate_limit'
-          ? 'A fonte oficial recebeu muitas consultas. Aguarde um pouco antes de tentar novamente.'
-          : classification.kind === 'timeout'
-            ? 'A fonte oficial excedeu o tempo de resposta. Tente novamente em instantes; seus filtros foram mantidos.'
-            : classification.kind === 'too_large'
-              ? 'A resposta da fonte oficial excedeu o tamanho suportado por esta consulta. Reduza o período ou aplique filtros mais específicos.'
-              : classification.kind === 'connection'
-                ? 'Não foi possível estabelecer conexão com a fonte oficial. Tente novamente em instantes.'
-                : 'A fonte oficial está temporariamente indisponível. Tente novamente em instantes.';
-    throw Object.assign(new Error(publicMessage), {
-      status: classification.status,
-      publicMessage, upstreamStatus: status, accessStatus, code: classification.code
-    });
+    throw failure;
   }
 }
 
 export async function getSourceStatus() {
   const checkedAt = new Date().toISOString();
+  const deadline = createDeadline(BACKEND_REQUEST_BUDGET_MS);
+
   let swagger = 'unverified';
   let version = null;
   let resourcesDocumented = 0;
+  let swaggerMessage = null;
   try {
-    const spec = await getSwagger();
+    const spec = await getSwagger(false, deadline);
     swagger = 'online';
     version = spec.info?.version || null;
     resourcesDocumented = Object.values(spec.paths || {}).reduce((sum, item) => sum + (item.get ? 1 : 0), 0);
-  } catch { swagger = 'unavailable'; }
+  } catch (error) {
+    const failure = toClientError(error);
+    // A gateway problem means the check could not run; it says nothing about the source.
+    swagger = failure.scope === 'gateway' ? 'unverified' : 'unavailable';
+    swaggerMessage = failure.publicMessage || null;
+  }
 
   let api = 'unverified';
   let apiHttpStatus = null;
   let apiMessage = null;
+  let apiLayer = 'source';
   try {
     const base = (process.env.HEALTH_API_BASE_URL || DEFAULT_BASE).replace(/\/$/, '');
-    const response = await requestWithRetry(`${base}/cnes/tipounidades`, 1, { timeout: 8000 });
+    const response = await requestWithRetry(`${base}/cnes/tipounidades`, 1, { timeout: 8000, deadline });
     apiHttpStatus = response.status;
-    api = classifyApiHttpStatus(response.status);
+    const inspection = inspectRecordPayload(response.data, 'unitTypes');
+    if (inspection.ok) {
+      api = classifyApiHttpStatus(response.status);
+    } else {
+      api = 'unavailable';
+      apiMessage = PUBLIC_MESSAGES.invalid_response;
+    }
   } catch (error) {
-    apiHttpStatus = error.response?.status || null;
-    api = classifyApiHttpStatus(apiHttpStatus);
-    apiMessage = apiHttpStatus ? `HTTP ${apiHttpStatus}` : 'Falha de conexão ou tempo limite';
+    const failure = toClientError(error);
+    if (failure.scope === 'gateway') {
+      apiLayer = 'gateway';
+      api = 'unverified';
+      apiMessage = failure.publicMessage;
+    } else {
+      apiHttpStatus = failure.upstreamStatus ?? error.response?.status ?? null;
+      api = classifyApiHttpStatus(apiHttpStatus);
+      apiMessage = apiHttpStatus ? `HTTP ${apiHttpStatus}` : 'Falha de conexão ou tempo limite';
+    }
   }
   return {
     title: 'API de Dados Abertos — DEMAS', version, resourcesDocumented,
-    swagger, api, apiHttpStatus, apiMessage,
+    swagger, swaggerMessage, api, apiLayer, apiHttpStatus, apiMessage,
     checkedAt, cache: CACHE_VERSION
   };
 }

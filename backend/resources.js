@@ -89,3 +89,9 @@ export const RESTRICTED_RESOURCES = [
 ];
 
 export const RESOURCE_GROUPS = [...new Set(Object.values(RESOURCES).map(item => item.group))];
+
+// Safe catalog lookup: only own properties count, so inherited keys such as
+// "constructor", "__proto__" or "toString" are never treated as resources.
+export function getPublicResource(id) {
+  return typeof id === 'string' && Object.hasOwn(RESOURCES, id) ? RESOURCES[id] : undefined;
+}

@@ -3,18 +3,51 @@ import { RESOURCES } from '../../backend/resources.js';
 import { IBGE_UFS } from '../../backend/ibge.js';
 
 const UF_CODES = new Set(IBGE_UFS.map(state => String(state.id)));
-const IBGE_QUERY_KEYS = new Set(['intrarregiao', 'formato', 'qualidade']);
+const UF_SIGLAS = new Set(IBGE_UFS.map(state => String(state.sigla).toUpperCase()));
+const QUERY_KEY_PATTERN = /^[A-Za-z][A-Za-z0-9_]{0,79}$/;
+const MAX_QUERY_PARAMS = 40;
+const MAX_QUERY_VALUE_LENGTH = 500;
+const MINISTRY_HOST = 'apidadosabertos.saude.gov.br';
+const IBGE_HOST = 'servicodados.ibge.gov.br';
 
-function isValidQuery(url, allowedKeys = null) {
-  const entries = [...url.searchParams.entries()];
-  if (entries.length > 40) return false;
-  return entries.every(([key, value]) =>
-    key.length > 0 &&
-    key.length <= 80 &&
-    value.length <= 500 &&
-    (!allowedKeys || allowedKeys.has(key))
-  );
-}
+const OK = Object.freeze({ ok: true });
+const PATH_DENIED = Object.freeze({ ok: false, status: 403, code: 'GATEWAY_UPSTREAM_NOT_ALLOWED', message: 'A origem ou o caminho solicitado não está autorizado.' });
+const QUERY_DENIED = Object.freeze({ ok: false, status: 400, code: 'GATEWAY_QUERY_NOT_ALLOWED', message: 'Parâmetros de consulta não permitidos para este endpoint.' });
+const INVALID_URL = Object.freeze({ ok: false, status: 400, code: 'GATEWAY_INVALID_URL', message: 'A URL de origem é inválida.' });
+
+// ---------------------------------------------------------------------------
+// Endpoint-specific query policy.
+//
+// Strict allowlists are used only where the repository documents the contract:
+// - arboviroses: keys and value formats derived from docs/INTEGRACOES-DEMAS-IBGE.md
+//   and backend/ministry.js (nu_ano, id_municip, pagination, sg_uf);
+// - operations documented as having no query parameters (tipos de unidade, CNES lookup);
+// - IBGE: the three parameter values the backend actually sends.
+// Other DEMAS operations take parameters from the live Swagger at runtime, and the
+// backend already validates them against that Swagger. For those, the gateway only
+// checks syntax and size. This residual surface is documented, not invented.
+// ---------------------------------------------------------------------------
+
+const isIntegerInRange = (value, min, max) => {
+  if (!/^\d{1,7}$/.test(value)) return false;
+  const number = Number(value);
+  return number >= min && number <= max;
+};
+
+const ARBOVIRUS_QUERY = Object.freeze({
+  nu_ano: value => /^\d{4}$/.test(value) && isIntegerInRange(value, 1900, 9999),
+  id_municip: value => /^\d{7}$/.test(value),
+  sg_uf: value => UF_SIGLAS.has(value.toUpperCase()),
+  limit: value => isIntegerInRange(value, 1, 1000),
+  offset: value => isIntegerInRange(value, 0, 100000),
+  pagina: value => isIntegerInRange(value, 1, 100000)
+});
+
+const IBGE_QUERY = Object.freeze({
+  intrarregiao: value => value === 'UF' || value === 'municipio',
+  formato: value => value === 'application/vnd.geo+json',
+  qualidade: value => value === 'minima'
+});
 
 function matchesResourcePath(pathname, template) {
   const actual = pathname.split('/').filter(Boolean);
@@ -34,6 +67,19 @@ function isAllowedMinistryPath(pathname) {
   return Object.values(RESOURCES).some(resource => matchesResourcePath(pathname, resource.path));
 }
 
+const ARBOVIRUS_TEMPLATES = Object.values(RESOURCES)
+  .filter(resource => resource.profile === 'arbovirus')
+  .map(resource => resource.path);
+
+// Documented as having no query parameters in docs/INTEGRACOES-DEMAS-IBGE.md.
+const NO_QUERY_TEMPLATES = [RESOURCES.tiposUnidade.path, RESOURCES.cnesLookup.path];
+
+function ministryQueryRules(pathname) {
+  if (ARBOVIRUS_TEMPLATES.some(template => matchesResourcePath(pathname, template))) return { keys: ARBOVIRUS_QUERY };
+  if (NO_QUERY_TEMPLATES.some(template => matchesResourcePath(pathname, template))) return { keys: {} };
+  return { keys: null };
+}
+
 function isAllowedIbgePath(pathname) {
   if (pathname === '/api/v3/malhas/paises/BR') return true;
 
@@ -49,33 +95,50 @@ function isAllowedIbgePath(pathname) {
   return false;
 }
 
-export function isAllowedUpstreamUrl(value) {
+function queryAllowed(url, rules) {
+  const entries = [...url.searchParams.entries()];
+  if (entries.length > MAX_QUERY_PARAMS) return false;
+  return entries.every(([key, value]) => {
+    if (!QUERY_KEY_PATTERN.test(key) || value.length > MAX_QUERY_VALUE_LENGTH) return false;
+    if (!rules.keys) return true;
+    if (!Object.hasOwn(rules.keys, key)) return false;
+    return rules.keys[key](value);
+  });
+}
+
+/**
+ * Explains whether a URL may be fetched through the gateway. Returns { ok: true } or a
+ * denial with an HTTP status and a stable code, so the caller can respond precisely.
+ */
+export function explainUpstreamUrl(value) {
   let url;
   try {
     url = value instanceof URL ? value : new URL(String(value));
   } catch {
-    return false;
+    return INVALID_URL;
   }
 
   if (
     url.protocol !== 'https:' ||
-    !['apidadosabertos.saude.gov.br', 'servicodados.ibge.gov.br'].includes(url.hostname) ||
+    ![MINISTRY_HOST, IBGE_HOST].includes(url.hostname) ||
     url.username ||
     url.password ||
     (url.port && url.port !== '443') ||
     url.hash ||
     url.href.length > 4096
-  ) return false;
+  ) return PATH_DENIED;
 
-  if (url.hostname === 'apidadosabertos.saude.gov.br') {
-    return isAllowedMinistryPath(url.pathname) && isValidQuery(url);
+  if (url.hostname === MINISTRY_HOST) {
+    if (!isAllowedMinistryPath(url.pathname)) return PATH_DENIED;
+    return queryAllowed(url, ministryQueryRules(url.pathname)) ? OK : QUERY_DENIED;
   }
 
-  if (url.hostname === 'servicodados.ibge.gov.br') {
-    return isAllowedIbgePath(url.pathname) && isValidQuery(url, IBGE_QUERY_KEYS);
-  }
+  if (!isAllowedIbgePath(url.pathname)) return PATH_DENIED;
+  return queryAllowed(url, { keys: IBGE_QUERY }) ? OK : QUERY_DENIED;
+}
 
-  return false;
+export function isAllowedUpstreamUrl(value) {
+  return explainUpstreamUrl(value).ok;
 }
 
 export function matchesBearerToken(authorization, expectedToken) {
