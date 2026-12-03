@@ -751,6 +751,9 @@ function EpidemiologicalMap({ rows, indicatorLabel = 'Registros agregados', unit
         throw new Error('O IBGE retornou uma coleção territorial incompleta. Tente novamente.');
       }
       setGeojson(data);
+      setGeoError(data.completeness === 'partial'
+        ? `O mapa foi carregado parcialmente. Unidades da Federação sem malha: ${(data.missingStates || []).join(', ') || 'não identificadas'}.`
+        : '');
     } catch (error) {
       setGeoError(error.message || 'Não foi possível carregar as malhas territoriais do IBGE.');
     } finally {
@@ -810,7 +813,7 @@ function EpidemiologicalMap({ rows, indicatorLabel = 'Registros agregados', unit
   if (view === '3d') return <section className="epidemiology-map-card">
     <div className="map-result-heading"><span><MapPinned size={16} /> Distribuição territorial em 3D · Brasil e UFs</span><div className="map-view-switch" role="group" aria-label="Modo de visualização do mapa"><button type="button" className="active" aria-pressed="true">3D</button><button type="button" aria-pressed="false" onClick={() => setView('2d')}>2D</button></div></div>
     {renderNotice && <div className="methodology-warning"><AlertCircle size={16} /> {renderNotice}</div>}
-    {geoError && <div className="methodology-warning"><AlertCircle size={16} /> Não foi possível carregar as malhas territoriais do IBGE: {geoError} <button type="button" className="btn-outline-custom" onClick={loadStateGeometries} disabled={geoLoading}>{geoLoading ? 'Tentando…' : 'Tentar novamente'}</button></div>}
+    {geoError && <div className="methodology-warning"><AlertCircle size={16} /> {geoError} <button type="button" className="btn-outline-custom" onClick={loadStateGeometries} disabled={geoLoading}>{geoLoading ? 'Tentando…' : 'Tentar novamente'}</button></div>}
     {geojson ? <Territory3DMap statesGeojson={geojson} data={aggregated} hasQuery unitLabel={unitLabel} context={context} onRenderFailure={handleRenderFailure} /> : geoLoading ? <Loading label="Carregando limites das Unidades da Federação…" /> : null}
   </section>;
   return <section className="epidemiology-map-card">
