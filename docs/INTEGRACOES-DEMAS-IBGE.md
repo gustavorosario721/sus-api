@@ -18,7 +18,7 @@ O backend carrega o Swagger oficial e deriva a operação GET e seus parâmetros
 | `hospitalsBeds` | `/assistencia-a-saude/hospitais-e-leitos` | GET | Filtro `uf` e paginação; limite máximo documentado: 1.000. |
 | `cnesBeds` | `/assistencia-a-saude/cnes-leitos` | GET | Filtros de competência, território, CNES e tipo de leito; paginação conforme Swagger. |
 | `cnesEquipment` | `/assistencia-a-saude/cnes-equipamentos` | GET | Filtros cadastrais/territoriais e paginação conforme Swagger. |
-| `dengue` | `/arboviroses/dengue` | GET | `nu_ano`, `id_municip`, `limit` (máximo 1.000), `offset` (índice de página iniciado em zero), `campos`. O backend solicita apenas `nu_ano`, `sg_uf`, `id_municip` e agrega antes de retornar. |
+| `dengue` | `/arboviroses/dengue` | GET | `nu_ano`, `id_municip`, `limit` (máximo 1.000), `offset` (índice de página iniciado em zero), `campos`. O backend envia como filtros apenas `nu_ano` e `id_municip` (além de paginação), não envia `sg_uf`, e agrega antes de retornar. A UF é usada quando a própria resposta a traz; caso contrário, é derivada dos dois primeiros dígitos do código municipal. |
 | `zika` | `/arboviroses/zikavirus` | GET | `nu_ano`, `id_municip`, `limit` (máximo 1.000), `offset` (página iniciada em zero), `campos`; allowlist/agrupamento no backend. |
 | `chikungunya` | `/arboviroses/chikungunya` | GET | `nu_ano`, `id_municip`, `limit` (máximo 1.000), `offset` (página iniciada em zero), `campos`; allowlist/agrupamento no backend. |
 | `vaccination2025` | `/vacinacao/doses-aplicadas-pni-2025` | GET | Parâmetros dinâmicos do Swagger; allowlist e agregação no backend. |
@@ -68,3 +68,12 @@ O manual DATASUS (fevereiro de 2022) documenta chamadas REST por `GET`, com prox
 ## Fonte e autorização
 
 O Swagger e as respostas publicamente disponíveis não substituem validação de disponibilidade em produção, análise institucional, termos de uso, avaliação LGPD ou habilitação específica. O status de cada integração é verificado em consulta e os recursos restritos permanecem bloqueados no backend.
+
+## Infográfico: análise multipágina e bases territoriais (autorizado)
+
+- `GET /api/infografico/:resource` calcula a análise sobre até 5 páginas (máximo de 10), a partir da posição solicitada, com 1.000 registros por página quando o Swagger permite. A resposta traz `scope`, que informa páginas lidas, registros lidos e se a cobertura é completa. A tabela continua usando `GET /api/data/:resource`, sem alteração de contrato.
+- A regra de privacidade é aplicada uma única vez sobre o conjunto de páginas, e não página a página. Grupos abaixo de 5 registros continuam suprimidos.
+- Vacinação: `uf_estabelecimento` e `uf_paciente` passaram a integrar a allowlist. A base territorial é registrada em `base_territorial` (`uf_informada`, `estabelecimento`, `paciente` ou `municipio_informado`). Grupos com bases diferentes não são unidos.
+- Arboviroses: a UF é a do município notificado; a base não separa grupos.
+- Cadastro (CNES): `descricao_tipo_unidade` integra a allowlist e alimenta a composição por tipo de unidade.
+- Não implementado: datas completas de aplicação da vacinação. Não há, no repositório, evidência do nome do campo na API oficial; o campo deve ser confirmado a partir do Swagger ou de uma resposta real antes da implementação.

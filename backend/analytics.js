@@ -1,4 +1,6 @@
 import { normalizeFieldName } from './privacy.js';
+import { ufAbbreviation, ufFromMunicipalityCode } from '../shared/geo.js';
+import { parseCompetence } from './competence.js';
 
 function valueFor(row, names) {
   const map = new Map(Object.entries(row || {}).map(([key, value]) => [normalizeFieldName(key), value]));
@@ -16,7 +18,71 @@ function sortedCounts(map, limit = 15) {
     .slice(0, limit);
 }
 
-export function buildAnalytics(resourceId, rows, totalRecordsReported = null) {
+// Ano de referência: campo de ano explícito primeiro; na falta dele, o ano da
+// competência (AAAAMM, AAAA-MM, datas). Datas de atualização do cadastro NÃO são
+// usadas: não representam o período de referência do indicador.
+function yearOf(row) {
+  const explicit = valueFor(row, ['nu_ano', 'ano', 'ano_referencia', 'anoaplicacao']);
+  if (explicit !== null) return String(explicit);
+  for (const name of ['nu_comp', 'competencia', 'data_competencia']) {
+    const period = parseCompetence(valueFor(row, [name]));
+    if (period) return String(period.year);
+  }
+  return null;
+}
+
+// UF canônica (sigla). Usa o campo de UF quando reconhecido; senão, os dois
+// primeiros dígitos do código municipal (6 ou 7 dígitos).
+function stateOf(row) {
+  // Percorre os campos de UF na ordem e usa o primeiro valor reconhecido (um valor inválido não encobre o seguinte).
+  for (const name of ['sg_uf', 'uf', 'codigo_uf', 'uf_estabelecimento', 'uf_paciente']) {
+    const uf = ufAbbreviation(valueFor(row, [name]));
+    if (uf) return uf;
+  }
+  return ufFromMunicipalityCode(valueFor(row, ['id_municip', 'id_municipio', 'co_ibge', 'codigo_municipio']));
+}
+
+// Dimensões que o próprio perfil de privacidade da base não comporta. Só nesses
+// casos a ausência é declarada como "não se aplica"; qualquer outra ausência é
+// tratada como campo não reconhecido ou grupo suprimido.
+const EPIDEMIOLOGICAL_IDS = new Set(['dengue', 'zika', 'chikungunya']);
+const vaccinationIds = new Set(['vaccination2025', 'vaccination2026']);
+function dimensionApplies(resourceId, dimension) {
+  if (EPIDEMIOLOGICAL_IDS.has(resourceId) && dimension === 'composition') return false;
+  return true;
+}
+
+const NOT_RECOGNIZED_REASON = {
+  territory: 'Os registros desta página não trouxeram UF nem código municipal reconhecidos pelo perfil de privacidade desta base.',
+  time: 'Os registros desta página não trouxeram ano nem competência reconhecidos pelo perfil de privacidade desta base.',
+  composition: 'Os registros desta página não trouxeram categorias ou imunobiológicos reconhecidos pelo perfil de privacidade desta base.'
+};
+
+function dimensionStatus(resourceId, dimension, { hasValues, rowCount, sourceRecordCount, suppressedGroups }) {
+  if (!dimensionApplies(resourceId, dimension)) {
+    return {
+      status: 'not_applicable',
+      reason: 'Esta base não possui dimensão de composição no perfil de privacidade deste painel. O recorte é apresentado por território e série temporal.'
+    };
+  }
+  if (hasValues) return { status: 'available', reason: null };
+  if (sourceRecordCount === 0) {
+    return { status: 'no_rows', reason: 'A página consultada não retornou registros para os filtros aplicados.' };
+  }
+  if (rowCount === 0 && suppressedGroups > 0) {
+    return {
+      status: 'suppressed',
+      reason: 'Todos os grupos desta página ficaram abaixo do limiar mínimo de privacidade, por isso nenhum valor é exibido. Refine os filtros, por exemplo por ano, para obter grupos maiores.'
+    };
+  }
+  return { status: 'no_recognized_field', reason: NOT_RECOGNIZED_REASON[dimension] };
+}
+
+// options.sourceRecordCount: registros recebidos da fonte antes da agregação/sanitização.
+// options.suppressedGroups: grupos omitidos por privacidade nesta página.
+export function buildAnalytics(resourceId, rows, totalRecordsReported = null, options = {}) {
+  const sourceRecordCount = options.sourceRecordCount ?? rows.length;
+  const suppressedGroups = options.suppressedGroups ?? 0;
   const measureFields = resourceId === 'hospitalsBeds' || resourceId === 'cnesBeds' ? ['qt_leitos']
     : resourceId === 'cnesEquipment' ? ['qt_equipamento']
       : ['doses_aplicadas', 'registros_na_pagina'];
@@ -54,24 +120,26 @@ export function buildAnalytics(resourceId, rows, totalRecordsReported = null) {
   const byMunicipality = new Map();
   const byCategory = new Map();
   const byImmunobiological = new Map();
+  const basisSet = new Set();
+  const defaultTerritorialBasis = EPIDEMIOLOGICAL_IDS.has(resourceId) || vaccinationIds.has(resourceId) ? null : 'endereco_estabelecimento';
 
   for (const [index, row] of rows.entries()) {
-    const year = valueFor(row, ['nu_ano', 'ano', 'ano_referencia', 'anoaplicacao']);
     const weight = hasCompleteMeasure ? measureValues[index] : 1;
-    if (year !== null) byYear.set(String(year), (byYear.get(String(year)) || 0) + weight);
 
-    let state = valueFor(row, ['sg_uf', 'uf', 'uf_estabelecimento', 'uf_paciente']);
-    if (!state) {
-      const municipality = valueFor(row, ['id_municip', 'id_municipio', 'co_ibge', 'codigo_municipio']);
-      const code = String(municipality || '').replace(/\D/g, '');
-      if (code.length === 7) state = code.slice(0, 2);
+    const year = yearOf(row);
+    if (year !== null) byYear.set(year, (byYear.get(year) || 0) + weight);
+
+    const state = stateOf(row);
+    if (state) {
+      byState.set(state, (byState.get(state) || 0) + weight);
+      // Base do território: informada pela agregação, ou endereço do estabelecimento para cadastros.
+      basisSet.add(row.base_territorial || defaultTerritorialBasis);
     }
-    if (state) byState.set(String(state).toUpperCase(), (byState.get(String(state).toUpperCase()) || 0) + weight);
 
     const municipality = valueFor(row, ['id_municip', 'id_municipio', 'co_ibge', 'codigo_municipio', 'municipio', 'nome_municipio']);
     if (municipality !== null) byMunicipality.set(String(municipality), (byMunicipality.get(String(municipality)) || 0) + weight);
 
-    const category = valueFor(row, ['tipo_unidade', 'ds_tipo_unidade', 'tp_unidade', 'tipo_leito', 'equipamento']);
+    const category = valueFor(row, ['tipo_unidade', 'ds_tipo_unidade', 'descricao_tipo_unidade', 'tp_unidade', 'tipo_leito', 'equipamento']);
     if (category) byCategory.set(String(category), (byCategory.get(String(category)) || 0) + weight);
 
     const vaccine = valueFor(row, ['imunobiologico', 'nome_imunobiologico', 'vacina', 'nome_vacina']);
@@ -80,13 +148,32 @@ export function buildAnalytics(resourceId, rows, totalRecordsReported = null) {
 
   result.totalMeasureInPage = explicitMeasureTotal;
   if (resourceId.startsWith('vaccination') && !hasCompleteMeasure) result.measureLabel = 'Registros de vacinação na página';
+
+  const yearSeries = sortedCounts(byYear, 100).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  const stateSeries = sortedCounts(byState, 27);
+  const categorySeries = sortedCounts(byCategory, 20);
+  const vaccineSeries = sortedCounts(byImmunobiological, 20);
+  const counts = { rowCount: rows.length, sourceRecordCount, suppressedGroups };
+  const territoryBasis = basisSet.size === 0 ? null : basisSet.size === 1 ? [...basisSet][0] : 'mista';
+  const dimensions = {
+    territory: {
+      ...dimensionStatus(resourceId, 'territory', { hasValues: stateSeries.length > 0, ...counts }),
+      basis: territoryBasis
+    },
+    time: dimensionStatus(resourceId, 'time', { hasValues: yearSeries.length > 0, ...counts }),
+    composition: dimensionStatus(resourceId, 'composition', {
+      hasValues: categorySeries.length > 0 || vaccineSeries.length > 0, ...counts
+    })
+  };
+
   return {
     ...result,
-    byYear: sortedCounts(byYear, 20).sort((a, b) => String(a.name).localeCompare(String(b.name))),
-    byState: sortedCounts(byState, 27),
+    byYear: yearSeries,
+    byState: stateSeries,
     byMunicipality: sortedCounts(byMunicipality, 20),
-    byCategory: sortedCounts(byCategory, 20),
-    byImmunobiological: sortedCounts(byImmunobiological, 20)
+    byCategory: categorySeries,
+    byImmunobiological: vaccineSeries,
+    dimensions
   };
 }
 

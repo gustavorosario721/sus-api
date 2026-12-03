@@ -2,6 +2,8 @@ import express from 'express';
 import cors from 'cors';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
+import { rateLimitSettings, exposesErrorDetail } from './runtimeConfig.js';
+import { INFOGRAPHIC_PAGE_LIMIT_DEFAULT } from './scopedAnalytics.js';
 import { RESOURCES, RESTRICTED_RESOURCES, RESOURCE_GROUPS } from './resources.js';
 import { requestExternalJson, getDataGatewayStatus } from './dataGateway.js';
 import { fetchResource, getResourceSchema, getSourceStatus, getResourceCatalog } from './ministry.js';
@@ -41,9 +43,10 @@ app.use(cors((req, callback) => {
   });
 }));
 app.use(express.json({ limit: '128kb' }));
+const limits = rateLimitSettings();
 app.use(rateLimit({
-  windowMs: Number(process.env.RATE_LIMIT_WINDOW_MS || 60000),
-  limit: Number(process.env.RATE_LIMIT_MAX || 90),
+  windowMs: limits.windowMs,
+  limit: limits.limit,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
   message: { error: 'Muitas consultas em sequência. Aguarde um pouco e tente novamente.' }
@@ -84,6 +87,14 @@ app.get('/api/sources/:resource/schema', async (req, res, next) => {
 
 app.get('/api/data/:resource', async (req, res, next) => {
   try { res.json(await fetchResource(req.params.resource, getQuery(req))); } catch (error) { next(error); }
+});
+
+// Infográfico: análise sobre até INFOGRAPHIC_PAGE_LIMIT_DEFAULT páginas (cobertura declarada em `scope`).
+// A tabela continua usando /api/data, cujo contrato não muda.
+app.get('/api/infografico/:resource', async (req, res, next) => {
+  try {
+    res.json(await fetchResource(req.params.resource, getQuery(req), { analyticsPages: INFOGRAPHIC_PAGE_LIMIT_DEFAULT }));
+  } catch (error) { next(error); }
 });
 
 // Contratos internos da plataforma: eles não representam endpoints da API DEMAS.
@@ -330,7 +341,7 @@ app.use((rawError, _req, res, _next) => {
   const safeMessage = error.publicMessage || (status >= 500 ? 'A consulta não pôde ser concluída porque um serviço externo não respondeu.' : error.message);
   res.status(status).json({
     error: safeMessage,
-    detail: process.env.NODE_ENV === 'production' ? undefined : error.message,
+    detail: exposesErrorDetail() ? error.message : undefined,
     code: error.code || 'REQUEST_FAILED',
     upstreamStatus: error.upstreamStatus || undefined,
     accessStatus,

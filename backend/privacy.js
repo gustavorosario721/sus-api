@@ -1,3 +1,6 @@
+import { ufAbbreviation, ufFromMunicipalityCode } from '../shared/geo.js';
+import { parseCompetence } from './competence.js';
+
 export function normalizeFieldName(value) {
   return String(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
 }
@@ -10,7 +13,7 @@ const FIELD_PROFILES = {
     'codigo_estabelecimento_saude', 'nome_fantasia', 'nome_razao_social', 'nome_estabelecimento',
     'no_estabelecimento', 'no_fantasia', 'razao_social', 'descricao_esfera_administrativa',
     'descricao_natureza_juridica_estabelecimento', 'tipo_gestao', 'tp_gestao', 'no_grupo_nat_jur',
-    'tipo_unidade', 'ds_tipo_unidade', 'codigo_tipo_unidade', 'codigo_identificador_turno_atendimento',
+    'tipo_unidade', 'ds_tipo_unidade', 'descricao_tipo_unidade', 'codigo_tipo_unidade', 'codigo_identificador_turno_atendimento',
     'descricao_turno_atendimento', 'estabelecimento_faz_atendimento_ambulatorial_sus',
     'estabelecimento_possui_centro_cirurgico', 'estabelecimento_possui_centro_obstetrico',
     'estabelecimento_possui_centro_neonatal', 'estabelecimento_possui_atendimento_hospitalar',
@@ -34,7 +37,9 @@ const FIELD_PROFILES = {
     'nu_ano', 'ano', 'nu_comp', 'competencia', 'nu_mes', 'mes', 'sg_uf', 'uf', 'co_ibge', 'codigo_municipio',
     'id_municip', 'municipio', 'nome_municipio', 'imunobiologico', 'nome_imunobiologico', 'vacina', 'nome_vacina',
     'dose', 'tipo_dose', 'doses', 'doses_aplicadas', 'qt_doses', 'quantidade_doses', 'total_doses', 'quantidade',
-    'faixa_etaria', 'grupo_de_atendimento', 'ano_aplicacao', 'mes_aplicacao', 'periodo'
+    'faixa_etaria', 'grupo_de_atendimento', 'ano_aplicacao', 'mes_aplicacao', 'periodo',
+    // UF do estabelecimento de aplicação e UF de residência do paciente (autorizado pelo responsável).
+    'uf_estabelecimento', 'uf_paciente'
   ])
 };
 
@@ -61,7 +66,7 @@ function valueFor(row, candidates) {
   return null;
 }
 
-function findTotal(payload) {
+export function findTotal(payload) {
   if (!payload || typeof payload !== 'object') return null;
   for (const key of ['total_registros', 'totalRegistros', 'total', 'count', 'total_count', 'totalCount']) {
     const value = payload[key];
@@ -77,14 +82,33 @@ function findTotal(payload) {
   return null;
 }
 
+// Primeiro período válido entre os campos informados (AAAAMM, AAAA-MM, datas).
+function firstPeriod(row, names) {
+  for (const name of names) {
+    const period = parseCompetence(valueFor(row, [name]));
+    if (period) return period;
+  }
+  return null;
+}
+
+// Mês como texto de dois dígitos. Valores que não são um mês (ex.: AAAAMM) são rejeitados.
+function normalizeMonth(raw) {
+  const text = String(raw).trim();
+  if (!/^\d{1,2}$/.test(text)) return null;
+  const month = Number(text);
+  return month >= 1 && month <= 12 ? String(month).padStart(2, '0') : null;
+}
+
 function aggregateArbovirus(rows) {
   const groups = new Map();
   for (const row of rows) {
     const year = valueFor(row, ['nu_ano', 'ano']);
     const municipality = valueFor(row, ['id_municip', 'id_municipio', 'co_ibge', 'codigo_municipio']);
-    const state = valueFor(row, ['sg_uf', 'uf']) || (municipality && /^\d{7}$/.test(municipality) ? municipality.slice(0, 2) : null);
+    const state = ufAbbreviation(valueFor(row, ['sg_uf', 'uf'])) ?? ufFromMunicipalityCode(municipality);
+    // Em arboviroses a UF é a do município notificado (sg_uf, quando presente, é o mesmo território).
+    // Por isso a base não separa grupos: separar apenas fragmentaria os grupos e aumentaria a supressão.
     const key = [year || 'não informado', municipality || 'território não informado', state || ''].join('|');
-    const group = groups.get(key) || { nu_ano: year, id_municip: municipality, sg_uf: state, registros_na_pagina: 0 };
+    const group = groups.get(key) || { nu_ano: year, id_municip: municipality, sg_uf: state, base_territorial: 'municipio_informado', registros_na_pagina: 0 };
     group.registros_na_pagina += 1;
     groups.set(key, group);
   }
@@ -108,17 +132,41 @@ function aggregateVaccination(rows, originalRowCount = rows.length) {
   const groups = new Map();
   let quantityRows = 0;
   for (const row of rows) {
-    const year = valueFor(row, ['nu_ano', 'ano', 'ano_aplicacao']);
-    const month = valueFor(row, ['nu_mes', 'mes', 'mes_aplicacao', 'nu_comp', 'competencia']);
-    const state = valueFor(row, ['sg_uf', 'uf']);
+    // Competência (AAAAMM / AAAA-MM) só é usada quando o ano ou o mês não vêm em campos próprios.
+    // Nunca é gravada em nu_mes: o mês sai como MM, e o ano, como AAAA.
+    const period = firstPeriod(row, ['nu_comp', 'competencia']);
+    const explicitYear = valueFor(row, ['nu_ano', 'ano', 'ano_aplicacao']);
+    const year = explicitYear ?? (period ? String(period.year) : null);
+    const explicitMonth = valueFor(row, ['nu_mes', 'mes', 'mes_aplicacao']);
+    const month = explicitMonth !== null
+      ? normalizeMonth(explicitMonth)
+      : (period ? String(period.month).padStart(2, '0') : null);
+    // A UF vem do campo de UF ou, na falta dele, dos dois primeiros dígitos de um código municipal já permitido.
+    // Base territorial, em ordem: UF informada > UF do estabelecimento > UF do paciente > município informado.
+    // A base é registrada no grupo, para que nunca se misturem dois significados de território.
+    let state = null;
+    let basis = null;
+    const candidates = [
+      ['uf_informada', valueFor(row, ['sg_uf', 'uf'])],
+      ['estabelecimento', valueFor(row, ['uf_estabelecimento'])],
+      ['paciente', valueFor(row, ['uf_paciente'])]
+    ];
+    for (const [name, raw] of candidates) {
+      const uf = ufAbbreviation(raw);
+      if (uf) { state = uf; basis = name; break; }
+    }
+    if (!state) {
+      const fromMunicipality = ufFromMunicipalityCode(valueFor(row, ['co_ibge', 'codigo_municipio', 'id_municip']));
+      if (fromMunicipality) { state = fromMunicipality; basis = 'municipio_informado'; }
+    }
     const vaccine = valueFor(row, ['imunobiologico', 'nome_imunobiologico', 'vacina', 'nome_vacina']);
     const dose = valueFor(row, ['dose', 'tipo_dose']);
     const quantityRaw = valueFor(row, ['doses_aplicadas', 'qt_doses', 'quantidade_doses', 'total_doses', 'quantidade']);
     const quantity = quantityRaw !== null && Number.isFinite(Number(quantityRaw)) ? Number(quantityRaw) : null;
     if (quantity !== null) quantityRows += 1;
-    const key = [year || '', month || '', state || '', vaccine || '', dose || ''].join('|');
+    const key = [year || '', month || '', state || '', basis || '', vaccine || '', dose || ''].join('|');
     const group = groups.get(key) || {
-      nu_ano: year, nu_mes: month, sg_uf: state,
+      nu_ano: year, nu_mes: month, sg_uf: state, base_territorial: basis,
       imunobiologico: vaccine, dose, doses_aplicadas: 0, registros_agregados: 0
     };
     group.registros_agregados += 1;
@@ -147,9 +195,12 @@ function aggregateVaccination(rows, originalRowCount = rows.length) {
 }
 
 export function sanitizePublicPayload(resource, payload, extractRecords) {
-  const sourceRecords = extractRecords(payload);
-  const totalFromSource = findTotal(payload);
+  return sanitizeRawRows(resource, extractRecords(payload), findTotal(payload));
+}
 
+// Regra única de privacidade para linhas brutas de uma ou de várias páginas.
+// A agregação e o limiar de grupos mínimos são aplicados sobre o conjunto recebido.
+export function sanitizeRawRows(resource, sourceRecords, totalFromSource = null) {
   if (resource.profile === 'arbovirus') {
     const aggregated = aggregateArbovirus(sourceRecords);
     return { data: { records: aggregated.records, total_registros: aggregated.totalRecordsReported }, ...aggregated };
@@ -163,6 +214,7 @@ export function sanitizePublicPayload(resource, payload, extractRecords) {
   const records = sourceRecords.map(row => sanitizeRow(row, resource.profile)).filter(Boolean);
   return {
     data: { records, total_registros: totalFromSource }, records,
+    sourceRecordCount: sourceRecords.length,
     totalRecordsReported: totalFromSource,
     privacy: { aggregated: false, fieldsFiltered: true, note: 'Somente campos públicos permitidos para esta fonte foram mantidos.' }
   };

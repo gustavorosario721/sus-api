@@ -1,0 +1,35 @@
+import { sanitizeRawRows } from './privacy.js';
+import { buildAnalytics } from './analytics.js';
+
+// Limite de páginas por análise do infográfico. Mantém a chamada dentro do orçamento
+// do Vercel e a carga sobre a fonte e o gateway limitada.
+export const INFOGRAPHIC_PAGE_LIMIT_DEFAULT = 5;
+export const INFOGRAPHIC_PAGE_LIMIT_MAX = 10;
+export const INFOGRAPHIC_ROW_LIMIT = 1000;
+
+// pageRows: uma lista de linhas brutas por página, na ordem em que foram lidas.
+// As linhas de todas as páginas passam pela regra de privacidade juntas. Assim, o limiar
+// de grupos mínimos é aplicado ao total do recorte, e não a cada página separadamente.
+export function buildScopedAnalytics(resource, resourceId, pageRows, options = {}) {
+  const { totalRecordsReported = null, complete = false, requestedPages = pageRows.length } = options;
+  const allRows = pageRows.flat();
+  const sanitized = sanitizeRawRows(resource, allRows, totalRecordsReported);
+  const analytics = buildAnalytics(resourceId, sanitized.records, totalRecordsReported, {
+    sourceRecordCount: sanitized.sourceRecordCount ?? sanitized.records.length,
+    suppressedGroups: sanitized.privacy?.suppressedGroups ?? 0
+  });
+  return {
+    analytics,
+    privacy: sanitized.privacy,
+    scope: {
+      requestedPages,
+      pagesRead: pageRows.length,
+      rowsRead: allRows.length,
+      totalRecordsReported,
+      complete,
+      note: complete
+        ? 'A análise cobre todos os registros retornados pela fonte para os filtros aplicados.'
+        : `A análise cobre ${pageRows.length} de ${requestedPages} páginas solicitadas (${allRows.length} registros lidos). Refine os filtros para cobrir o recorte completo.`
+    }
+  };
+}

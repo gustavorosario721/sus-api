@@ -3,13 +3,14 @@ import { RESOURCES, RESTRICTED_RESOURCES, getPublicResource } from './resources.
 import { cacheGet, cacheSet } from './cache.js';
 import { getServiceSupabase } from './supabase.js';
 import { extractRecords } from './dataShape.js';
-import { sanitizePublicPayload } from './privacy.js';
+import { sanitizePublicPayload, sanitizeRawRows, findTotal } from './privacy.js';
 import { buildAnalytics } from './analytics.js';
 import { describedMaximum, buildPageMetadata } from './pagination.js';
 import { classifyApiHttpStatus } from './status.js';
 import { validateParameter } from './validation.js';
 import { requestExternalJson } from './dataGateway.js';
-import { BACKEND_REQUEST_BUDGET_MS } from '../shared/timeouts.js';
+import { BACKEND_REQUEST_BUDGET_MS, MIN_ATTEMPT_MS } from '../shared/timeouts.js';
+import { buildScopedAnalytics, INFOGRAPHIC_ROW_LIMIT, INFOGRAPHIC_PAGE_LIMIT_MAX } from './scopedAnalytics.js';
 import { createDeadline, deadlineExceededError } from './deadline.js';
 import { runWithRetry, isRetryableFailure } from './retryPolicy.js';
 import { toClientError, PUBLIC_MESSAGES } from './upstreamErrors.js';
@@ -217,7 +218,86 @@ export function resolveResourceQueryParameter(resource, parameters, name) {
   return null;
 }
 
-export async function fetchResource(resourceId, rawParams = {}) {
+// Análise do infográfico sobre várias páginas. Lê no máximo `pages` páginas a partir
+// da posição solicitada, com um único deadline. Falha na primeira página é erro; falha
+// em página posterior devolve a análise parcial, marcada como tal.
+async function fetchScopedAnalytics({ resource, resourceId, schema, queryParams, deadline, pages, base, path }) {
+  const cappedPages = Math.min(Math.max(1, pages), INFOGRAPHIC_PAGE_LIMIT_MAX);
+  const scopeKey = `${CACHE_VERSION}:scope:${cappedPages}:${resourceId}:${stableQueryString(queryParams)}`;
+  const cachedScope = cacheGet(scopeKey);
+  if (cachedScope) return { ...cachedScope, cache: { hit: true, persistent: false }, sourceStatus: 'cached' };
+
+  const paging = schema.pagination || {};
+  const pagedBy = paging.pageParameter ? 'page' : paging.offsetParameter ? 'offset' : null;
+  const maxAllowed = schema.parameters.find(item => item.name === 'limit' && item.in === 'query')?.maximum ?? null;
+  if (!queryParams.has('limit')) {
+    const preferred = maxAllowed ? Math.min(Number(maxAllowed), INFOGRAPHIC_ROW_LIMIT) : (paging.defaultLimit || 100);
+    queryParams.set('limit', String(preferred));
+  }
+  const limit = Number(queryParams.get('limit'));
+  const pagesToRead = pagedBy ? cappedPages : 1;
+  const ttl = Number(process.env.HEALTH_API_CACHE_TTL_SECONDS || 600);
+  const timeout = Math.min(Number(process.env.HEALTH_API_TIMEOUT_MS || 12000), 15000);
+
+  const pageRows = [];
+  let firstPageData = null;
+  let total = null;
+  let complete = false;
+  for (let index = 0; index < pagesToRead; index += 1) {
+    if (index > 0 && deadline.remaining() < MIN_ATTEMPT_MS) break;
+    const pageParams = new URLSearchParams(queryParams);
+    if (pagedBy === 'page') pageParams.set(paging.pageParameter, String(index + 1));
+    else if (pagedBy === 'offset') pageParams.set(paging.offsetParameter, String(index * limit));
+    const url = `${base.replace(/\/$/, '')}${path}${pageParams.size ? `?${stableQueryString(pageParams)}` : ''}`;
+
+    let response;
+    try {
+      response = await requestWithRetry(url, 2, { timeout, deadline });
+    } catch (error) {
+      if (index === 0) throw error;
+      break;
+    }
+    const inspection = inspectRecordPayload(response.data, resource.profile);
+    if (!inspection.ok) {
+      if (index === 0) throw invalidResponseError(inspection.reason, resourceId);
+      break;
+    }
+    if (index === 0) {
+      firstPageData = response.data;
+      total = findTotal(response.data);
+    }
+    const rows = extractRecords(response.data);
+    if (rows.length) pageRows.push(rows);
+    const endOfData = rows.length < limit || (total !== null && (index + 1) * limit >= total);
+    if (endOfData) { complete = true; break; }
+  }
+  if (!pagedBy && pageRows.length) complete = true;
+
+  const firstRows = pageRows[0] || [];
+  const scoped = buildScopedAnalytics(resource, resourceId, pageRows, {
+    totalRecordsReported: total,
+    complete,
+    requestedPages: cappedPages
+  });
+  const pageView = sanitizeRawRows(resource, firstRows, total);
+  const pageParamsForMeta = new URLSearchParams(queryParams);
+  const payload = {
+    source: { id: resourceId, label: resource.label, endpoint: resource.path, competence: sourceCompetence(resource, Object.fromEntries(queryParams), firstPageData), fetchedAt: new Date().toISOString(), referenceNote: resource.dataReference || null },
+    fetchedAt: new Date().toISOString(),
+    records: pageView.records,
+    sourceRecordCount: pageView.sourceRecordCount ?? pageView.records.length,
+    totalRecordsReported: total,
+    pagination: buildPageMetadata(firstRows.length, pageParamsForMeta, schema.pagination, total),
+    analytics: scoped.analytics,
+    privacy: scoped.privacy || { aggregated: false, fieldsFiltered: true },
+    scope: scoped.scope,
+    sourceStatus: 'online'
+  };
+  cacheSet(scopeKey, payload, ttl);
+  return { ...payload, cache: { hit: false, persistent: false } };
+}
+
+export async function fetchResource(resourceId, rawParams = {}, options = {}) {
   const parsed = querySchema.safeParse(rawParams);
   if (!parsed.success) throw Object.assign(new Error('Parâmetros de consulta inválidos.'), { status: 400 });
   const deadline = createDeadline(BACKEND_REQUEST_BUDGET_MS);
@@ -282,6 +362,14 @@ export async function fetchResource(resourceId, rawParams = {}) {
     return pathParams.get(name);
   });
   const url = `${(process.env.HEALTH_API_BASE_URL || DEFAULT_BASE).replace(/\/$/, '')}${path}${queryParams.size ? `?${stableQueryString(queryParams)}` : ''}`;
+  if (options.analyticsPages > 1) {
+    return fetchScopedAnalytics({
+      resource, resourceId, schema, queryParams, deadline,
+      pages: options.analyticsPages,
+      base: process.env.HEALTH_API_BASE_URL || DEFAULT_BASE,
+      path
+    });
+  }
   const cacheKey = `${CACHE_VERSION}:${resourceId}:${stableQueryString(queryParams)}`;
   const memoryPayload = cacheGet(cacheKey);
   const cached = memoryPayload
@@ -304,7 +392,11 @@ export async function fetchResource(resourceId, rawParams = {}) {
       source: { id: resourceId, label: resource.label, endpoint: resource.path, competence: sourceCompetence(resource, parsed.data, response.data), fetchedAt: new Date().toISOString(), referenceNote: resource.dataReference || null },
       fetchedAt: new Date().toISOString(), elapsedMs: Date.now() - startedAt,
       records: sanitized.records, sourceRecordCount: sanitized.sourceRecordCount ?? sanitized.records.length, totalRecordsReported: sanitized.totalRecordsReported,
-      pagination, analytics: buildAnalytics(resourceId, sanitized.records, sanitized.totalRecordsReported),
+      pagination,
+      analytics: buildAnalytics(resourceId, sanitized.records, sanitized.totalRecordsReported, {
+        sourceRecordCount: sanitized.sourceRecordCount ?? sanitized.records.length,
+        suppressedGroups: sanitized.privacy?.suppressedGroups ?? 0
+      }),
       privacy: sanitized.privacy || { aggregated: false, fieldsFiltered: true },
       sourceStatus: 'online'
     };

@@ -1,6 +1,6 @@
-# acolheSUS — Inteligência em Saúde Pública
+# HealthData Brasil — Inteligência em Saúde Pública
 
-Aplicação full-stack acolheSUS, evoluída sobre a estrutura existente do projeto. A interface utiliza React, Vite, Bootstrap, React Router, Recharts e React Leaflet; o backend é Node.js + Express e consulta a API de Dados Abertos do Ministério da Saúde (DEMAS). Supabase PostgreSQL/Auth é opcional para as consultas públicas, mas necessário para autenticação e persistência privada.
+Aplicação full-stack evoluída sobre a estrutura existente do projeto. A interface utiliza React, Vite, Bootstrap, React Router, Recharts e React Leaflet; o backend é Node.js + Express e consulta a API de Dados Abertos do Ministério da Saúde (DEMAS). Supabase PostgreSQL/Auth é opcional para as consultas públicas, mas necessário para autenticação e persistência privada.
 
 > **Integridade dos dados:** nenhum indicador demonstrativo é preenchido como dado real. As linhas são filtradas por allowlists; notificações de arboviroses são agregadas no backend por ano/município/UF e grupos com menos de cinco linhas são suprimidos. A contagem de registros recebidos numa página não é apresentada como total nacional nem como incidência. Para arboviroses, a plataforma informa “registros de notificação na página”, após agrupar por ano/município/UF e suprimir grupos abaixo do limiar. Fontes com microdados e/ou autorização pendente permanecem bloqueadas para consulta pública.
 
@@ -47,7 +47,7 @@ O backend consulta e valida o Swagger oficial antes de aceitar parâmetros. Rota
 - `GET /api/geo/estados`
 - `GET /api/geo/municipios?codigos=...` (máximo 25 códigos IBGE de sete dígitos)
 
-Essas rotas são contratos do acolheSUS, não rotas inventadas do Ministério da Saúde.
+Essas rotas são contratos do HealthData Brasil, não rotas inventadas do Ministério da Saúde.
 
 O `limit` máximo é obtido por operação no Swagger. No Swagger 1.8.32, o diretório CNES usa `/cnes/estabelecimentos` e limita a página a 20 registros; operações de assistência à saúde e arboviroses podem ter limites diferentes, inclusive até 1.000. O parâmetro `offset` é o índice da página iniciado em zero, conforme a documentação.
 
@@ -125,13 +125,13 @@ O login Google é integrado exclusivamente pelo Supabase Auth. A aplicação usa
 
 **Sem Supabase configurado, o sistema continua abrindo e as consultas públicas continuam disponíveis.** Nesse modo, autenticação, favoritos, filtros salvos, histórico entre sessões e cache/logs persistentes ficam indisponíveis; o cache em memória continua sendo usado temporariamente. A interface informa que a conta não está conectada, em vez de interromper as consultas públicas.
 
-1. Crie/selecione um projeto dedicado ao acolheSUS; não reutilize o projeto SalaON.
+1. Crie/selecione um projeto dedicado ao HealthData Brasil; não reutilize o projeto SalaON.
 2. Execute `supabase/migrations/202611240001_healthdata_schema.sql` no SQL Editor ou por migration controlada.
 3. Configure Auth e variáveis públicas/privadas conforme `.env.example`.
 4. Execute os testes em `supabase/tests/healthdata_rls.test.sql` em ambiente Supabase local com pgTAP, incluindo o cenário com duas contas.
 5. Teste login, logout, favoritos, filtros, histórico e visualizações com duas contas antes de liberar.
 
-**A migration não foi aplicada a um projeto remoto nesta revisão.** Não há projeto Supabase dedicado ao acolheSUS conectado neste momento.
+**A migration não foi aplicada a um projeto remoto nesta revisão.** Não há projeto Supabase dedicado HealthData conectado neste momento.
 
 ## Vercel
 
