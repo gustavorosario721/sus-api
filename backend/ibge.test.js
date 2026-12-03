@@ -64,7 +64,7 @@ test('a partial national response triggers the per-UF fallback', async () => {
 test('ignores malformed geometries and reports missing UFs instead of counting invalid features', async () => {
   const result = await loadBrazilStateGeoJSON(async url => {
     if (url.includes('/paises/BR?')) throw new Error('force fallback');
-    const stateId = url.match(/\\/estados\\/(\\d{2})\\?/)[1];
+    const stateId = new URL(url).pathname.split('/').at(-1);
     return { data: stateId === '29' ? feature(stateId, null) : feature(stateId) };
   });
   assert.equal(result.features.length, 26);
