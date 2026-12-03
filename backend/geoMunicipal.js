@@ -55,6 +55,12 @@ export function normalizeMunicipalityCollection(data, namesById = new Map()) {
     const properties = { ...(feature?.properties || {}) };
     const code = String(properties.codarea ?? properties.CD_MUN ?? properties.cd_mun ?? feature?.id ?? '').replace(/\D/g, '');
     if (!/^\d{7}$/.test(code)) continue;
+
+    const geometry = feature?.geometry;
+    if (!geometry || !['Polygon', 'MultiPolygon'].includes(geometry.type)
+      || !Array.isArray(geometry.coordinates) || geometry.coordinates.length === 0) continue;
+    if (normalizedByCode.has(code)) continue;
+
     properties.codarea = code;
     if (!properties.nome && !properties.name && !properties.NM_MUN && namesById.has(code)) {
       properties.nome = namesById.get(code);
