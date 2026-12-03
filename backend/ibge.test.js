@@ -20,8 +20,10 @@ test('loads the national IBGE boundary only when all 27 valid UFs are present', 
   const data = { type: 'FeatureCollection', features: IBGE_UFS.map(state => feature(state.id)) };
   const result = await loadBrazilStateGeoJSON(async url => {
     calls += 1;
-    assert.match(url, /paises\\/BR\\?intrarregiao=UF/);
-    assert.match(url, /formato=application%2Fvnd\\.geo%2Bjson/);
+    const parsed = new URL(url);
+    assert.equal(parsed.pathname.endsWith('/paises/BR'), true);
+    assert.equal(parsed.searchParams.get('intrarregiao'), 'UF');
+    assert.equal(parsed.searchParams.get('formato'), 'application/vnd.geo+json');
     return { data };
   });
   assert.equal(calls, 1);
@@ -35,13 +37,13 @@ test('falls back to the documented state-id endpoint when the national malha fai
   const result = await loadBrazilStateGeoJSON(async url => {
     requested.push(url);
     if (url.includes('/paises/BR?')) throw new Error('404');
-    const stateId = url.match(/\\/estados\\/(\\d{2})\\?/)[1];
+    const stateId = new URL(url).pathname.split('/').at(-1);
     return { data: feature(stateId) };
   });
   assert.equal(requested.length, IBGE_UFS.length + 1);
   assert.equal(result.features.length, 27);
   assert.equal(result.completeness, 'complete');
-  assert.match(requested[1], /\\/estados\\/\\d{2}\\?/);
+  assert.equal(new URL(requested[1]).pathname.split('/').at(-2), 'estados');
 });
 
 test('a partial national response triggers the per-UF fallback', async () => {
