@@ -8,8 +8,21 @@ export function isValidUfCode(value) {
 }
 
 /** URL oficial das malhas municipais de uma UF (todos os municípios de uma vez). */
+function withGeoJsonFormat(url) {
+  const parsed = new URL(url);
+  parsed.searchParams.set('formato', 'application/vnd.geo+json');
+  parsed.searchParams.set('qualidade', 'minima');
+  return parsed.toString();
+}
+
 export function municipalMeshUrl(ufCode) {
-  return `${IBGE_MALHAS_BASE}/estados/${ufCode}?intrarregiao=municipio&formato=application/vnd.geo+json&qualidade=minima`;
+  const url = new URL(`${IBGE_MALHAS_BASE}/estados/${ufCode}`);
+  url.searchParams.set('intrarregiao', 'municipio');
+  return withGeoJsonFormat(url.toString());
+}
+
+export function municipalityMeshUrl(municipalityCode) {
+  return withGeoJsonFormat(`${IBGE_MALHAS_BASE}/municipios/${municipalityCode}`);
 }
 
 /** URL oficial da lista de municípios com nomes, usada para completar as propriedades. */
