@@ -50,7 +50,7 @@ export function normalizeMunicipalityCollection(data, namesById = new Map()) {
   if (data?.type === 'FeatureCollection' && Array.isArray(data.features)) features = data.features;
   else if (data?.type === 'Feature') features = [data];
 
-  const normalized = [];
+  const normalizedByCode = new Map();
   for (const feature of features) {
     const properties = { ...(feature?.properties || {}) };
     const code = String(properties.codarea ?? properties.CD_MUN ?? properties.cd_mun ?? feature?.id ?? '').replace(/\D/g, '');
@@ -59,7 +59,7 @@ export function normalizeMunicipalityCollection(data, namesById = new Map()) {
     if (!properties.nome && !properties.name && !properties.NM_MUN && namesById.has(code)) {
       properties.nome = namesById.get(code);
     }
-    normalized.push({ type: 'Feature', id: code, geometry: feature.geometry, properties });
+    normalizedByCode.set(code, { type: 'Feature', id: code, geometry, properties });
   }
-  return { type: 'FeatureCollection', features: normalized };
+  return { type: 'FeatureCollection', features: [...normalizedByCode.values()] };
 }
