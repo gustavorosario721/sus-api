@@ -32,7 +32,7 @@ test('normalisation keeps only 7-digit municipal features and fills missing name
   const data = {
     type: 'FeatureCollection',
     features: [
-      { id: 2927408, properties: { codarea: 2927408 }, geometry: { type: 'Polygon', coordinates: [] } },
+      { id: 2927408, properties: { codarea: 2927408 }, geometry: { type: 'Polygon', coordinates: [[[0, 0], [1, 0], [1, 1], [0, 0]]] } },
       { properties: { codarea: '292740' }, geometry: null },
       { properties: { codarea: '2900108', nome: 'Abaíra' }, geometry: { type: 'MultiPolygon', coordinates: [[[[0, 0], [1, 0], [1, 1], [0, 0]]]] } },
       { properties: { codarea: '2900108', nome: 'Abaíra duplicada' }, geometry: { type: 'Polygon', coordinates: [[[0, 0], [1, 0], [1, 1], [0, 0]]] } },
