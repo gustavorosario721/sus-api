@@ -16,7 +16,8 @@ export function buildScopedAnalytics(resource, resourceId, pageRows, options = {
   const sanitized = sanitizeRawRows(resource, allRows, totalRecordsReported);
   const analytics = buildAnalytics(resourceId, sanitized.records, totalRecordsReported, {
     sourceRecordCount: sanitized.sourceRecordCount ?? sanitized.records.length,
-    suppressedGroups: sanitized.privacy?.suppressedGroups ?? 0
+    suppressedGroups: sanitized.privacy?.suppressedGroups ?? 0,
+    analyticsAggregates: sanitized.analyticsAggregates
   });
   return {
     analytics,

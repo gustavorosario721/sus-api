@@ -69,7 +69,7 @@ function facilityPoint(row, index) {
     lat, lng, raw: row
   };
 }
-function downloadCsv(rows, name = 'healthdata-consulta.csv', metadata = {}) {
+function downloadCsv(rows, name = 'acolhesus-consulta.csv', metadata = {}) {
   if (!rows.length) return;
   const blob = new Blob(['\ufeff', buildSafeCsv(rows, metadata)], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
@@ -332,9 +332,9 @@ function App() {
         <header className={`topbar ${mobileNav ? 'topbar-menu-open' : ''} ${scrolled ? 'topbar-scrolled' : ''}`}>
           <div className="topbar-inner">
             <div className="topbar-brand-group">
-              <Link to="/" className="brand-lockup" aria-label="HealthData Brasil — início">
+              <Link to="/" className="brand-lockup" aria-label="acolheSUS — início">
                 <span className="brand-emblem"><img src="/healthdata-logo-mark.webp" alt="" /></span>
-                <span><strong>HealthData <em>Brasil</em></strong><small>DADOS PÚBLICOS · SAÚDE</small></span>
+                <span><strong>acolheSUS</strong><small>DADOS PÚBLICOS · SAÚDE</small></span>
               </Link>
               <span className="breadcrumb" aria-live="polite">
                 <span className="breadcrumb-separator">/</span>
@@ -396,7 +396,7 @@ function App() {
             <Route path="*" element={<NotFound />} />
           </Routes>
         </div>
-        <footer className="global-footer"><span>© {new Date().getFullYear()} HealthData Brasil</span><span>Dados públicos · Transparência · LGPD</span><a href="https://dadosabertos.saude.gov.br/" target="_blank" rel="noreferrer">Portal de Dados Abertos do SUS <ExternalLink size={12} /></a></footer>
+        <footer className="global-footer"><span>© {new Date().getFullYear()} acolheSUS</span><span>Dados públicos · Transparência · LGPD</span><a href="https://dadosabertos.saude.gov.br/" target="_blank" rel="noreferrer">Portal de Dados Abertos do SUS <ExternalLink size={12} /></a></footer>
       </main>
       {authOpen && <AuthDialog user={user} onClose={() => setAuthOpen(false)} />}
     </div>
@@ -1079,7 +1079,7 @@ function ResourceExplorer({ initialResource, allowedResources, user, onOpenAuth,
       </button>
       <div className="filter-secondary-actions">
         <button className="btn-outline-custom" onClick={save}><HeartPulse size={14} /> Salvar consulta</button>
-        {rows.length > 0 && <button className="btn-outline-custom" onClick={() => downloadCsv(rows, 'healthdata-consulta.csv', csvMetadata)}><Download size={14} /> Exportar CSV</button>}
+        {rows.length > 0 && <button className="btn-outline-custom" onClick={() => downloadCsv(rows, 'acolhesus-consulta.csv', csvMetadata)}><Download size={14} /> Exportar CSV</button>}
         <button className="btn-outline-custom" onClick={() => { setParams({}); setResult(null); setError(null); }}><RefreshCw size={14} /> Limpar</button>
       </div>
       {saveMessage && <div className="save-feedback" role="status"><CheckCircle2 size={14} />{saveMessage}</div>}
@@ -1201,10 +1201,24 @@ function AnalyticsPage() {
     finally { if (requestRef.current === controller) setLoading(false); }
   };
   const analytics = result?.analytics;
-  const byState = (analytics?.byState || []).map(item => ({ ...item, name: stateDisplayName(item.name) }));
+  const basisLabels = {
+    uf_informada: 'UF informada pela fonte',
+    estabelecimento: 'UF do estabelecimento de aplicação',
+    paciente: 'UF de residência do paciente',
+    municipio_informado: 'UF derivada do município informado',
+    endereco_estabelecimento: 'UF do endereço do estabelecimento',
+    mista: 'Bases territoriais mistas (ver tabela)'
+  };
+  const byState = (analytics?.byState || []).map(item => ({
+    ...item,
+    name: item.basis
+      ? `${stateDisplayName(item.name)} · ${basisLabels[item.basis] || item.basis}`
+      : stateDisplayName(item.name)
+  }));
   const byYear = analytics?.byYear || [];
   const byCategory = analytics?.byCategory?.length ? analytics.byCategory : analytics?.byImmunobiological || [];
   const rows = recordsFrom(result);
+  const sourceRowsInScope = result?.scope?.rowsRead ?? result?.sourceRecordCount ?? rows.length;
   const seriesLabel = analytics?.measureLabel || 'Registros na página';
   const sumByState = byState.reduce((sum, item) => sum + (Number(item.value) || 0), 0);
   const leadingState = byState[0];
@@ -1224,7 +1238,8 @@ function AnalyticsPage() {
   const dimensions = analytics?.dimensions || {};
   const activeDimensionKey = activeView === 'territory' ? 'territory' : activeView === 'time' ? 'time' : 'composition';
   const activeDimension = dimensions[activeDimensionKey];
-  const chartUnavailable = activeView === 'territory' ? !byState.length : activeView === 'time' ? !byYear.length : !byCategory.length;
+  const chartUnavailable = activeDimension?.status === 'not_applicable'
+    || (activeView === 'territory' ? !byState.length : activeView === 'time' ? !byYear.length : !byCategory.length);
   const emptyTitles = {
     not_applicable: 'Dimensão não aplicável a esta base',
     suppressed: 'Valores ocultos por privacidade',
@@ -1238,14 +1253,6 @@ function AnalyticsPage() {
       ? 'A fonte não disponibilizou um campo de ano para construir a série temporal.'
       : 'A fonte não disponibilizou categorias ou imunobiológicos reconhecíveis neste recorte.');
   const compositionNotApplicable = dimensions.composition?.status === 'not_applicable';
-  const basisLabels = {
-    uf_informada: 'UF informada pela fonte',
-    estabelecimento: 'UF do estabelecimento de aplicação',
-    paciente: 'UF de residência do paciente',
-    municipio_informado: 'UF derivada do município informado',
-    endereco_estabelecimento: 'UF do endereço do estabelecimento',
-    mista: 'Bases territoriais mistas (ver tabela)'
-  };
   const printReport = () => window.print();
   return <div className="infographic-page">
     <PageHeading eyebrow="INTELIGÊNCIA ANALÍTICA · DADOS OFICIAIS" title="Infográfico de saúde pública" description="Transforme uma consulta real em uma leitura visual clara. Escolha a base, aplique filtros e explore os resultados por território, período ou composição." right={<button className="btn-outline-custom" type="button" onClick={printReport} disabled={!result}><Download size={14} /> Imprimir relatório</button>} />
@@ -1268,7 +1275,7 @@ function AnalyticsPage() {
       {result.privacy?.note && <div className="methodology-warning"><ShieldCheck size={16} /><span>{result.privacy.note}</span></div>}
       {result.scope?.note && <div className="infographic-chart-footnote">{result.scope.note}</div>}
       <section className="infographic-kpi-grid" aria-label="Indicadores do recorte consultado">
-        <article className="infographic-kpi infographic-kpi-primary"><span>Registros nesta página</span><strong>{formatNumber(rows.length)}</strong><small>{analytics?.totalRecordsReported !== null && analytics?.totalRecordsReported !== undefined ? `${formatNumber(analytics.totalRecordsReported)} registros informados pela fonte` : 'Contagem da resposta atual, sem total nacional confirmado'}</small></article>
+        <article className="infographic-kpi infographic-kpi-primary"><span>Registros recebidos</span><strong>{formatNumber(sourceRowsInScope)}</strong><small>{result.scope ? 'Linhas recebidas da fonte no escopo analisado' : 'Linhas recebidas da fonte nesta consulta'}</small></article>
         <article className="infographic-kpi"><span>{seriesLabel}</span><strong>{analytics?.totalMeasureInPage === null || analytics?.totalMeasureInPage === undefined ? '—' : formatNumber(analytics.totalMeasureInPage)}</strong><small>{analytics?.totalMeasureInPage === null || analytics?.totalMeasureInPage === undefined ? 'A fonte não informou uma medida somável' : 'Soma calculada somente nos registros desta página'}</small></article>
         <article className="infographic-kpi"><span>UFs identificadas</span><strong>{formatNumber(byState.length)}</strong><small>{basisLabels[dimensions.territory?.basis] || 'Na distribuição territorial retornada'}</small></article>
         <article className="infographic-kpi"><span>Categorias identificadas</span><strong>{compositionNotApplicable ? '—' : formatNumber(byCategory.length)}</strong><small>{compositionNotApplicable ? 'Não se aplica a esta base' : analytics?.byImmunobiological?.length && !analytics?.byCategory?.length ? 'Imunobiológicos reconhecidos' : 'Na composição do recorte atual'}</small></article>
@@ -1288,7 +1295,7 @@ function AnalyticsPage() {
         </div>
         <div className="infographic-chart-footnote">{analytics?.note || 'Valores calculados a partir da resposta atual.'} Os gráficos respeitam os campos disponíveis na fonte e as regras de privacidade da plataforma.</div>
       </section>
-      <div className="infographic-actions"><button type="button" className="btn-outline-custom" onClick={() => setShowTable(value => !value)}><ClipboardList size={14} /> {showTable ? 'Ocultar tabela de dados' : 'Ver tabela de dados'}</button><button type="button" className="btn-outline-custom" onClick={() => downloadCsv(rows, 'healthdata-infografico.csv', { 'Fonte': result.source?.label, 'Referência': result.source?.competence, 'Consultado em': result.fetchedAt, 'Nota': analytics?.note })}><Download size={14} /> Exportar dados CSV</button><button type="button" className="btn-primary-custom" onClick={printReport}><Download size={14} /> Imprimir / salvar PDF</button></div>
+      <div className="infographic-actions"><button type="button" className="btn-outline-custom" onClick={() => setShowTable(value => !value)}><ClipboardList size={14} /> {showTable ? 'Ocultar tabela de dados' : 'Ver tabela de dados'}</button><button type="button" className="btn-outline-custom" onClick={() => downloadCsv(rows, 'acolhesus-infografico.csv', { 'Fonte': result.source?.label, 'Referência': result.source?.competence, 'Consultado em': result.fetchedAt, 'Nota': analytics?.note })}><Download size={14} /> Exportar dados CSV</button><button type="button" className="btn-primary-custom" onClick={printReport}><Download size={14} /> Imprimir / salvar PDF</button></div>
       {showTable && <section className="infographic-table-panel"><div className="table-heading"><b>Registros que originaram as visualizações</b><span>{formatNumber(rows.length)} linhas nesta página</span></div>{rows.length ? <DataTable rows={rows.slice(0, 100)} /> : <div className="infographic-chart-empty">A fonte não retornou linhas para exibição.</div>}</section>}
       {result.privacy?.suppressedGroups > 0 && <div className="methodology-warning"><ShieldCheck size={16} /><span>{formatNumber(result.privacy.suppressedGroups)} grupos foram omitidos por regra de privacidade. Nenhum valor foi reconstruído ou estimado.</span></div>}
     </>}
@@ -1414,7 +1421,7 @@ function AuthDialog({ user, onClose, required = false }) {
   };
   const logout = async () => { if (supabase) await supabase.auth.signOut(); onClose(); };
   const title = mode === 'login' ? 'Acesse sua conta' : mode === 'signup' ? 'Criar conta' : 'Recuperar acesso';
-  return <div className="dialog-backdrop" role="presentation" onMouseDown={event => !required && event.target === event.currentTarget && onClose()}><div className="auth-dialog" role="dialog" aria-modal="true" aria-labelledby="auth-title"><div className="auth-brand-lockup"><img src="/healthdata-logo-lockup.webp" alt="HealthData Brasil — Dados em saúde. Um Brasil mais informado." /></div>{!required && <button className="dialog-close" onClick={onClose} aria-label="Fechar"><X size={18} /></button>}{user ? <><span className="auth-icon"><Users size={22} /></span><h2 id="auth-title">Sua conta</h2><p className="auth-subtitle">Sessão conectada como {user.email}.</p><button className="btn-outline-custom w-100 justify-content-center" onClick={logout}><LogOut size={15} /> Sair da conta</button></> : <><span className="auth-icon"><ShieldCheck size={22} /></span><h2 id="auth-title">{title}</h2><p className="auth-subtitle">Salve filtros e consultas para continuar sua análise depois.</p>{mode !== 'reset' && <><button type="button" className="btn-outline-custom w-100 justify-content-center" onClick={signInWithGoogle} disabled={loading}><Globe2 size={15} /> Continuar com Google</button><div className="auth-divider"><span>ou continue com e-mail</span></div></>}<form onSubmit={submit}><div className="field-wrap"><label htmlFor="auth-email">E-mail</label><input id="auth-email" type="email" className="form-control" required value={email} onChange={event => setEmail(event.target.value)} /></div>{mode !== 'reset' && <div className="field-wrap"><label htmlFor="auth-password">Senha</label><input id="auth-password" type="password" minLength="8" className="form-control" required value={password} onChange={event => setPassword(event.target.value)} /></div>}<button className="btn-primary-custom w-100 justify-content-center" disabled={loading}>{loading ? <span className="spinner-border spinner-border-sm" /> : <LogIn size={15} />}{mode === 'login' ? 'Entrar' : mode === 'signup' ? 'Cadastrar' : 'Enviar instruções'}</button></form><div className="auth-mode-links"><button className="auth-mode-toggle" onClick={() => { setMode(mode === 'login' ? 'signup' : 'login'); setMessage(''); }}>{mode === 'login' ? 'Ainda não tem conta? Criar acesso' : 'Voltar para entrar'}</button>{mode === 'login' && <button className="auth-mode-toggle" onClick={() => { setMode('reset'); setMessage(''); }}>Esqueci minha senha</button>}</div></>}{message && <div className="auth-message" role="status">{message}</div>}{!authReady && <small className="auth-config-note">Autenticação aguardando as variáveis públicas do Supabase.</small>}</div></div>;
+  return <div className="dialog-backdrop" role="presentation" onMouseDown={event => !required && event.target === event.currentTarget && onClose()}><div className="auth-dialog" role="dialog" aria-modal="true" aria-labelledby="auth-title"><div className="auth-brand-lockup"><img src="/healthdata-logo-mark.webp" alt="" /><span><strong>acolheSUS</strong></span></div>{!required && <button className="dialog-close" onClick={onClose} aria-label="Fechar"><X size={18} /></button>}{user ? <><span className="auth-icon"><Users size={22} /></span><h2 id="auth-title">Sua conta</h2><p className="auth-subtitle">Sessão conectada como {user.email}.</p><button className="btn-outline-custom w-100 justify-content-center" onClick={logout}><LogOut size={15} /> Sair da conta</button></> : <><span className="auth-icon"><ShieldCheck size={22} /></span><h2 id="auth-title">{title}</h2><p className="auth-subtitle">Salve filtros e consultas para continuar sua análise depois.</p>{mode !== 'reset' && <><button type="button" className="btn-outline-custom w-100 justify-content-center" onClick={signInWithGoogle} disabled={loading}><Globe2 size={15} /> Continuar com Google</button><div className="auth-divider"><span>ou continue com e-mail</span></div></>}<form onSubmit={submit}><div className="field-wrap"><label htmlFor="auth-email">E-mail</label><input id="auth-email" type="email" className="form-control" required value={email} onChange={event => setEmail(event.target.value)} /></div>{mode !== 'reset' && <div className="field-wrap"><label htmlFor="auth-password">Senha</label><input id="auth-password" type="password" minLength="8" className="form-control" required value={password} onChange={event => setPassword(event.target.value)} /></div>}<button className="btn-primary-custom w-100 justify-content-center" disabled={loading}>{loading ? <span className="spinner-border spinner-border-sm" /> : <LogIn size={15} />}{mode === 'login' ? 'Entrar' : mode === 'signup' ? 'Cadastrar' : 'Enviar instruções'}</button></form><div className="auth-mode-links"><button className="auth-mode-toggle" onClick={() => { setMode(mode === 'login' ? 'signup' : 'login'); setMessage(''); }}>{mode === 'login' ? 'Ainda não tem conta? Criar acesso' : 'Voltar para entrar'}</button>{mode === 'login' && <button className="auth-mode-toggle" onClick={() => { setMode('reset'); setMessage(''); }}>Esqueci minha senha</button>}</div></>}{message && <div className="auth-message" role="status">{message}</div>}{!authReady && <small className="auth-config-note">Autenticação aguardando as variáveis públicas do Supabase.</small>}</div></div>;
 }
 function NotFound() { return <div className="empty-state not-found"><CircleHelp size={30} /><b>Página não encontrada</b><Link to="/">Voltar ao início <ArrowRight size={14} /></Link></div>; }
 

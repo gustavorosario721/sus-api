@@ -99,29 +99,79 @@ function normalizeMonth(raw) {
   return month >= 1 && month <= 12 ? String(month).padStart(2, '0') : null;
 }
 
+function addMarginalGroup(groups, key, name, quantity = null, basis = null) {
+  if (key === null || key === undefined || key === '' || name === null || name === undefined || name === '') return;
+  const group = groups.get(key) || { name: String(name), count: 0, quantity: 0, basis };
+  group.count += 1;
+  if (quantity !== null && Number.isFinite(quantity)) group.quantity += quantity;
+  groups.set(key, group);
+}
+
+function marginalSeries(groups, { weighted = false, limit = 100, includeBasis = false } = {}) {
+  return [...groups.values()]
+    .filter(group => group.count >= MIN_AGGREGATE_COUNT)
+    .map(group => ({
+      name: group.name,
+      value: weighted ? group.quantity : group.count,
+      ...(includeBasis && group.basis ? { basis: group.basis } : {})
+    }))
+    .sort((a, b) => b.value - a.value
+      || String(a.name).localeCompare(String(b.name), 'pt-BR')
+      || String(a.basis || '').localeCompare(String(b.basis || ''), 'pt-BR'))
+    .slice(0, limit);
+}
+
+function suppressedMarginalGroups(groups) {
+  return [...groups.values()].filter(group => group.count < MIN_AGGREGATE_COUNT).length;
+}
+
 function aggregateArbovirus(rows) {
   const groups = new Map();
+  const yearGroups = new Map();
+  const stateGroups = new Map();
+
   for (const row of rows) {
     const year = valueFor(row, ['nu_ano', 'ano']);
     const municipality = valueFor(row, ['id_municip', 'id_municipio', 'co_ibge', 'codigo_municipio']);
     const state = ufAbbreviation(valueFor(row, ['sg_uf', 'uf'])) ?? ufFromMunicipalityCode(municipality);
-    // Em arboviroses a UF é a do município notificado (sg_uf, quando presente, é o mesmo território).
-    // Por isso a base não separa grupos: separar apenas fragmentaria os grupos e aumentaria a supressão.
+
+    // A tabela permanece protegida por município. Os gráficos recebem marginais
+    // independentes, suprimidos somente depois de agrupar na dimensão publicada.
     const key = [year || 'não informado', municipality || 'território não informado', state || ''].join('|');
     const group = groups.get(key) || { nu_ano: year, id_municip: municipality, sg_uf: state, base_territorial: 'municipio_informado', registros_na_pagina: 0 };
     group.registros_na_pagina += 1;
     groups.set(key, group);
+
+    if (year) addMarginalGroup(yearGroups, year, year);
+    if (state) addMarginalGroup(stateGroups, state, state);
   }
+
   const grouped = [...groups.values()];
   const visible = grouped.filter(row => row.registros_na_pagina >= MIN_AGGREGATE_COUNT);
+  const analyticsAggregates = {
+    byYear: marginalSeries(yearGroups, { limit: 100 }),
+    byState: marginalSeries(stateGroups, { limit: 27 }),
+    byCategory: [],
+    byImmunobiological: [],
+    totalMeasureInPage: rows.length,
+    measureLabel: 'Registros de notificação no recorte',
+    territoryBasis: stateGroups.size ? 'municipio_informado' : null,
+    suppressedGroups: {
+      territory: suppressedMarginalGroups(stateGroups),
+      time: suppressedMarginalGroups(yearGroups),
+      composition: 0
+    }
+  };
+
   return {
     records: visible,
+    analyticsAggregates,
     suppressedGroups: grouped.length - visible.length,
     privacy: {
       aggregated: true,
       minimumGroupSize: MIN_AGGREGATE_COUNT,
       suppressedGroups: grouped.length - visible.length,
-      note: 'Registros de notificação recebidos nesta página foram agregados por ano e município. A contagem não deve ser interpretada como incidência ou total de casos. Grupos com menos de cinco registros foram suprimidos.'
+      note: 'A tabela agrega notificações por ano e município. As distribuições por UF e ano são calculadas separadamente a partir das linhas recebidas, aplicando o mesmo limite mínimo de cinco registros em cada dimensão. A contagem não representa incidência nem total de casos.'
     },
     totalRecordsReported: null,
     sourceRecordCount: rows.length
@@ -130,7 +180,12 @@ function aggregateArbovirus(rows) {
 
 function aggregateVaccination(rows, originalRowCount = rows.length) {
   const groups = new Map();
+  const yearGroups = new Map();
+  const stateGroups = new Map();
+  const vaccineGroups = new Map();
+  const territorialBases = new Set();
   let quantityRows = 0;
+  let quantityTotal = 0;
   for (const row of rows) {
     // Competência (AAAAMM / AAAA-MM) só é usada quando o ano ou o mês não vêm em campos próprios.
     // Nunca é gravada em nu_mes: o mês sai como MM, e o ano, como AAAA.
@@ -163,7 +218,19 @@ function aggregateVaccination(rows, originalRowCount = rows.length) {
     const dose = valueFor(row, ['dose', 'tipo_dose']);
     const quantityRaw = valueFor(row, ['doses_aplicadas', 'qt_doses', 'quantidade_doses', 'total_doses', 'quantidade']);
     const quantity = quantityRaw !== null && Number.isFinite(Number(quantityRaw)) ? Number(quantityRaw) : null;
-    if (quantity !== null) quantityRows += 1;
+    if (quantity !== null) {
+      quantityRows += 1;
+      quantityTotal += quantity;
+    }
+    if (year) addMarginalGroup(yearGroups, year, year, quantity);
+    if (state) {
+      territorialBases.add(basis);
+      addMarginalGroup(stateGroups, JSON.stringify([state, basis]), state, quantity, basis);
+    }
+    if (vaccine) {
+      const category = vaccine.trim();
+      if (category) addMarginalGroup(vaccineGroups, category, category, quantity);
+    }
     const key = [year || '', month || '', state || '', basis || '', vaccine || '', dose || ''].join('|');
     const group = groups.get(key) || {
       nu_ano: year, nu_mes: month, sg_uf: state, base_territorial: basis,
@@ -176,18 +243,38 @@ function aggregateVaccination(rows, originalRowCount = rows.length) {
   const all = [...groups.values()];
   const hasCompleteQuantity = originalRowCount > 0 && quantityRows === originalRowCount;
   const visible = all.filter(row => row.registros_agregados >= MIN_AGGREGATE_COUNT);
+  const analyticsAggregates = {
+    byYear: marginalSeries(yearGroups, { weighted: hasCompleteQuantity, limit: 100 }),
+    byState: marginalSeries(stateGroups, {
+      weighted: hasCompleteQuantity,
+      limit: 27,
+      includeBasis: territorialBases.size > 1
+    }),
+    byCategory: [],
+    byImmunobiological: marginalSeries(vaccineGroups, { weighted: hasCompleteQuantity, limit: 20 }),
+    totalMeasureInPage: hasCompleteQuantity ? quantityTotal : rows.length,
+    measureLabel: hasCompleteQuantity ? 'Doses aplicadas no recorte' : 'Registros de vacinação no recorte',
+    territoryBasis: territorialBases.size === 0 ? null : territorialBases.size === 1 ? [...territorialBases][0] : 'mista',
+    suppressedGroups: {
+      territory: suppressedMarginalGroups(stateGroups),
+      time: suppressedMarginalGroups(yearGroups),
+      composition: suppressedMarginalGroups(vaccineGroups)
+    }
+  };
   return {
     records: visible.map(row => {
       if (!hasCompleteQuantity) delete row.doses_aplicadas;
       delete row.registros_agregados;
       return row;
     }),
+    analyticsAggregates,
     suppressedGroups: all.length - visible.length,
     privacy: {
       aggregated: true,
       minimumGroupSize: MIN_AGGREGATE_COUNT,
       suppressedGroups: all.length - visible.length,
-      quantitySemantics: hasCompleteQuantity ? 'Soma de coluna quantitativa reconhecida em todos os registros recebidos.' : 'A fonte não forneceu uma quantidade reconhecida para todos os registros; não foi calculado total de doses.'
+      quantitySemantics: hasCompleteQuantity ? 'Soma de coluna quantitativa reconhecida em todos os registros recebidos.' : 'A fonte não forneceu uma quantidade reconhecida para todos os registros; não foi calculado total de doses.',
+      note: 'A tabela conserva a agregação por competência, território, imunobiológico e dose. Os gráficos são agregados separadamente por dimensão, com o limite mínimo de cinco linhas aplicado antes da publicação.'
     },
     totalRecordsReported: null,
     sourceRecordCount: rows.length

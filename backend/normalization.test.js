@@ -13,7 +13,8 @@ function analyse(resourceId, rows) {
   const sanitized = sanitize(resourceId, rows);
   return buildAnalytics(resourceId, sanitized.records, sanitized.totalRecordsReported, {
     sourceRecordCount: sanitized.sourceRecordCount ?? sanitized.records.length,
-    suppressedGroups: sanitized.privacy?.suppressedGroups ?? 0
+    suppressedGroups: sanitized.privacy?.suppressedGroups ?? 0,
+    analyticsAggregates: sanitized.analyticsAggregates
   });
 }
 
@@ -71,6 +72,22 @@ test('arbovirus aggregation canonicalizes UF and derives it from the municipal c
   assert.equal(sanitized.records[0].registros_na_pagina, 5);
 });
 
+test('arbovirus chart marginals retain safe UF and year totals when municipality groups are individually suppressed', () => {
+  const rows = Array.from({ length: 25 }, (_, index) => ({
+    nu_ano: 2025,
+    id_municip: String(2900000 + index),
+    sg_uf: 'BA'
+  }));
+  const sanitized = sanitize('dengue', rows);
+  assert.equal(sanitized.records.length, 0, 'each municipality has only one row and remains suppressed');
+  assert.equal(sanitized.privacy.suppressedGroups, 25);
+  const analytics = analyse('dengue', rows);
+  assert.deepEqual(analytics.byState, [{ name: 'BA', value: 25 }]);
+  assert.deepEqual(analytics.byYear, [{ name: '2025', value: 25 }]);
+  assert.equal(analytics.dimensions.territory.status, 'available');
+  assert.equal(analytics.dimensions.time.status, 'available');
+});
+
 // --- Time ----------------------------------------------------------------
 
 test('reporting periods are parsed only in explicit, validated formats', () => {
@@ -105,6 +122,26 @@ test('vaccination competence in YYYY-MM form is read the same way', () => {
   assert.deepEqual(analytics.byYear, [{ name: '2026', value: 5 }]);
 });
 
+test('vaccination chart marginals remain available when each detailed month group is suppressed', () => {
+  const rows = Array.from({ length: 6 }, (_, index) => ({
+    nu_comp: `2026${String(index + 1).padStart(2, '0')}`,
+    uf_estabelecimento: 'BA',
+    imunobiologico: 'Vacina X',
+    dose: 'D1',
+    doses_aplicadas: 10
+  }));
+  const sanitized = sanitize('vaccination2026', rows);
+  assert.equal(sanitized.records.length, 0, 'each month/dose group has fewer than five source rows');
+  const analytics = analyse('vaccination2026', rows);
+  assert.deepEqual(analytics.byYear, [{ name: '2026', value: 60 }]);
+  assert.deepEqual(analytics.byState, [{ name: 'BA', value: 60 }]);
+  assert.deepEqual(analytics.byImmunobiological, [{ name: 'Vacina X', value: 60 }]);
+  assert.equal(analytics.totalMeasureInPage, 60);
+  assert.equal(analytics.dimensions.territory.status, 'available');
+  assert.equal(analytics.dimensions.time.status, 'available');
+  assert.equal(analytics.dimensions.composition.status, 'available');
+});
+
 test('an explicit year field keeps precedence over the competence', () => {
   const analytics = buildAnalytics('dengue', [
     { nu_ano: '2025', nu_comp: '202601', registros_na_pagina: 5 }
@@ -135,8 +172,8 @@ test('arbovirus composition is reported as not applicable, not as a processing f
   assert.equal(analytics.dimensions.time.status, 'available');
 });
 
-test('a page whose every group is below the privacy threshold is reported as suppressed, with no values', () => {
-  const rows = Array.from({ length: 6 }, (_, index) => ({ nu_ano: 2025, id_municip: String(2900000 + index * 100 + 7), sg_uf: 'BA' }));
+test('a page with fewer than five records in each published marginal is reported as suppressed', () => {
+  const rows = Array.from({ length: 4 }, (_, index) => ({ nu_ano: 2025, id_municip: String(2900000 + index * 100 + 7), sg_uf: 'BA' }));
   const analytics = analyse('dengue', rows);
   assert.deepEqual(analytics.byState, []);
   assert.deepEqual(analytics.byYear, []);
@@ -226,6 +263,18 @@ test('the analytics territory basis is mixed when a page combines bases', () => 
   ];
   const analytics = analyse('vaccination2026', rows);
   assert.equal(analytics.dimensions.territory.basis, 'mista');
+});
+
+test('vaccination territory marginals do not merge the same UF across different geographic meanings', () => {
+  const rows = [
+    ...Array.from({ length: 5 }, () => ({ nu_comp: '202601', uf_estabelecimento: 'BA', imunobiologico: 'V', doses_aplicadas: 1 })),
+    ...Array.from({ length: 5 }, () => ({ nu_comp: '202601', uf_paciente: 'BA', imunobiologico: 'V', doses_aplicadas: 1 }))
+  ];
+  const analytics = analyse('vaccination2026', rows);
+  assert.deepEqual(analytics.byState, [
+    { name: 'BA', value: 5, basis: 'estabelecimento' },
+    { name: 'BA', value: 5, basis: 'paciente' }
+  ]);
 });
 
 test('CNES facility unit-type description is admitted and yields a composition category', () => {

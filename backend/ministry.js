@@ -395,7 +395,8 @@ export async function fetchResource(resourceId, rawParams = {}, options = {}) {
       pagination,
       analytics: buildAnalytics(resourceId, sanitized.records, sanitized.totalRecordsReported, {
         sourceRecordCount: sanitized.sourceRecordCount ?? sanitized.records.length,
-        suppressedGroups: sanitized.privacy?.suppressedGroups ?? 0
+        suppressedGroups: sanitized.privacy?.suppressedGroups ?? 0,
+        analyticsAggregates: sanitized.analyticsAggregates
       }),
       privacy: sanitized.privacy || { aggregated: false, fieldsFiltered: true },
       sourceStatus: 'online'

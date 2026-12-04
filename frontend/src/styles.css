@@ -58,7 +58,7 @@
 @media(max-width:680px){.dashboard-indicator-grid{grid-template-columns:1fr}.dashboard-analytics-grid{display:grid;grid-template-columns:1fr}}
 
 /* ============================================================
-   HEALTHDATA BRASIL · ULTRA LIQUID GLASS
+   ACOLHESUS · ULTRA LIQUID GLASS
    Camada visual progressiva: preserva componentes e regras atuais.
    ============================================================ */
 :root {
@@ -554,14 +554,16 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 }
 
 /* ============================================================
-   HEALTHDATA BRASIL · MAPA IMERSIVO + INFOGRÁFICO INTERATIVO
+   ACOLHESUS · MAPA IMERSIVO + INFOGRÁFICO INTERATIVO
    ============================================================ */
 .brand-emblem { overflow: hidden; padding: 0; }
 .brand-emblem img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
 .brand-lockup strong em { font-style: normal; color: #168f8c; }
 :root[data-theme="dark"] .brand-lockup strong em { color: #7bd5c9; }
-.auth-brand-lockup { display: flex; justify-content: center; align-items: center; margin: 4px 0 18px; padding: 8px; border-radius: 13px; background: rgba(243,250,252,.94); border: 1px solid rgba(155,194,207,.26); }
-.auth-brand-lockup img { display: block; width: 100%; max-height: 145px; object-fit: contain; }
+.auth-brand-lockup { display: flex; justify-content: center; align-items: center; gap: 12px; margin: 4px 0 18px; padding: 8px; border-radius: 13px; background: rgba(243,250,252,.94); border: 1px solid rgba(155,194,207,.26); }
+.auth-brand-lockup img { display: block; width: 42px; height: 42px; flex: none; object-fit: contain; }
+.auth-brand-lockup span { color: #0a3a5f; font-size: 1.5rem; font-weight: 750; letter-spacing: -.045em; }
+.auth-brand-lockup span strong { color: #1185a4; font-weight: 800; }
 
 .map-explorer-layout { grid-template-columns: minmax(0,1fr); gap: 14px; }
 .map-explorer-layout .filter-panel { position: relative; top: auto; display: grid; grid-template-columns: minmax(190px, .8fr) minmax(180px, .9fr) minmax(220px, 1.4fr) auto; align-items: end; gap: 13px 16px; padding: 16px 18px; }
@@ -698,7 +700,7 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
   .infographic-chart-wrap { min-height: 300px; }
   .infographic-actions { justify-content: stretch; }
   .infographic-actions button { flex: 1 1 100%; }
-  .auth-brand-lockup img { max-height: 105px; }
+  .auth-brand-lockup img { width: 36px; height: 36px; }
 }
 @media print {
   .topbar,.global-footer,.filter-panel,.infographic-query-panel,.infographic-actions,.main-nav,.topbar-actions { display: none !important; }

@@ -149,22 +149,41 @@ export function buildAnalytics(resourceId, rows, totalRecordsReported = null, op
   result.totalMeasureInPage = explicitMeasureTotal;
   if (resourceId.startsWith('vaccination') && !hasCompleteMeasure) result.measureLabel = 'Registros de vacinação na página';
 
-  const yearSeries = sortedCounts(byYear, 100).sort((a, b) => String(a.name).localeCompare(String(b.name)));
-  const stateSeries = sortedCounts(byState, 27);
-  const categorySeries = sortedCounts(byCategory, 20);
-  const vaccineSeries = sortedCounts(byImmunobiological, 20);
-  const counts = { rowCount: rows.length, sourceRecordCount, suppressedGroups };
-  const territoryBasis = basisSet.size === 0 ? null : basisSet.size === 1 ? [...basisSet][0] : 'mista';
+  const aggregate = options.analyticsAggregates || null;
+  const yearSeries = aggregate?.byYear ?? sortedCounts(byYear, 100).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  const stateSeries = aggregate?.byState ?? sortedCounts(byState, 27);
+  const categorySeries = aggregate?.byCategory ?? sortedCounts(byCategory, 20);
+  const vaccineSeries = aggregate?.byImmunobiological ?? sortedCounts(byImmunobiological, 20);
+  const territoryBasis = aggregate?.territoryBasis
+    ?? (basisSet.size === 0 ? null : basisSet.size === 1 ? [...basisSet][0] : 'mista');
+  const dimensionSuppressions = aggregate?.suppressedGroups || {};
   const dimensions = {
     territory: {
-      ...dimensionStatus(resourceId, 'territory', { hasValues: stateSeries.length > 0, ...counts }),
+      ...dimensionStatus(resourceId, 'territory', {
+        hasValues: stateSeries.length > 0,
+        rowCount: stateSeries.length,
+        sourceRecordCount,
+        suppressedGroups: dimensionSuppressions.territory ?? suppressedGroups
+      }),
       basis: territoryBasis
     },
-    time: dimensionStatus(resourceId, 'time', { hasValues: yearSeries.length > 0, ...counts }),
+    time: dimensionStatus(resourceId, 'time', {
+      hasValues: yearSeries.length > 0,
+      rowCount: yearSeries.length,
+      sourceRecordCount,
+      suppressedGroups: dimensionSuppressions.time ?? suppressedGroups
+    }),
     composition: dimensionStatus(resourceId, 'composition', {
-      hasValues: categorySeries.length > 0 || vaccineSeries.length > 0, ...counts
+      hasValues: categorySeries.length > 0 || vaccineSeries.length > 0,
+      rowCount: categorySeries.length + vaccineSeries.length,
+      sourceRecordCount,
+      suppressedGroups: dimensionSuppressions.composition ?? suppressedGroups
     })
   };
+  if (aggregate) {
+    result.totalMeasureInPage = aggregate.totalMeasureInPage;
+    result.measureLabel = aggregate.measureLabel || result.measureLabel;
+  }
 
   return {
     ...result,
