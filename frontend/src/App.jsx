@@ -1176,7 +1176,6 @@ function AnalyticsPage() {
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
-  const [activeView, setActiveView] = useState('territory');
   const [showTable, setShowTable] = useState(false);
   const requestRef = useRef(null);
   useEffect(() => {
@@ -1229,30 +1228,6 @@ function AnalyticsPage() {
     ['vaccination2025', 'Vacinação · 2025'], ['vaccination2026', 'Vacinação · 2026'],
     ['hospitalsBeds', 'Hospitais e leitos']
   ];
-  const chartTabs = [
-    ['territory', 'Território', Globe2], ['time', 'Série temporal', Activity], ['composition', 'Composição', BarChart3]
-  ];
-  const palette = ['#147b94', '#39a6a2', '#70bfaa', '#81a9ca', '#d3a45f', '#8d91bd', '#4d7797'];
-  // O backend informa, para cada dimensão, se ela está disponível, se não se aplica à base,
-  // se os grupos foram suprimidos por privacidade ou se o campo não veio reconhecido.
-  const dimensions = analytics?.dimensions || {};
-  const activeDimensionKey = activeView === 'territory' ? 'territory' : activeView === 'time' ? 'time' : 'composition';
-  const activeDimension = dimensions[activeDimensionKey];
-  const chartUnavailable = activeDimension?.status === 'not_applicable'
-    || (activeView === 'territory' ? !byState.length : activeView === 'time' ? !byYear.length : !byCategory.length);
-  const emptyTitles = {
-    not_applicable: 'Dimensão não aplicável a esta base',
-    suppressed: 'Valores ocultos por privacidade',
-    no_rows: 'Nenhum registro nesta página',
-    no_recognized_field: 'Campo não disponível neste recorte'
-  };
-  const chartEmptyTitle = emptyTitles[activeDimension?.status] || 'Visualização indisponível para este recorte';
-  const chartEmptyMessage = activeDimension?.reason || (activeView === 'territory'
-    ? 'A fonte não trouxe uma UF reconhecível nos registros desta página.'
-    : activeView === 'time'
-      ? 'A fonte não disponibilizou um campo de ano para construir a série temporal.'
-      : 'A fonte não disponibilizou categorias ou imunobiológicos reconhecíveis neste recorte.');
-  const compositionNotApplicable = dimensions.composition?.status === 'not_applicable';
   const printReport = () => window.print();
   return <div className="infographic-page">
     <PageHeading eyebrow="INTELIGÊNCIA ANALÍTICA · DADOS OFICIAIS" title="Infográfico de saúde pública" description="Transforme uma consulta real em uma leitura visual clara. Escolha a base, aplique filtros e explore os resultados por território, período ou composição." right={<button className="btn-outline-custom" type="button" onClick={printReport} disabled={!result}><Download size={14} /> Imprimir relatório</button>} />
@@ -1284,16 +1259,6 @@ function AnalyticsPage() {
         <article className="infographic-story-card"><span className="eyebrow">DESTAQUE DO RECORTE</span><div className="infographic-story-value">{leadingState?.name || '—'}</div><p>{leadingState ? `Maior participação na distribuição territorial apresentada: ${formatNumber(leadingState.value)} registros/pesos na página${stateShare !== null ? ` (${stateShare}% da distribuição por UF)` : ''}.` : (dimensions.territory?.reason || 'A resposta atual não possui informação territorial suficiente para destacar uma UF.')}</p></article>
         <article className="infographic-story-card infographic-story-secondary"><span className="eyebrow">COMPOSIÇÃO EM DESTAQUE</span><div className="infographic-story-value">{leadingCategory?.name || '—'}</div><p>{leadingCategory ? `Categoria com maior valor no conjunto exibido: ${formatNumber(leadingCategory.value)}. A leitura se limita à página consultada.` : (dimensions.composition?.reason || 'Nenhuma categoria foi reconhecida na resposta atual.')}</p></article>
         <article className="infographic-method-card"><ShieldCheck size={19} /><div><b>Como ler estes números</b><p>Este infográfico descreve somente o recorte devolvido pela fonte. Não representa automaticamente totais nacionais, incidência, cobertura vacinal ou risco populacional.</p></div></article>
-      </section>
-      <section className="infographic-visual-panel">
-        <div className="infographic-visual-heading"><div><span className="eyebrow">EXPLORAÇÃO VISUAL</span><h2>Veja os dados por outra perspectiva</h2><p>Alterne a visualização. Os gráficos mudam com a base e os filtros selecionados.</p></div><span className="infographic-live-tag"><i /> DADOS DA CONSULTA</span></div>
-        <div className="infographic-tabs" role="tablist" aria-label="Tipo de visualização">
-          {chartTabs.map(([key, label, Icon]) => <button key={key} type="button" role="tab" aria-selected={activeView === key} className={activeView === key ? 'active' : ''} onClick={() => setActiveView(key)}><Icon size={15} /> {label}</button>)}
-        </div>
-        <div className="infographic-chart-wrap">
-          {chartUnavailable ? <div className="infographic-chart-empty"><BarChart3 size={25} /><b>{chartEmptyTitle}</b><span>{chartEmptyMessage}</span></div> : activeView === 'territory' ? <ResponsiveContainer width="100%" height={350}><BarChart data={byState.slice(0, 15)} layout="vertical" margin={{ top: 8, right: 24, bottom: 6, left: 8 }}><CartesianGrid strokeDasharray="3 3" horizontal={false} /><XAxis type="number" tickFormatter={value => new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 }).format(value)} /><YAxis type="category" dataKey="name" width={142} tick={{ fontSize: 10 }} /><Tooltip formatter={value => formatNumber(value)} labelStyle={{ color: '#17364a' }} /><Bar dataKey="value" name={seriesLabel} fill="#177b94" radius={[0, 7, 7, 0]} maxBarSize={20} /></BarChart></ResponsiveContainer> : activeView === 'time' ? <ResponsiveContainer width="100%" height={350}><AreaChart data={byYear} margin={{ top: 10, right: 18, bottom: 8, left: 4 }}><defs><linearGradient id="infographicTimeFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#1a94a8" stopOpacity={0.28} /><stop offset="95%" stopColor="#1a94a8" stopOpacity={0.02} /></linearGradient></defs><CartesianGrid strokeDasharray="3 3" vertical={false} /><XAxis dataKey="name" tick={{ fontSize: 11 }} /><YAxis tickFormatter={value => new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 }).format(value)} tick={{ fontSize: 10 }} /><Tooltip formatter={value => formatNumber(value)} /><Area type="monotone" dataKey="value" name={seriesLabel} stroke="#177b94" strokeWidth={3} fill="url(#infographicTimeFill)" activeDot={{ r: 6 }} /></AreaChart></ResponsiveContainer> : <div className="infographic-composition-layout"><div className="infographic-donut"><ResponsiveContainer width="100%" height={320}><RechartsPieChart><Pie data={byCategory.slice(0, 8)} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={72} outerRadius={116} paddingAngle={2} labelLine={false}>{byCategory.slice(0, 8).map((item, index) => <Cell key={`${item.name}-${index}`} fill={palette[index % palette.length]} />)}</Pie><Tooltip formatter={value => formatNumber(value)} /></RechartsPieChart></ResponsiveContainer></div><div className="infographic-category-legend">{byCategory.slice(0, 8).map((item, index) => <div key={`${item.name}-${index}`}><i style={{ background: palette[index % palette.length] }} /><span>{item.name}</span><b>{formatNumber(item.value)}</b></div>)}</div></div>}
-        </div>
-        <div className="infographic-chart-footnote">{analytics?.note || 'Valores calculados a partir da resposta atual.'} Os gráficos respeitam os campos disponíveis na fonte e as regras de privacidade da plataforma.</div>
       </section>
       <div className="infographic-actions"><button type="button" className="btn-outline-custom" onClick={() => setShowTable(value => !value)}><ClipboardList size={14} /> {showTable ? 'Ocultar tabela de dados' : 'Ver tabela de dados'}</button><button type="button" className="btn-outline-custom" onClick={() => downloadCsv(rows, 'acolhesus-infografico.csv', { 'Fonte': result.source?.label, 'Referência': result.source?.competence, 'Consultado em': result.fetchedAt, 'Nota': analytics?.note })}><Download size={14} /> Exportar dados CSV</button><button type="button" className="btn-primary-custom" onClick={printReport}><Download size={14} /> Imprimir / salvar PDF</button></div>
       {showTable && <section className="infographic-table-panel"><div className="table-heading"><b>Registros que originaram as visualizações</b><span>{formatNumber(rows.length)} linhas nesta página</span></div>{rows.length ? <DataTable rows={rows.slice(0, 100)} /> : <div className="infographic-chart-empty">A fonte não retornou linhas para exibição.</div>}</section>}
