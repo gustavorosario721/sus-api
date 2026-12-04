@@ -1201,6 +1201,9 @@ function AnalyticsPage() {
     finally { if (requestRef.current === controller) setLoading(false); }
   };
   const analytics = result?.analytics;
+  // Keep the infographic resilient when older or partial API responses omit dimensions.
+  const dimensions = analytics?.dimensions && typeof analytics.dimensions === 'object' ? analytics.dimensions : {};
+  const compositionNotApplicable = dimensions.composition?.status === 'not_applicable';
   const basisLabels = {
     uf_informada: 'UF informada pela fonte',
     estabelecimento: 'UF do estabelecimento de aplicação',
