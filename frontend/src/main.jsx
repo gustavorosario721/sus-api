@@ -7,9 +7,14 @@ import './styles.css';
 import './design-system.css';
 import './liquid-glass.css';
 import App from './App.jsx';
+import RenderErrorBoundary from './components/RenderErrorBoundary.jsx';
 
 createRoot(document.getElementById('root')).render(
   <React.StrictMode>
-    <BrowserRouter><App /></BrowserRouter>
+    <BrowserRouter>
+      <RenderErrorBoundary>
+        <App />
+      </RenderErrorBoundary>
+    </BrowserRouter>
   </React.StrictMode>
 );

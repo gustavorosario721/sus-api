@@ -787,3 +787,20 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
   .territory3d-iconbtn,.territory3d-textbtn{backdrop-filter:none;-webkit-backdrop-filter:none}
 }
 @media(prefers-reduced-motion:reduce){.territory3d-canvas{transition:none}}
+/* Render recovery: keep the application informative instead of showing a blank screen. */
+.app-render-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  width: min(720px, calc(100% - 32px));
+  margin: 42px auto;
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  color: var(--text);
+  background: var(--glass-surface, var(--surface));
+  box-shadow: var(--shadow-soft, 0 12px 32px rgba(15, 42, 62, .08));
+}
+.app-render-error > svg { flex: none; color: var(--blue); }
+.app-render-error h2 { margin: 0 0 7px; font: 750 16px/1.3 Manrope, sans-serif; }
+.app-render-error p { margin: 0 0 13px; color: var(--muted); font-size: 11px; line-height: 1.6; }

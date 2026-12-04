@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import RenderErrorBoundary from './components/RenderErrorBoundary.jsx';
 import { Link, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import {
   Activity, AlertCircle, ArrowDownToLine, ArrowRight, BarChart3, Bell, BookOpen,
@@ -157,7 +158,7 @@ function parameterLabel(parameter) {
 }
 
 function splitQueryFields(resource, schema) {
-  const queryFields = (schema?.parameters || []).filter(parameter =>
+  const queryFields = (Array.isArray(schema?.parameters) ? schema.parameters : []).filter(parameter =>
     parameter.in === 'query' && !SYSTEM_PARAMETERS.has(parameter.name)
   );
 
@@ -390,7 +391,7 @@ function App() {
             <Route path="/rede" element={<NetworkPage user={user} onOpenAuth={() => setAuthOpen(true)} />} />
             <Route path="/epidemiologia" element={<EpidemiologyPage user={user} onOpenAuth={() => setAuthOpen(true)} />} />
             <Route path="/vacinacao" element={<VaccinationPage user={user} onOpenAuth={() => setAuthOpen(true)} />} />
-            <Route path="/analises" element={<AnalyticsPage />} />
+            <Route path="/analises" element={<RenderErrorBoundary><AnalyticsPage /></RenderErrorBoundary>} />
             <Route path="/fontes" element={<SourcesPage />} />
             <Route path="/salvos" element={<SavedQueriesPage user={user} onOpenAuth={() => setAuthOpen(true)} />} />
             <Route path="*" element={<NotFound />} />
@@ -1208,14 +1209,16 @@ function AnalyticsPage() {
     endereco_estabelecimento: 'UF do endereço do estabelecimento',
     mista: 'Bases territoriais mistas (ver tabela)'
   };
-  const byState = (analytics?.byState || []).map(item => ({
+  const byState = (Array.isArray(analytics?.byState) ? analytics.byState : []).map(item => ({
     ...item,
     name: item.basis
       ? `${stateDisplayName(item.name)} · ${basisLabels[item.basis] || item.basis}`
       : stateDisplayName(item.name)
   }));
-  const byYear = analytics?.byYear || [];
-  const byCategory = analytics?.byCategory?.length ? analytics.byCategory : analytics?.byImmunobiological || [];
+  const byYear = Array.isArray(analytics?.byYear) ? analytics.byYear : [];
+  const byCategory = Array.isArray(analytics?.byCategory) && analytics.byCategory.length
+    ? analytics.byCategory
+    : Array.isArray(analytics?.byImmunobiological) ? analytics.byImmunobiological : [];
   const rows = recordsFrom(result);
   const sourceRowsInScope = result?.scope?.rowsRead ?? result?.sourceRecordCount ?? rows.length;
   const seriesLabel = analytics?.measureLabel || 'Registros na página';
