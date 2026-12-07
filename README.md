@@ -1,8 +1,8 @@
 # acolheSUS — Inteligência em Saúde Pública
 
-Aplicação full-stack evoluída sobre a estrutura existente do projeto. A interface utiliza React, Vite, Bootstrap, React Router, Recharts e React Leaflet; o backend é Node.js + Express e consulta a API de Dados Abertos do Ministério da Saúde (DEMAS). Supabase PostgreSQL/Auth é opcional para as consultas públicas, mas necessário para autenticação e persistência privada.
+Aplicação full-stack evoluída sobre a estrutura existente do projeto. A interface utiliza React, Vite, Bootstrap, React Router, Recharts e React Leaflet; o backend é Node.js + Express executado como funções serverless na Vercel e consulta as APIs oficiais do Ministério da Saúde (DEMAS) e do IBGE. A arquitetura de hospedagem é Vercel + Supabase; não depende de Render ou de outro serviço de hospedagem. Supabase PostgreSQL/Auth é necessário para autenticação e persistência privada; sem a chave server-side, o cache e os logs operacionais do backend permanecem apenas em memória/desativados.
 
-> **Integridade dos dados:** nenhum indicador demonstrativo é preenchido como dado real. As linhas são filtradas por allowlists; a tabela de arboviroses é agregada por ano/município e suprime grupos com menos de cinco registros. As visualizações territorial e temporal são agregadas separadamente por UF e ano, também com limiar mínimo de cinco registros por grupo publicado, para não perder totais válidos apenas porque municípios individualmente pequenos foram suprimidos. A contagem recebida não é apresentada como total nacional nem como incidência. Fontes com microdados e/ou autorização pendente permanecem bloqueadas para consulta pública.
+> **Integridade dos dados:** nenhum indicador demonstrativo é preenchido como dado real. As linhas são filtradas por allowlists; a tabela de arboviroses é agregada por ano e código de município informado pela API e suprime grupos com menos de cinco registros. Importante: no DEMAS, id_municip identifica o município da unidade notificadora, não o município de residência do paciente. Portanto, essa dimensão não pode ser usada como município de residência nem como base para cálculo de incidência. As visualizações territorial e temporal são agregadas separadamente, com limiar mínimo de cinco registros por grupo publicado. A contagem recebida não é apresentada como total nacional nem como incidência. Fontes com microdados e/ou autorização pendente permanecem bloqueadas para consulta pública.
 
 
 ## Correção do endpoint CNES no Swagger 1.8.32
@@ -55,6 +55,20 @@ Detalhes estão em `docs/INTEGRACOES-DEMAS-IBGE.md` e a matriz de aceitação em
 
 ## Fontes de dados
 
+## Arquivos anuais SINAN — integração ainda não implementada
+
+O Portal de Dados Abertos do SUS publica recursos anuais e arquivos históricos para Dengue, Chikungunya e Zika. Há recursos compactados em JSON, CSV e Parquet; a listagem oficial de Dengue apresenta recursos por ano até 2026. Os recursos Parquet são disponibilizados em arquivos ZIP, por exemplo, Dengue 2025: DENGBR25.parquet.zip.
+
+**Estado atual do projeto:** esses arquivos ainda não são importados para o Supabase nem utilizados como fonte alternativa automática pelo frontend. Os filtros por ano da aplicação continuam dependentes dos endpoints DEMAS até que a ingestão anual seja implementada, validada e implantada.
+
+Antes de uma ingestão:
+- Descobrir recursos por metadados CKAN, sem presumir URLs fixas ou que todos os anos tenham os mesmos formatos.
+- Inspecionar o ZIP, o esquema Parquet, row groups, tamanho e metadados de atualização antes de definir lote, checkpoint ou estimativa de memória.
+- Separar arquivos originais privados dos agregados publicados. Dicionários SINAN incluem campos pessoais e clínicos; nenhum microdado identificável pode ser disponibilizado em APIs públicas.
+- Usar município de residência (campo SINAN ID_MN_RESI) somente para análises residenciais compatíveis com a metodologia oficial; não reutilizar id_municip do DEMAS como substituto.
+- Armazenar proveniência, versão do pacote, data de atualização/importação e estado de completude em cada agregado.
+
+Fontes oficiais: [Dengue](https://dadosabertos.saude.gov.br/dataset/arboviroses-dengue), [Chikungunya](https://dadosabertos.saude.gov.br/dataset/arboviroses-febre-de-chikungunya) e [Zika](https://dadosabertos.saude.gov.br/dataset/arboviroses-zika-virus).
 ### Liberadas no catálogo público (consultadas sob demanda)
 
 - CNES: `/cnes/estabelecimentos`, `/cnes/estabelecimentos/{codigo_cnes}`, `/cnes/tipounidades`, além das operações de UBS, hospitais/leitos, CNES leitos e equipamentos. O diretório CNES utiliza `codigo_municipio` (código municipal de seis dígitos no formato retornado pela base) e `codigo_tipo_unidade`; não utiliza `co_ibge` nesta operação.
