@@ -334,8 +334,12 @@ export async function fetchResource(resourceId, rawParams = {}, options = {}) {
     if (maxAllowed !== null && requested > maxAllowed) throw Object.assign(new Error(`O limite máximo documentado para ${resource.label} é ${maxAllowed} registros por página.`), { status: 400 });
     if (!queryParams.has('limit')) queryParams.set('limit', String(schema.pagination.defaultLimit || 100));
     if (schema.pagination.pageParameter) {
-      // Prefer the documented 1-based page parameter; preserve an explicit row offset.
-      if (!queryParams.has(schema.pagination.offsetParameter)) {
+      // Prefer the documented 1-based page parameter. Add the default only when
+      // neither a page number nor an explicit row offset was supplied.
+      if (
+        !queryParams.has(schema.pagination.pageParameter)
+        && !queryParams.has(schema.pagination.offsetParameter)
+      ) {
         queryParams.set(schema.pagination.pageParameter, '1');
       }
     } else if (schema.pagination.offsetParameter && !queryParams.has(schema.pagination.offsetParameter)) {
