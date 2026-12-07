@@ -18,7 +18,7 @@ test('extractRecords does not fabricate records', () => {
 });
 
 import { describedMaximum, buildPageMetadata } from './pagination.js';
-import { classifyUpstreamError, resolveResourceQueryParameter } from './ministry.js';
+import { classifyUpstreamError, normalizeResourceParameters, resolveResourceQueryParameter } from './ministry.js';
 import { sanitizePublicPayload, normalizeFieldName } from './privacy.js';
 import { buildAnalytics, toGeoPoints } from './analytics.js';
 import { RESOURCES } from './resources.js';
@@ -260,12 +260,24 @@ test('upstream errors distinguish timeouts, oversized payloads and connection fa
 });
 
 
-test('arbovirus filters omitted by Swagger remain accepted only through the resource allowlist', () => {
-  const parameters = [{ name: 'limit', in: 'query', type: 'integer' }];
-  const year = resolveResourceQueryParameter(RESOURCES.dengue, parameters, 'nu_ano');
-  assert.equal(year.type, 'integer');
-  assert.equal(year.minimum, 1900);
-  assert.equal(resolveResourceQueryParameter(RESOURCES.dengue, parameters, 'id_municip').minimum, 1000000);
-  assert.equal(resolveResourceQueryParameter(RESOURCES.dengue, parameters, 'campo_arbitrario'), null);
-  assert.equal(resolveResourceQueryParameter(RESOURCES.cnesEstablishments, parameters, 'nu_ano'), null);
+test('Dengue omits nu_ano even when Swagger publishes the filter', () => {
+  const parameters = [
+    { name: 'limit', in: 'query', type: 'integer' },
+    { name: 'nu_ano', in: 'query', type: 'integer', minimum: 1900, maximum: 9999 }
+  ];
+  assert.equal(resolveResourceQueryParameter(RESOURCES.dengue, parameters, 'nu_ano'), null);
+  const normalized = normalizeResourceParameters(RESOURCES.dengue, parameters, 2026);
+  assert.equal(normalized.some(parameter => parameter.name === 'nu_ano'), false);
+  assert.equal(resolveResourceQueryParameter(RESOURCES.dengue, normalized, 'id_municip').minimum, 1000000);
+  assert.equal(resolveResourceQueryParameter(RESOURCES.dengue, normalized, 'campo_arbitrario'), null);
+});
+
+test('Zika and Chikungunya schemas enforce their historical start years', () => {
+  const documentedYear = { name: 'nu_ano', in: 'query', type: 'string', minimum: 1900, maximum: 9999 };
+  const zika = normalizeResourceParameters(RESOURCES.zika, [documentedYear], 2026);
+  const chikungunya = normalizeResourceParameters(RESOURCES.chikungunya, [], 2026);
+  assert.equal(zika.find(parameter => parameter.name === 'nu_ano').minimum, 2015);
+  assert.equal(zika.find(parameter => parameter.name === 'nu_ano').maximum, 2026);
+  assert.equal(chikungunya.find(parameter => parameter.name === 'nu_ano').minimum, 2014);
+  assert.equal(chikungunya.find(parameter => parameter.name === 'nu_ano').maximum, 2026);
 });
