@@ -13,7 +13,8 @@ const SWAGGER = {
       get: {
         parameters: [
           { name: 'limit', in: 'query', type: 'integer', default: 100, description: 'Quantidade. Deve ser menor ou igual a 1000.' },
-          { name: 'offset', in: 'query', type: 'integer', description: 'Índice da página iniciado em zero.' }
+          { name: 'offset', in: 'query', type: 'integer', description: 'Deslocamento em linhas iniciado em zero.' },
+          { name: 'pagina', in: 'query', type: 'integer', default: 1, description: 'Número da página iniciado em um.' }
         ]
       }
     },
@@ -77,6 +78,28 @@ test('a valid DEMAS-shaped response is aggregated, cached, and reported as onlin
     assert.equal(result.records[0].registros_na_pagina, 6);
     const dataCalls = calls.get.filter(call => call.url.includes(URL_HINTS.data)).length;
     assert.equal(dataCalls, 1);
+  });
+});
+
+test('explicit page numbers are preserved instead of being reset to the first page', async () => {
+  await withEnv({ NODE_ENV: undefined, RENDER_DATA_GATEWAY_URL: undefined, RENDER_DATA_GATEWAY_TOKEN: undefined }, async () => {
+    const calls = harness();
+    const result = await fetchResource('dengue', { pagina: '2' });
+    const dataRequest = calls.get.find(call => call.url.includes(URL_HINTS.data));
+    assert.ok(dataRequest, 'the official data endpoint is requested');
+    assert.equal(new URL(dataRequest.url).searchParams.get('pagina'), '2');
+    assert.equal(result.pagination.page, 2);
+    assert.equal(result.pagination.hasPrevious, true);
+  });
+});
+
+test('the first page is used only when no page number or row offset was supplied', async () => {
+  await withEnv({ NODE_ENV: undefined, RENDER_DATA_GATEWAY_URL: undefined, RENDER_DATA_GATEWAY_TOKEN: undefined }, async () => {
+    const calls = harness();
+    const result = await fetchResource('dengue', {});
+    const dataRequest = calls.get.find(call => call.url.includes(URL_HINTS.data));
+    assert.equal(new URL(dataRequest.url).searchParams.get('pagina'), '1');
+    assert.equal(result.pagination.page, 1);
   });
 });
 
