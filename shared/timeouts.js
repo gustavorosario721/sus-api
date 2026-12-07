@@ -14,9 +14,12 @@ export const BACKEND_REQUEST_BUDGET_MS = 50000;
 export const CLIENT_REQUEST_TIMEOUT_MS = 65000;
 
 // One upstream HTTP attempt (DEMAS/IBGE), bounded per attempt.
+// The longer ceiling is reserved for the expensive annual Dengue filter.
 export const UPSTREAM_ATTEMPT_DEFAULT_MS = 12000;
 export const UPSTREAM_ATTEMPT_MIN_MS = 1000;
-export const UPSTREAM_ATTEMPT_MAX_MS = 15000;
+export const UPSTREAM_ATTEMPT_MAX_MS = 40000;
+// Single-attempt budget for the slow DEMAS Dengue annual filter.
+export const DENGUE_YEAR_QUERY_TIMEOUT_MS = 40000;
 
 // Vercel -> Render call. Default leaves room for a Render Free cold start.
 // RENDER_DATA_GATEWAY_TIMEOUT_MS is clamped to [MIN, MAX]; the request deadline
