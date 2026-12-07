@@ -415,9 +415,14 @@ function StatusPill({ status }) {
 function Loading({ label = 'Consultando fonte oficial…' }) {
   return <div className="loading-state"><span className="spinner-border spinner-border-sm" role="status" /><span>{label}</span></div>;
 }
-function ErrorPanel({ error, onRetry }) {
+function ErrorPanel({ error, onRetry, resource, filters = {} }) {
   const message = error?.message || 'A fonte oficial não respondeu à consulta.';
-  const help = error?.code === 'INVALID_DATE' || error?.code === 'INVALID_QUERY_PARAMETER' || error?.code === 'UPSTREAM_INVALID_FILTER'
+  const dengueYearUnavailable = resource === 'dengue'
+    && Boolean(filters?.nu_ano)
+    && ['UPSTREAM_TIMEOUT', 'UPSTREAM_UNAVAILABLE', 'UPSTREAM_INVALID_RESPONSE'].includes(error?.code);
+  const help = dengueYearUnavailable
+    ? 'A API DEMAS de Dengue não está concluindo consultas filtradas por ano. O Ministério da Saúde publica os arquivos anuais do SINAN em separado; esse arquivo é um pacote de microdados e ainda não é importado automaticamente pelo HealthData Brasil.'
+    : error?.code === 'INVALID_DATE' || error?.code === 'INVALID_QUERY_PARAMETER' || error?.code === 'UPSTREAM_INVALID_FILTER'
     ? 'Revise os filtros selecionados. Datas devem seguir o padrão AAAA-MM-DD; os campos avançados podem ficar vazios.'
     : error?.code === 'UPSTREAM_RATE_LIMIT'
       ? 'Aguarde alguns instantes antes de consultar novamente. Os filtros preenchidos foram mantidos.'
@@ -435,6 +440,7 @@ function ErrorPanel({ error, onRetry }) {
   return <div className="error-panel" role="alert">
     <AlertCircle size={20} />
     <div><b>Não foi possível concluir esta consulta</b><p>{message}</p><small>{help}</small>
+      {dengueYearUnavailable && <a className="error-source-link" href="https://dadosabertos.saude.gov.br/dataset/arboviroses-dengue" target="_blank" rel="noreferrer">Abrir os arquivos anuais oficiais de Dengue no Portal de Dados Abertos <ExternalLink size={12} /></a>}
       {error?.upstreamStatus ? <details className="error-technical"><summary>Detalhe técnico</summary><span>A fonte oficial retornou HTTP {error.upstreamStatus}.</span></details> : null}
     </div>
     {onRetry && <button className="btn btn-sm btn-outline-secondary" onClick={onRetry}>Tentar novamente</button>}
@@ -1110,7 +1116,7 @@ function ResourceExplorer({ initialResource, allowedResources, user, onOpenAuth,
         {result && <div className="results-stamp"><StatusPill status={result.sourceStatus} /><small>{formatDate(result.fetchedAt)}</small></div>}
       </div>
       {loadingData && <Loading label="Conectando à fonte oficial do Ministério da Saúde…" />}
-      {error && <ErrorPanel error={error} onRetry={() => run(params)} />}
+      {error && <ErrorPanel error={error} onRetry={() => run(params)} resource={resource} filters={params} />}
       {!loadingData && !error && !result && <div className="empty-state explorer-empty">
         <Search size={24} /><b>Sua consulta está pronta</b>
         <span>{resource.startsWith('vaccination') && basicFields.length === 0
