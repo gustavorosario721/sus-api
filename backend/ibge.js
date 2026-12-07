@@ -69,6 +69,9 @@ export function asFeatureCollection(data) {
  * serviço não retornar as 27 unidades, buscamos cada UF por seu código IBGE.
  */
 export async function loadBrazilStateGeoJSON(get, deadline = null) {
+  // Preserve valid features from a partial national response. The fallback
+  // should request only missing UFs, not discard and refetch the entire country.
+  const featuresByCode = new Map();
   const nationalUrl = withGeoJsonFormat(`${IBGE_BASE}/paises/BR?intrarregiao=UF`);
   try {
     if (deadline?.expired()) throw new Error('prazo da consulta esgotado');
@@ -79,6 +82,7 @@ export async function loadBrazilStateGeoJSON(get, deadline = null) {
     });
     const collection = asFeatureCollection(response?.data);
     const features = normalizeStateFeatures(collection.features);
+    for (const feature of features) featuresByCode.set(feature.properties.codarea, feature);
     // A resposta nacional só é considerada completa quando contém as 27 UFs
     // válidas e distintas. Respostas parciais acionam o fallback por código.
     if (features.length === IBGE_UFS.length) {
@@ -95,11 +99,11 @@ export async function loadBrazilStateGeoJSON(get, deadline = null) {
     // O endpoint nacional pode estar indisponível ou retornar payload parcial.
   }
 
-  const featuresByCode = new Map();
   let cursor = 0;
   const workers = Array.from({ length: 6 }, async () => {
     while (cursor < IBGE_UFS.length) {
       const state = IBGE_UFS[cursor++];
+      if (featuresByCode.has(state.id)) continue;
       if (deadline?.expired()) {
         continue;
       }
