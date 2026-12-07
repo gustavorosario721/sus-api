@@ -44,18 +44,18 @@ export const RESOURCES = {
   },
   dengue: {
     label: 'Dengue', group: 'Arboviroses', profile: 'arbovirus',
-    path: '/arboviroses/dengue', safeQueryFields: ['nu_ano', 'id_municip'],
-    description: 'Registros de notificação de dengue por ano e município. A contagem da plataforma é da página consultada, não total nacional.'
+    path: '/arboviroses/dengue', safeQueryFields: ['id_municip'], yearFilterEnabled: false,
+    description: 'Registros de notificação de dengue por município. O endpoint DEMAS não oferece filtro de ano; a contagem da plataforma é da página consultada, não total nacional.'
   },
   zika: {
     label: 'Zika', group: 'Arboviroses', profile: 'arbovirus',
-    path: '/arboviroses/zikavirus', safeQueryFields: ['nu_ano', 'id_municip'],
-    description: 'Registros de notificação de Zika por ano e município.'
+    path: '/arboviroses/zikavirus', safeQueryFields: ['nu_ano', 'id_municip'], yearFilterMinimum: 2015,
+    description: 'Registros de notificação de Zika por ano e município, com série disponível a partir de 2015.'
   },
   chikungunya: {
     label: 'Chikungunya', group: 'Arboviroses', profile: 'arbovirus',
-    path: '/arboviroses/chikungunya', safeQueryFields: ['nu_ano', 'id_municip'],
-    description: 'Registros de notificação de chikungunya por ano e município.'
+    path: '/arboviroses/chikungunya', safeQueryFields: ['nu_ano', 'id_municip'], yearFilterMinimum: 2014,
+    description: 'Registros de notificação de chikungunya por ano e município, com série disponível a partir de 2014.'
   },
   vaccination2025: {
     label: 'Doses aplicadas PNI — 2025', group: 'Vacinação', profile: 'vaccination',
