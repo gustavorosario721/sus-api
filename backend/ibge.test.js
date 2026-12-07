@@ -56,7 +56,8 @@ test('a partial national response triggers the per-UF fallback', async () => {
     const stateId = new URL(url).pathname.split('/').at(-1);
     return { data: feature(stateId) };
   });
-  assert.equal(requested.length, IBGE_UFS.length + 1);
+  assert.equal(requested.length, 2, 'only the single missing UF should be requested');
+  assert.equal(new URL(requested[1]).pathname.split('/').at(-1), IBGE_UFS.at(-1).id);
   assert.equal(result.features.length, 27);
   assert.equal(result.completeness, 'complete');
 });
