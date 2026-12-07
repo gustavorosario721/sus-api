@@ -78,6 +78,20 @@ test('a valid DEMAS-shaped response is aggregated, cached, and reported as onlin
     assert.equal(result.records[0].registros_na_pagina, 6);
     const dataCalls = calls.get.filter(call => call.url.includes(URL_HINTS.data)).length;
     assert.equal(dataCalls, 1);
+    assert.equal(calls.get.find(call => call.url.includes(URL_HINTS.data)).config.timeout, 40000);
+  });
+});
+
+test('a year-filtered Dengue request uses one long upstream attempt instead of two short retries', async () => {
+  await withEnv({ NODE_ENV: undefined, RENDER_DATA_GATEWAY_URL: undefined, RENDER_DATA_GATEWAY_TOKEN: undefined }, async () => {
+    let attempts = 0;
+    const calls = harness({ dataGet: () => {
+      attempts += 1;
+      throw Object.assign(new Error('upstream timeout'), { code: 'ECONNABORTED' });
+    } });
+    await assert.rejects(fetchResource('dengue', { nu_ano: '2024' }), { code: 'UPSTREAM_TIMEOUT' });
+    assert.equal(attempts, 1);
+    assert.equal(calls.get.find(call => call.url.includes(URL_HINTS.data)).config.timeout, 40000);
   });
 });
 
@@ -178,7 +192,7 @@ test('direct upstream 503 is retried exactly once more (two attempts in total)',
   await withEnv({ NODE_ENV: undefined, RENDER_DATA_GATEWAY_URL: undefined, RENDER_DATA_GATEWAY_TOKEN: undefined }, async () => {
     let dataAttempts = 0;
     harness({ dataGet: () => { dataAttempts += 1; throw Object.assign(new Error('503'), { response: { status: 503 } }); } });
-    await assert.rejects(fetchResource('dengue', { nu_ano: '2008' }), { code: 'UPSTREAM_UNAVAILABLE' });
+    await assert.rejects(fetchResource('dengue', {}), { code: 'UPSTREAM_UNAVAILABLE' });
     assert.equal(dataAttempts, 2);
   });
 });
