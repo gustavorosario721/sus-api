@@ -47,8 +47,11 @@ function harness({ dataGet, dataPost } = {}) {
 const GATEWAY_ENV = { RENDER_DATA_GATEWAY_URL: 'https://gw.example.test', RENDER_DATA_GATEWAY_TOKEN: 'test-token-not-real' };
 
 async function withEnv(vars, fn) {
+  // Os testes simulam ambientes locais/Render independentemente do host que executa
+  // o runner (incluindo VERCEL=1/VERCEL_ENV=production nos builds da Vercel).
+  const isolatedVars = { VERCEL: undefined, VERCEL_ENV: undefined, ...vars };
   const saved = {};
-  for (const [key, value] of Object.entries(vars)) {
+  for (const [key, value] of Object.entries(isolatedVars)) {
     saved[key] = process.env[key];
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;
