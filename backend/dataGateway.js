@@ -55,14 +55,11 @@ export function getDataGatewayStatus(env = process.env) {
   const token = String(env.RENDER_DATA_GATEWAY_TOKEN || '').trim();
 
   if (!url && !token) {
-    if (isProductionRuntime(env) && !allowsDirectUpstream(env)) {
-      return {
-        mode: 'blocked',
-        configured: false,
-        message: 'Render Data Gateway não configurado em produção. Consultas externas estão bloqueadas (fail-closed) até a configuração ser concluída.'
-      };
-    }
-    return { mode: 'direct', configured: false, message: 'Render Data Gateway ainda não configurado; usando consumo direto temporário (fora de produção ou com HEALTH_ALLOW_DIRECT_UPSTREAM=true).' };
+    return {
+      mode: 'direct',
+      configured: false,
+      message: 'Consultas externas executadas diretamente pelas funções server-side da Vercel.'
+    };
   }
   if (url && token) {
     return { mode: 'render', configured: true, message: 'Consultas externas direcionadas ao Render Data Gateway.' };
