@@ -128,7 +128,7 @@ function normalizeYearFilterParameter(resource, parameter = null, currentYear = 
   };
 }
 
-function normalizeResourceParameters(resource, parameters, currentYear = new Date().getFullYear()) {
+export function normalizeResourceParameters(resource, parameters, currentYear = new Date().getFullYear()) {
   const normalized = [];
   let hasYearParameter = false;
   for (const parameter of parameters) {
