@@ -10,7 +10,7 @@ import { describedMaximum, buildPageMetadata } from './pagination.js';
 import { classifyApiHttpStatus } from './status.js';
 import { validateParameter } from './validation.js';
 import { requestExternalJson } from './dataGateway.js';
-import { BACKEND_REQUEST_BUDGET_MS, MIN_ATTEMPT_MS } from '../shared/timeouts.js';
+import { BACKEND_REQUEST_BUDGET_MS, DENGUE_YEAR_QUERY_TIMEOUT_MS, MIN_ATTEMPT_MS } from '../shared/timeouts.js';
 import { buildScopedAnalytics, INFOGRAPHIC_ROW_LIMIT, INFOGRAPHIC_PAGE_LIMIT_MAX } from './scopedAnalytics.js';
 import { createDeadline, deadlineExceededError } from './deadline.js';
 import { runWithRetry, isRetryableFailure } from './retryPolicy.js';
@@ -440,8 +440,15 @@ export async function fetchResource(resourceId, rawParams = {}, options = {}) {
 
   const startedAt = Date.now();
   try {
-    const response = await requestWithRetry(url, 2, {
-      timeout: Math.min(Number(process.env.HEALTH_API_TIMEOUT_MS || 12000), 15000),
+    // O endpoint de Dengue com nu_ano tem uma consulta notoriamente mais pesada
+    // que a página sem filtros. Uma única tentativa longa evita duas chamadas
+    // de 12–15 s que expiram antes de o serviço oficial concluir a consulta.
+    // O prazo continua limitado pelo deadline global da Function da Vercel.
+    const isDengueYearQuery = resourceId === 'dengue' && queryParams.has('nu_ano');
+    const response = await requestWithRetry(url, isDengueYearQuery ? 1 : 2, {
+      timeout: isDengueYearQuery
+        ? DENGUE_YEAR_QUERY_TIMEOUT_MS
+        : Math.min(Number(process.env.HEALTH_API_TIMEOUT_MS || 12000), 15000),
       deadline
     });
     const inspection = inspectRecordPayload(response.data, resource.profile);
