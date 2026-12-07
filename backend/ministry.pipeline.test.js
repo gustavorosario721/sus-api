@@ -192,7 +192,7 @@ test('direct upstream 503 is retried exactly once more (two attempts in total)',
   await withEnv({ NODE_ENV: undefined, RENDER_DATA_GATEWAY_URL: undefined, RENDER_DATA_GATEWAY_TOKEN: undefined }, async () => {
     let dataAttempts = 0;
     harness({ dataGet: () => { dataAttempts += 1; throw Object.assign(new Error('503'), { response: { status: 503 } }); } });
-    await assert.rejects(fetchResource('dengue', {}), { code: 'UPSTREAM_UNAVAILABLE' });
+    await assert.rejects(fetchResource('dengue', { limit: '99' }), { code: 'UPSTREAM_UNAVAILABLE' });
     assert.equal(dataAttempts, 2);
   });
 });
