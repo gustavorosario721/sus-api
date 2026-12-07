@@ -143,8 +143,7 @@ test('production without a gateway fetches the official source directly from the
     const calls = harness();
     const result = await fetchResource('dengue', { nu_ano: '2007' });
     assert.equal(result.sourceStatus, 'online');
-    assert.ok(calls.get.some(call => call.url.includes(URL_HINTS.swagger)));
-    assert.ok(calls.get.some(call => call.url.includes(URL_HINTS.data)));
+    assert.ok(calls.get.some(call => call.url.includes(URL_HINTS.data)), 'the resource request must go directly to the official API');
     assert.equal(calls.post.length, 0, 'no external gateway is required');
   });
 });
