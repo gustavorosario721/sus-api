@@ -51,6 +51,16 @@ export function allowsDirectUpstream(env = process.env) {
 }
 
 export function getDataGatewayStatus(env = process.env) {
+  // O deploy deste projeto é Vercel-only. Variáveis antigas do Render não podem
+  // desviar nem bloquear as consultas públicas executadas pelas Functions.
+  if (env.VERCEL === '1' || ['production', 'preview'].includes(env.VERCEL_ENV)) {
+    return {
+      mode: 'direct',
+      configured: false,
+      message: 'Consultas externas executadas diretamente pelas funções server-side da Vercel.'
+    };
+  }
+
   const url = String(env.RENDER_DATA_GATEWAY_URL || '').trim();
   const token = String(env.RENDER_DATA_GATEWAY_TOKEN || '').trim();
 

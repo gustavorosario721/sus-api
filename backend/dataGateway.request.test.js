@@ -39,6 +39,24 @@ test('production uses direct official-source requests when no gateway is configu
   assert.equal(transport.calls[0].url, UPSTREAM);
 });
 
+test('Vercel ignores retired Render gateway variables and calls official sources directly', async () => {
+  const vercelEnv = {
+    VERCEL: '1',
+    VERCEL_ENV: 'production',
+    NODE_ENV: 'production',
+    ...GATEWAY_ENV
+  };
+  assert.equal(getDataGatewayStatus(vercelEnv).mode, 'direct');
+
+  const transport = fakeTransport();
+  setDataGatewayTransport(transport);
+  const response = await requestExternalJson(UPSTREAM, {}, vercelEnv);
+  assert.deepEqual(response.data, []);
+  assert.equal(transport.calls.length, 1);
+  assert.equal(transport.calls[0].method, 'get');
+  assert.equal(transport.calls[0].url, UPSTREAM);
+});
+
 test('explicit direct opt-in still allows direct requests in production', async () => {
   const transport = fakeTransport();
   setDataGatewayTransport(transport);
