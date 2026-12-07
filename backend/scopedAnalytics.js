@@ -11,7 +11,7 @@ export const INFOGRAPHIC_ROW_LIMIT = 1000;
 // As linhas de todas as páginas passam pela regra de privacidade juntas. Assim, o limiar
 // de grupos mínimos é aplicado ao total do recorte, e não a cada página separadamente.
 export function buildScopedAnalytics(resource, resourceId, pageRows, options = {}) {
-  const { totalRecordsReported = null, complete = false, requestedPages = pageRows.length } = options;
+  const { totalRecordsReported = null, complete = false, requestedPages = pageRows.length, duplicatePageDetected = false, duplicatePageNumber = null } = options;
   const allRows = pageRows.flat();
   const sanitized = sanitizeRawRows(resource, allRows, totalRecordsReported);
   const analytics = buildAnalytics(resourceId, sanitized.records, totalRecordsReported, {
@@ -28,9 +28,13 @@ export function buildScopedAnalytics(resource, resourceId, pageRows, options = {
       rowsRead: allRows.length,
       totalRecordsReported,
       complete,
-      note: complete
-        ? 'A análise cobre todos os registros retornados pela fonte para os filtros aplicados.'
-        : `A análise cobre ${pageRows.length} de ${requestedPages} páginas solicitadas (${allRows.length} registros lidos). Refine os filtros para cobrir o recorte completo.`
+      duplicatePageDetected,
+      duplicatePageNumber,
+      note: duplicatePageDetected
+        ? `A fonte repetiu a página ${duplicatePageNumber ?? 'seguinte'}; a leitura foi interrompida para evitar dupla contagem. A análise é parcial.`
+        : complete
+          ? 'A análise cobre todos os registros retornados pela fonte para os filtros aplicados.'
+          : `A análise cobre ${pageRows.length} de ${requestedPages} páginas solicitadas (${allRows.length} registros lidos). Refine os filtros para cobrir o recorte completo.`
     }
   };
 }
