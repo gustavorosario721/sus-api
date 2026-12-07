@@ -58,7 +58,11 @@ const epidemiologyIds = new Set(['dengue', 'zika', 'chikungunya']);
 const vaccinationIds = new Set(['vaccination2025', 'vaccination2026']);
 
 function getQuery(req) {
-  const raw = Object.fromEntries(Object.entries(req.query).map(([key, value]) => [key, String(value)]));
+  // Token interno usado pela Vercel ao compartilhar deployments protegidos.
+  // Ele autoriza o acesso ao deployment, mas não é um filtro da API de dados.
+  const raw = Object.fromEntries(Object.entries(req.query)
+    .filter(([key]) => key !== '_vercel_share')
+    .map(([key, value]) => [key, String(value)]));
   const parsed = queryRecordSchema.safeParse(raw);
   if (!parsed.success) throw Object.assign(new Error('Parâmetros de consulta inválidos.'), { status: 400 });
   return parsed.data;
