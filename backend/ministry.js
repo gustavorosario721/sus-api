@@ -200,6 +200,12 @@ function sourceCompetence(resource, params, payload) {
   return resource.dataReference || 'Não informada pela fonte para esta consulta';
 }
 
+function withoutTrailingSlashes(value) {
+  let normalized = String(value ?? '');
+  while (normalized.endsWith('/')) normalized = normalized.slice(0, -1);
+  return normalized;
+}
+
 function stableQueryString(params) {
   const sorted = new URLSearchParams();
   [...params.entries()].sort(([a], [b]) => a.localeCompare(b)).forEach(([key, value]) => sorted.set(key, value));
@@ -281,7 +287,7 @@ async function fetchScopedAnalytics({ resource, resourceId, schema, queryParams,
     const pageParams = new URLSearchParams(queryParams);
     if (pagedBy === 'page') pageParams.set(paging.pageParameter, String(startingPage + index));
     else if (pagedBy === 'offset') pageParams.set(paging.offsetParameter, String(startingOffset + index * limit));
-    const url = `${base.replace(/\\/$/, '')}${path}${pageParams.size ? `?${stableQueryString(pageParams)}` : ''}`;
+    const url = `${withoutTrailingSlashes(base)}${path}${pageParams.size ? `?${stableQueryString(pageParams)}` : ''}`;
 
     let response;
     try {
@@ -504,7 +510,7 @@ async function checkSourceEndpoint(resourceId, spec, deadline) {
   const supportsLimit = operation && operationParameters(pathItem, operation, spec)
     .some(parameter => parameter.in === 'query' && parameter.name === 'limit');
   const query = supportsLimit ? '?limit=1' : '';
-  const base = (process.env.HEALTH_API_BASE_URL || DEFAULT_BASE).replace(/\\/$/, '');
+  const base = withoutTrailingSlashes(process.env.HEALTH_API_BASE_URL || DEFAULT_BASE);
   try {
     const response = await requestWithRetry(`${base}${resource.path}${query}`, 1, {
       timeout: Math.min(4500, deadline.remaining()),
