@@ -98,7 +98,7 @@ const BASIC_FILTER_ORDER = {
   cnesEquipment: ['co_ibge', 'nu_comp'],
   // O código municipal é um filtro avançado: na consulta inicial, priorizamos
   // uma página mais ampla para evitar suprimir todos os grupos pequenos.
-  dengue: ['nu_ano'],
+  dengue: [],
   zika: ['nu_ano'],
   chikungunya: ['nu_ano'],
   vaccination2025: ['uf_estabelecimento', 'uf_paciente'],
@@ -162,25 +162,15 @@ function splitQueryFields(resource, schema) {
     parameter.in === 'query' && !SYSTEM_PARAMETERS.has(parameter.name)
   );
 
-  // O ano é um filtro essencial das bases de arboviroses. Algumas versões do
-  // Swagger do Ministério omitem sua definição, embora a API aceite nu_ano.
-  // Mantemos o campo explícito na interface para não depender dessa metadata.
-  if (['dengue', 'zika', 'chikungunya'].includes(resource)
-    && !queryFields.some(parameter => parameter.name === 'nu_ano')) {
-    queryFields.unshift({
-      name: 'nu_ano',
-      in: 'query',
-      type: 'string',
-      required: false,
-      description: 'Ano de referência'
-    });
-  }
-
-  const preferred = BASIC_FILTER_ORDER[resource] || queryFields.slice(0, 2).map(parameter => parameter.name);
-  const byName = new Map(queryFields.map(parameter => [parameter.name, parameter]));
+  // O endpoint DEMAS de Dengue não oferece filtro anual.
+  const visibleFields = resource === 'dengue'
+    ? queryFields.filter(parameter => parameter.name !== 'nu_ano')
+    : queryFields;
+  const preferred = BASIC_FILTER_ORDER[resource] || visibleFields.slice(0, 2).map(parameter => parameter.name);
+  const byName = new Map(visibleFields.map(parameter => [parameter.name, parameter]));
   const basic = preferred.map(name => byName.get(name)).filter(Boolean);
   const basicNames = new Set(basic.map(parameter => parameter.name));
-  const advanced = queryFields.filter(parameter => !basicNames.has(parameter.name));
+  const advanced = visibleFields.filter(parameter => !basicNames.has(parameter.name));
   return { basic, advanced };
 }
 
@@ -192,7 +182,24 @@ function displaySavedFilters(filters = {}) {
   return next;
 }
 
-function validateVisibleFilters(params, schema) {
+function stripUnsupportedYearFilter(resource, filters = {}) {
+  const normalized = { ...filters };
+  if (resource === 'dengue') delete normalized.nu_ano;
+  return normalized;
+}
+
+function validateVisibleFilters(params, schema, resource) {
+  if (['zika', 'chikungunya'].includes(resource) && params.nu_ano) {
+    const yearParameter = schema?.parameters?.find(parameter => parameter.name === 'nu_ano');
+    const minimum = Number(yearParameter?.minimum);
+    const maximum = Number(yearParameter?.maximum) || new Date().getFullYear();
+    const year = Number(params.nu_ano);
+    if (!/^\d{4}$/.test(String(params.nu_ano)) || !Number.isInteger(year)
+      || !Number.isInteger(minimum) || year < minimum || year > maximum) {
+      const disease = resource === 'zika' ? 'Zika' : 'Chikungunya';
+      return `Para ${disease}, selecione um ano entre ${minimum} e ${maximum}.`;
+    }
+  }
   const dateField = (schema?.parameters || []).find(parameter => isDateParameter(parameter) && params[parameter.name]);
   if (dateField) {
     const value = String(params[dateField.name]);
@@ -216,8 +223,8 @@ function QueryField({ parameter, value, onChange }) {
     : ['estabelecimento_possui_centro_cirurgico', 'estabelecimento_possui_centro_obstetrico'].includes(parameter.name)
       ? { '0': 'Não', '1': 'Sim' } : {};
   const options = parameter.name === 'nu_ano'
-    ? Array.from({ length: Math.max(1, new Date().getFullYear() - 1999) }, (_, index) => {
-      const year = String(new Date().getFullYear() - index);
+    ? Array.from({ length: Math.max(0, Number(parameter.maximum || new Date().getFullYear()) - Number(parameter.minimum || 2000) + 1) }, (_, index) => {
+      const year = String(Number(parameter.maximum || new Date().getFullYear()) - index);
       return [year, year];
     })
     : isUfCode
@@ -501,8 +508,8 @@ function DashboardPage({ onOpenAuth }) {
   const run = async (override = params) => {
     queryController.current?.abort();
     queryController.current = null;
-    const normalized = displaySavedFilters(override);
-    const validationMessage = validateVisibleFilters(normalized, schema);
+    const normalized = stripUnsupportedYearFilter(selectedResource, displaySavedFilters(override));
+    const validationMessage = validateVisibleFilters(normalized, schema, selectedResource);
     if (validationMessage) {
       setData(null);
       setLoading(false);
@@ -972,8 +979,8 @@ function ResourceExplorer({ initialResource, allowedResources, user, onOpenAuth,
   const run = useCallback(async (override = params) => {
     requestController.current?.abort();
     requestController.current = null;
-    const normalized = displaySavedFilters(override);
-    const validationMessage = validateVisibleFilters(normalized, schema);
+    const normalized = stripUnsupportedYearFilter(resource, displaySavedFilters(override));
+    const validationMessage = validateVisibleFilters(normalized, schema, resource);
     if (validationMessage) {
       setResult(null);
       setLoadingData(false);
@@ -1194,11 +1201,13 @@ function AnalyticsPage() {
   }, [resource]);
   const run = async () => {
     requestRef.current?.abort();
-    const validationMessage = validateVisibleFilters(params, schema);
-    if (validationMessage) { setResult(null); setError({ message: validationMessage, code: 'INVALID_DATE' }); return; }
+    const normalized = stripUnsupportedYearFilter(resource, params);
+    const validationMessage = validateVisibleFilters(normalized, schema, resource);
+    if (validationMessage) { setResult(null); setError({ message: validationMessage, code: 'INVALID_QUERY_PARAMETER' }); return; }
     const controller = new AbortController();
     requestRef.current = controller;
-    const cleanFilters = Object.fromEntries(Object.entries(params).filter(([, value]) => String(value ?? '').trim() !== ''));
+    setParams(normalized);
+    const cleanFilters = Object.fromEntries(Object.entries(normalized).filter(([, value]) => String(value ?? '').trim() !== ''));
     setLoading(true); setError(null); setResult(null); setShowTable(false);
     try {
       const data = await getInfographicData(resource, cleanFilters, { signal: controller.signal });
