@@ -70,7 +70,7 @@ test('the infographic combines pages, applies the threshold once, and reports fu
   await withDirectUpstream(async () => {
     const requests = installTransport({ total: 6 });
     // Four pages are allowed: the fourth returns no rows, which is the only end signal this source gives.
-    const result = await fetchResource('dengue', { limit: '2', nu_ano: '2025' }, { analyticsPages: 4 });
+    const result = await fetchResource('dengue', { limit: '2' }, { analyticsPages: 4 });
     assert.deepEqual(result.analytics.byState, [{ name: 'BA', value: 6 }]);
     assert.deepEqual(result.analytics.byYear, [{ name: '2001', value: 6 }]);
     assert.equal(result.scope.requestedPages, 4);
@@ -176,7 +176,7 @@ test('a repeated upstream page is excluded and marks the infographic as partial'
       },
       post: async () => { throw new Error('gateway not used in this test'); }
     });
-    const result = await fetchResource('dengue', { limit: '2' }, { analyticsPages: 4 });
+    const result = await fetchResource('dengue', { limit: '2', id_municip: '2927408' }, { analyticsPages: 4 });
     assert.deepEqual(requests, [0, 2]);
     assert.equal(result.scope.pagesRead, 1);
     assert.equal(result.scope.rowsRead, 2);
