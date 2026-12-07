@@ -223,7 +223,9 @@ test('source status in Vercel direct mode verifies the official API instead of a
   await withEnv({ NODE_ENV: 'production', RENDER_DATA_GATEWAY_URL: undefined, RENDER_DATA_GATEWAY_TOKEN: undefined, HEALTH_ALLOW_DIRECT_UPSTREAM: undefined }, async () => {
     harness({ dataGet: () => ({ status: 200, data: [{ codigo: 1, descricao: 'Unidade de teste' }] }) });
     const status = await getSourceStatus();
-    assert.equal(status.api, 'online');
+    assert.equal(status.api, 'degraded', 'a successful health check for one route does not make all monitored endpoints healthy');
     assert.equal(status.apiLayer, 'source');
+    assert.ok(status.endpoints.some(endpoint => endpoint.status === 'online'));
+    assert.ok(status.endpoints.some(endpoint => endpoint.status !== 'online'));
   });
 });
