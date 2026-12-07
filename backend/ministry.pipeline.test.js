@@ -195,7 +195,7 @@ test('source status treats an invalid 200 body as unavailable, not online', asyn
 
 test('source status in Vercel direct mode verifies the official API instead of a gateway', async () => {
   await withEnv({ NODE_ENV: 'production', RENDER_DATA_GATEWAY_URL: undefined, RENDER_DATA_GATEWAY_TOKEN: undefined, HEALTH_ALLOW_DIRECT_UPSTREAM: undefined }, async () => {
-    harness();
+    harness({ dataGet: () => ({ status: 200, data: [{ codigo: 1, descricao: 'Unidade de teste' }] }) });
     const status = await getSourceStatus();
     assert.equal(status.api, 'online');
     assert.equal(status.apiLayer, 'source');
