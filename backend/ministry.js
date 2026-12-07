@@ -509,7 +509,8 @@ async function checkSourceEndpoint(resourceId, spec, deadline) {
   const operation = pathItem?.get;
   const supportsLimit = operation && operationParameters(pathItem, operation, spec)
     .some(parameter => parameter.in === 'query' && parameter.name === 'limit');
-  const query = supportsLimit ? '?limit=1' : '';
+  // If Swagger is unavailable or omits a configured operation, keep health checks bounded.
+  const query = supportsLimit || (!operation && resourceId !== 'tiposUnidade') ? '?limit=1' : '';
   const base = withoutTrailingSlashes(process.env.HEALTH_API_BASE_URL || DEFAULT_BASE);
   try {
     const response = await requestWithRetry(`${base}${resource.path}${query}`, 1, {
