@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fetchResource } from './ministry.js';
+import { fetchResource, getSourceStatus } from './ministry.js';
 import { setDataGatewayTransport } from './dataGateway.js';
 import { buildScopedAnalytics } from './scopedAnalytics.js';
 import { RESOURCES } from './resources.js';
@@ -23,7 +23,7 @@ const SWAGGER = {
 
 // Each row is one notification in the same municipality and year, so every page contributes
 // to a single group. Splitting that group per page would suppress it; combining pages must not.
-const rowsFor = count => Array.from({ length: count }, () => ({ nu_ano: 2001, id_municip: '2927408', sg_uf: 'BA' }));
+const rowsFor = count => Array.from({ length: count }, (_, index) => ({ nu_ano: 2001, id_municip: '2927408', sg_uf: 'BA', fixture_sequence: index }));
 
 function installTransport({ total, failFromOffset = null }) {
   const all = rowsFor(total);
@@ -123,4 +123,108 @@ test('pure builder: groups below the threshold across all pages are still suppre
   assert.deepEqual(scoped.analytics.byState, []);
   assert.equal(scoped.privacy.suppressedGroups, 1);
   assert.equal(scoped.analytics.dimensions.territory.status, 'suppressed');
+});
+
+
+test('the infographic continues from an explicitly requested row offset', async () => {
+  await withDirectUpstream(async () => {
+    const requests = installTransport({ total: 10 });
+    const result = await fetchResource('dengue', { limit: '2', offset: '4' }, { analyticsPages: 2 });
+    assert.deepEqual(requests.map(request => request.offset), [4, 6]);
+    assert.equal(result.scope.rowsRead, 4);
+    assert.equal(result.scope.complete, false);
+  });
+});
+
+test('the infographic continues from an explicitly requested 1-based page', async () => {
+  await withDirectUpstream(async () => {
+    const parameters = SWAGGER.paths['/arboviroses/dengue'].get.parameters;
+    parameters.push({ name: 'pagina', in: 'query', type: 'integer', default: 1, description: 'Número da página iniciado em um.' });
+    const requestedPages = [];
+    setDataGatewayTransport({
+      get: async url => {
+        if (url.includes('/static/swagger.json')) return { status: 200, data: SWAGGER };
+        const parsed = new URL(url);
+        const page = Number(parsed.searchParams.get('pagina') || 1);
+        const limit = Number(parsed.searchParams.get('limit') || 100);
+        requestedPages.push(page);
+        return { status: 200, data: rowsFor(12).slice((page - 1) * limit, page * limit) };
+      },
+      post: async () => { throw new Error('gateway not used in this test'); }
+    });
+    try {
+      const result = await fetchResource('dengue', { limit: '2', pagina: '3' }, { analyticsPages: 2 });
+      assert.deepEqual(requestedPages, [3, 4]);
+      assert.equal(result.pagination.page, 3);
+      assert.equal(result.scope.pagesRead, 2);
+    } finally {
+      parameters.pop();
+    }
+  });
+});
+
+test('a repeated upstream page is excluded and marks the infographic as partial', async () => {
+  await withDirectUpstream(async () => {
+    const requests = [];
+    const repeatedRows = rowsFor(2);
+    setDataGatewayTransport({
+      get: async url => {
+        if (url.includes('/static/swagger.json')) return { status: 200, data: SWAGGER };
+        const parsed = new URL(url);
+        requests.push(Number(parsed.searchParams.get('offset') || 0));
+        return { status: 200, data: { total: 20, records: repeatedRows } };
+      },
+      post: async () => { throw new Error('gateway not used in this test'); }
+    });
+    const result = await fetchResource('dengue', { limit: '2' }, { analyticsPages: 4 });
+    assert.deepEqual(requests, [0, 2]);
+    assert.equal(result.scope.pagesRead, 1);
+    assert.equal(result.scope.rowsRead, 2);
+    assert.equal(result.scope.complete, false);
+    assert.equal(result.scope.duplicatePageDetected, true);
+    assert.equal(result.scope.duplicatePageNumber, 2);
+    assert.match(result.scope.note, /repetiu a página 2/);
+  });
+});
+
+test('source health checks report each dataset and never return global online for mixed failures', async () => {
+  await withDirectUpstream(async () => {
+    setDataGatewayTransport({
+      get: async url => {
+        const path = new URL(url).pathname;
+        if (path.endsWith('/static/swagger.json')) return { status: 200, data: SWAGGER };
+        if (path.endsWith('/arboviroses/chikungunya')) {
+          throw Object.assign(new Error('upstream timeout'), { code: 'ETIMEDOUT' });
+        }
+        if (path.endsWith('/vacinacao/doses-aplicadas-pni-2025')
+          || path.endsWith('/assistencia-a-saude/hospitais-e-leitos')) {
+          return { status: 200, data: { message: 'payload changed' } };
+        }
+        if (path.endsWith('/cnes/tipounidades')) return { status: 200, data: [{ codigo: 1 }] };
+        if (path.endsWith('/vacinacao/doses-aplicadas-pni-2026')) return { status: 200, data: [] };
+        if (path.endsWith('/arboviroses/dengue') || path.endsWith('/arboviroses/zikavirus')) {
+          return { status: 200, data: [{ nu_ano: 2025, id_municip: '2927408' }] };
+        }
+        if (path.endsWith('/assistencia-a-saude/cnes-leitos')
+          || path.endsWith('/assistencia-a-saude/cnes-equipamentos')) {
+          return { status: 200, data: [{ codigo_cnes: '1234567' }] };
+        }
+        throw new Error(`Unexpected source check: ${path}`);
+      },
+      post: async () => { throw new Error('gateway not used in this test'); }
+    });
+    const result = await getSourceStatus();
+    const byId = new Map(result.endpoints.map(item => [item.id, item]));
+    assert.equal(result.application, 'online');
+    assert.equal(result.swagger, 'online');
+    assert.equal(result.api, 'degraded');
+    assert.equal(byId.get('dengue').status, 'online');
+    assert.equal(byId.get('chikungunya').status, 'timeout');
+    assert.equal(byId.get('vaccination2025').status, 'invalid_response');
+    assert.equal(byId.get('vaccination2026').status, 'online');
+    assert.equal(byId.get('hospitalsBeds').status, 'invalid_response');
+    assert.equal(byId.get('cnesBeds').status, 'online');
+    assert.equal(byId.get('cnesEquipment').status, 'online');
+    assert.match(result.apiMessage, /endpoints não estão plenamente disponíveis/);
+  });
 });
