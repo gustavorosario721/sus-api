@@ -138,16 +138,14 @@ test('a source 403 forwarded through the gateway is reported as a source restric
   });
 });
 
-test('misconfigured production gateway fails closed without contacting any upstream host', async () => {
+test('production without a gateway fetches the official source directly from the Vercel function', async () => {
   await withEnv({ NODE_ENV: 'production', RENDER_DATA_GATEWAY_URL: undefined, RENDER_DATA_GATEWAY_TOKEN: undefined, HEALTH_ALLOW_DIRECT_UPSTREAM: undefined }, async () => {
     const calls = harness();
-    await assert.rejects(fetchResource('dengue', { nu_ano: '2007' }), error => {
-      assert.equal(error.code, 'GATEWAY_CONFIGURATION_ERROR');
-      assert.equal(error.scope, 'gateway');
-      return true;
-    });
-    assert.equal(calls.get.length, 0, 'no direct request was made');
-    assert.equal(calls.post.length, 0);
+    const result = await fetchResource('dengue', { nu_ano: '2007' });
+    assert.equal(result.sourceStatus, 'online');
+    assert.ok(calls.get.some(call => call.url.includes(URL_HINTS.swagger)));
+    assert.ok(calls.get.some(call => call.url.includes(URL_HINTS.data)));
+    assert.equal(calls.post.length, 0, 'no external gateway is required');
   });
 });
 
@@ -196,12 +194,11 @@ test('source status treats an invalid 200 body as unavailable, not online', asyn
   });
 });
 
-test('source status reports a gateway outage as unverified rather than blaming the source', async () => {
+test('source status in Vercel direct mode verifies the official API instead of a gateway', async () => {
   await withEnv({ NODE_ENV: 'production', RENDER_DATA_GATEWAY_URL: undefined, RENDER_DATA_GATEWAY_TOKEN: undefined, HEALTH_ALLOW_DIRECT_UPSTREAM: undefined }, async () => {
     harness();
     const status = await getSourceStatus();
-    assert.equal(status.api, 'unverified');
-    assert.equal(status.apiLayer, 'gateway');
-    assert.notEqual(status.api, 'restricted');
+    assert.equal(status.api, 'online');
+    assert.equal(status.apiLayer, 'source');
   });
 });
