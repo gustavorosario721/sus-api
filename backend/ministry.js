@@ -113,6 +113,41 @@ function normalizedParameter(parameter) {
   };
 }
 
+function normalizeYearFilterParameter(resource, parameter = null, currentYear = new Date().getFullYear()) {
+  const requestedMinimum = parameter?.minimum == null ? resource.yearFilterMinimum : Number(parameter.minimum);
+  const requestedMaximum = parameter?.maximum == null ? currentYear : Number(parameter.maximum);
+  return {
+    ...(parameter || {}),
+    name: 'nu_ano',
+    in: 'query',
+    required: false,
+    type: 'integer',
+    minimum: Math.max(resource.yearFilterMinimum, Number.isFinite(requestedMinimum) ? requestedMinimum : resource.yearFilterMinimum),
+    maximum: Math.min(currentYear, Number.isFinite(requestedMaximum) ? requestedMaximum : currentYear),
+    description: `Ano de referência. Série disponível a partir de ${resource.yearFilterMinimum}.`
+  };
+}
+
+function normalizeResourceParameters(resource, parameters, currentYear = new Date().getFullYear()) {
+  const normalized = [];
+  let hasYearParameter = false;
+  for (const parameter of parameters) {
+    if (parameter.in === 'query' && parameter.name === 'nu_ano') {
+      if (resource.yearFilterEnabled === false) continue;
+      if (Number.isInteger(resource.yearFilterMinimum)) {
+        normalized.push(normalizeYearFilterParameter(resource, parameter, currentYear));
+        hasYearParameter = true;
+        continue;
+      }
+    }
+    normalized.push(parameter);
+  }
+  if (resource.yearFilterEnabled !== false && Number.isInteger(resource.yearFilterMinimum) && !hasYearParameter) {
+    normalized.push(normalizeYearFilterParameter(resource));
+  }
+  return normalized;
+}
+
 export async function getResourceSchema(resourceId, deadline = createDeadline(BACKEND_REQUEST_BUDGET_MS)) {
   const resource = getPublicResource(resourceId);
   if (!resource) {
@@ -124,7 +159,7 @@ export async function getResourceSchema(resourceId, deadline = createDeadline(BA
   const pathItem = spec.paths?.[resource.path];
   const operation = pathItem?.get;
   if (!operation) throw Object.assign(new Error(`A operação GET ${resource.path} não foi encontrada no Swagger atual.`), { status: 503 });
-  const parameters = operationParameters(pathItem, operation, spec).map(normalizedParameter);
+  const parameters = normalizeResourceParameters(resource, operationParameters(pathItem, operation, spec).map(normalizedParameter));
   const limit = parameters.find(item => item.in === 'query' && item.name === 'limit');
   const offset = parameters.find(item => item.in === 'query' && item.name === 'offset');
   const documentedDefault = limit?.default === null ? null : Number(limit?.default);
@@ -213,16 +248,21 @@ function stableQueryString(params) {
 }
 
 export function resolveResourceQueryParameter(resource, parameters, name) {
+  if (name === 'nu_ano' && resource?.yearFilterEnabled === false) return null;
   const documented = parameters.find(parameter => parameter.in === 'query' && parameter.name === name);
-  if (documented) return documented;
+  if (documented) {
+    return name === 'nu_ano' && Number.isInteger(resource?.yearFilterMinimum)
+      ? normalizeYearFilterParameter(resource, documented)
+      : documented;
+  }
 
   // A API de arboviroses aceita estes filtros, embora algumas versões do
   // Swagger não os publiquem. A allowlist vem do cadastro interno do recurso;
   // nenhum outro parâmetro deixa de passar pela validação documental.
   if (resource?.profile !== 'arbovirus' || !resource.safeQueryFields?.includes(name)) return null;
 
-  if (name === 'nu_ano') {
-    return { name, in: 'query', type: 'integer', minimum: 1900, maximum: 9999, description: 'Ano de referência (AAAA)' };
+  if (name === 'nu_ano' && Number.isInteger(resource?.yearFilterMinimum)) {
+    return normalizeYearFilterParameter(resource);
   }
   if (name === 'id_municip') {
     return { name, in: 'query', type: 'integer', minimum: 1000000, maximum: 9999999, description: 'Código IBGE do município (7 dígitos)' };
