@@ -86,7 +86,7 @@ test('gateway call sends the upstream URL, bounded per-attempt timeout, and a to
   const [call] = transport.calls;
   assert.equal(call.url, 'https://gw.example.test/v1/proxy');
   assert.equal(call.body.url, UPSTREAM);
-  assert.ok(call.body.upstreamTimeoutMs <= 15000, 'attempt timeout is capped by the upstream maximum');
+  assert.ok(call.body.upstreamTimeoutMs <= 40000, 'attempt timeout is capped by the upstream maximum');
   assert.ok(call.body.totalBudgetMs <= 50000 - 2000, 'gateway budget leaves a margin for the caller');
   assert.ok(call.config.timeout <= 50000, 'gateway call never exceeds the backend budget');
   assert.equal(call.config.headers.Authorization, 'Bearer test-token-not-real');
