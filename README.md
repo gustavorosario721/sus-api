@@ -55,7 +55,7 @@ Detalhes estão em `docs/INTEGRACOES-DEMAS-IBGE.md` e a matriz de aceitação em
 
 ## Fontes de dados
 
-## Arquivos anuais SINAN — integração ainda não implementada
+### Arquivos anuais SINAN — integração ainda não implementada
 
 O Portal de Dados Abertos do SUS publica recursos anuais e arquivos históricos para Dengue, Chikungunya e Zika. Há recursos compactados em JSON, CSV e Parquet; a listagem oficial de Dengue apresenta recursos por ano até 2026. Os recursos Parquet são disponibilizados em arquivos ZIP, por exemplo, Dengue 2025: DENGBR25.parquet.zip.
 
