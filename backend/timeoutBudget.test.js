@@ -30,4 +30,6 @@ test('upstream attempt bounds are ordered and within the backend budget', () => 
   assert.ok(timeouts.UPSTREAM_ATTEMPT_MIN_MS <= timeouts.UPSTREAM_ATTEMPT_DEFAULT_MS);
   assert.ok(timeouts.UPSTREAM_ATTEMPT_DEFAULT_MS <= timeouts.UPSTREAM_ATTEMPT_MAX_MS);
   assert.ok(timeouts.UPSTREAM_ATTEMPT_MAX_MS < timeouts.BACKEND_REQUEST_BUDGET_MS);
+  assert.equal(timeouts.DENGUE_YEAR_QUERY_TIMEOUT_MS, 40000);
+  assert.ok(timeouts.DENGUE_YEAR_QUERY_TIMEOUT_MS < timeouts.BACKEND_REQUEST_BUDGET_MS);
 });
