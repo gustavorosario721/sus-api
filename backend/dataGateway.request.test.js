@@ -21,23 +21,22 @@ function fakeTransport(handlers = {}) {
 
 afterEach(() => setDataGatewayTransport(null));
 
-test('modes: no configuration outside production is direct; production without configuration is blocked', () => {
+test('modes: no gateway configuration uses direct official-source access in every environment', () => {
   assert.equal(getDataGatewayStatus({}).mode, 'direct');
-  assert.equal(getDataGatewayStatus({ NODE_ENV: 'production' }).mode, 'blocked');
+  assert.equal(getDataGatewayStatus({ NODE_ENV: 'production' }).mode, 'direct');
   assert.equal(getDataGatewayStatus({ NODE_ENV: 'production', HEALTH_ALLOW_DIRECT_UPSTREAM: 'true' }).mode, 'direct');
   assert.equal(getDataGatewayStatus({ NODE_ENV: 'production', RENDER_DATA_GATEWAY_URL: 'https://gw.example.test' }).mode, 'misconfigured');
   assert.equal(getDataGatewayStatus({ NODE_ENV: 'production', ...GATEWAY_ENV }).mode, 'render');
 });
 
-test('production fails closed: no direct request is made when the gateway is missing', async () => {
+test('production uses direct official-source requests when no gateway is configured', async () => {
   const transport = fakeTransport();
   setDataGatewayTransport(transport);
-  await assert.rejects(requestExternalJson(UPSTREAM, {}, { NODE_ENV: 'production' }), error => {
-    assert.equal(error.code, 'DATA_GATEWAY_NOT_CONFIGURED');
-    assert.equal(classifyUpstreamError(error).kind, 'gateway_config');
-    return true;
-  });
-  assert.equal(transport.calls.length, 0);
+  const response = await requestExternalJson(UPSTREAM, {}, { NODE_ENV: 'production' });
+  assert.deepEqual(response.data, []);
+  assert.equal(transport.calls.length, 1);
+  assert.equal(transport.calls[0].method, 'get');
+  assert.equal(transport.calls[0].url, UPSTREAM);
 });
 
 test('explicit direct opt-in still allows direct requests in production', async () => {
