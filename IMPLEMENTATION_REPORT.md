@@ -1,4 +1,8 @@
-# HealthData Brasil — Backend Audit Remediation: Implementation Report
+# Relatório histórico — HealthData Brasil (snapshot anterior)
+
+> Este documento descreve uma auditoria feita sobre um ZIP anterior do repositório, não sobre o commit de produção 161a041 nem sobre o PR #11. Não use seus números de testes ou declarações de deploy como estado atual. A validação atual do PR #11 deve ser consultada no GitHub/Vercel.
+
+## Relatório histórico anterior
 
 ## 1. Scope and method
 

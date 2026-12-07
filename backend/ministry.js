@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { RESOURCES, RESTRICTED_RESOURCES, getPublicResource } from './resources.js';
 import { cacheGet, cacheSet } from './cache.js';
@@ -15,6 +16,7 @@ import { createDeadline, deadlineExceededError } from './deadline.js';
 import { runWithRetry, isRetryableFailure } from './retryPolicy.js';
 import { toClientError, PUBLIC_MESSAGES } from './upstreamErrors.js';
 import { inspectRecordPayload, invalidResponseError } from './responseValidation.js';
+import { mapWithConcurrency } from './concurrency.js';
 export { classifyUpstreamError } from './upstreamErrors.js';
 export { describedMaximum, buildPageMetadata } from './pagination.js';
 
@@ -26,7 +28,11 @@ const querySchema = z.record(z.string(), z.string()).superRefine((value, ctx) =>
 });
 const DEFAULT_SWAGGER = 'https://apidadosabertos.saude.gov.br/static/swagger.json';
 const DEFAULT_BASE = 'https://apidadosabertos.saude.gov.br';
-const CACHE_VERSION = 'v3-cnes-root-safe';
+const CACHE_VERSION = 'v4-analytics-integrity';
+const SOURCE_HEALTH_RESOURCE_IDS = [
+  'tiposUnidade', 'dengue', 'chikungunya', 'zika',
+  'vaccination2025', 'vaccination2026', 'hospitalsBeds', 'cnesBeds', 'cnesEquipment'
+];
 let swaggerPromise;
 let swaggerLoadedAt = 0;
 
@@ -194,6 +200,12 @@ function sourceCompetence(resource, params, payload) {
   return resource.dataReference || 'Não informada pela fonte para esta consulta';
 }
 
+function withoutTrailingSlashes(value) {
+  let normalized = String(value ?? '');
+  while (normalized.endsWith('/')) normalized = normalized.slice(0, -1);
+  return normalized;
+}
+
 function stableQueryString(params) {
   const sorted = new URLSearchParams();
   [...params.entries()].sort(([a], [b]) => a.localeCompare(b)).forEach(([key, value]) => sorted.set(key, value));
@@ -221,34 +233,61 @@ export function resolveResourceQueryParameter(resource, parameters, name) {
 // Análise do infográfico sobre várias páginas. Lê no máximo `pages` páginas a partir
 // da posição solicitada, com um único deadline. Falha na primeira página é erro; falha
 // em página posterior devolve a análise parcial, marcada como tal.
+function fingerprintPage(rows) {
+  const hash = createHash('sha256');
+  for (const row of rows) {
+    const stableFields = Object.entries(row || {}).sort(([left], [right]) => left.localeCompare(right));
+    hash.update(JSON.stringify(stableFields));
+    hash.update('\\n');
+  }
+  return hash.digest('hex');
+}
+
+// Análise de várias páginas. Respeita a página/offset inicial solicitado,
+// interrompe se a fonte repetir uma página e nunca inclui a repetição na agregação.
 async function fetchScopedAnalytics({ resource, resourceId, schema, queryParams, deadline, pages, base, path }) {
   const cappedPages = Math.min(Math.max(1, pages), INFOGRAPHIC_PAGE_LIMIT_MAX);
-  const scopeKey = `${CACHE_VERSION}:scope:${cappedPages}:${resourceId}:${stableQueryString(queryParams)}`;
-  const cachedScope = cacheGet(scopeKey);
-  if (cachedScope) return { ...cachedScope, cache: { hit: true, persistent: false }, sourceStatus: 'cached' };
-
   const paging = schema.pagination || {};
-  const pagedBy = paging.pageParameter ? 'page' : paging.offsetParameter ? 'offset' : null;
+  const requestedPage = Boolean(paging.pageParameter && queryParams.has(paging.pageParameter));
+  const requestedOffset = Boolean(paging.offsetParameter && queryParams.has(paging.offsetParameter));
+  const pagedBy = requestedPage ? 'page'
+    : requestedOffset ? 'offset'
+      : paging.pageParameter ? 'page'
+        : paging.offsetParameter ? 'offset' : null;
   const maxAllowed = schema.parameters.find(item => item.name === 'limit' && item.in === 'query')?.maximum ?? null;
   if (!queryParams.has('limit')) {
     const preferred = maxAllowed ? Math.min(Number(maxAllowed), INFOGRAPHIC_ROW_LIMIT) : (paging.defaultLimit || 100);
     queryParams.set('limit', String(preferred));
   }
+
   const limit = Number(queryParams.get('limit'));
+  const startingPage = pagedBy === 'page'
+    ? Math.max(1, Number(queryParams.get(paging.pageParameter) || 1))
+    : 1;
+  const startingOffset = pagedBy === 'offset'
+    ? Math.max(0, Number(queryParams.get(paging.offsetParameter) || 0))
+    : 0;
+  const scopeKey = `${CACHE_VERSION}:scope:${cappedPages}:${resourceId}:${stableQueryString(queryParams)}`;
+  const cachedScope = cacheGet(scopeKey);
+  if (cachedScope) return { ...cachedScope, cache: { hit: true, persistent: false }, sourceStatus: 'cached' };
+
   const pagesToRead = pagedBy ? cappedPages : 1;
   const ttl = Number(process.env.HEALTH_API_CACHE_TTL_SECONDS || 600);
   const timeout = Math.min(Number(process.env.HEALTH_API_TIMEOUT_MS || 12000), 15000);
-
   const pageRows = [];
+  const pageFingerprints = new Set();
   let firstPageData = null;
   let total = null;
   let complete = false;
+  let duplicatePageDetected = false;
+  let duplicatePageNumber = null;
+
   for (let index = 0; index < pagesToRead; index += 1) {
     if (index > 0 && deadline.remaining() < MIN_ATTEMPT_MS) break;
     const pageParams = new URLSearchParams(queryParams);
-    if (pagedBy === 'page') pageParams.set(paging.pageParameter, String(index + 1));
-    else if (pagedBy === 'offset') pageParams.set(paging.offsetParameter, String(index * limit));
-    const url = `${base.replace(/\/$/, '')}${path}${pageParams.size ? `?${stableQueryString(pageParams)}` : ''}`;
+    if (pagedBy === 'page') pageParams.set(paging.pageParameter, String(startingPage + index));
+    else if (pagedBy === 'offset') pageParams.set(paging.offsetParameter, String(startingOffset + index * limit));
+    const url = `${withoutTrailingSlashes(base)}${path}${pageParams.size ? `?${stableQueryString(pageParams)}` : ''}`;
 
     let response;
     try {
@@ -266,9 +305,26 @@ async function fetchScopedAnalytics({ resource, resourceId, schema, queryParams,
       firstPageData = response.data;
       total = findTotal(response.data);
     }
+
     const rows = extractRecords(response.data);
-    if (rows.length) pageRows.push(rows);
-    const endOfData = rows.length < limit || (total !== null && (index + 1) * limit >= total);
+    if (rows.length) {
+      const fingerprint = fingerprintPage(rows);
+      if (pageFingerprints.has(fingerprint)) {
+        duplicatePageDetected = true;
+        duplicatePageNumber = pagedBy === 'page'
+          ? startingPage + index
+          : Math.floor((startingOffset + index * limit) / limit) + 1;
+        break;
+      }
+      pageFingerprints.add(fingerprint);
+      pageRows.push(rows);
+    }
+
+    const absoluteOffset = pagedBy === 'page'
+      ? (startingPage + index - 1) * limit
+      : startingOffset + index * limit;
+    const endOfData = rows.length < limit
+      || (total !== null && absoluteOffset + rows.length >= total);
     if (endOfData) { complete = true; break; }
   }
   if (!pagedBy && pageRows.length) complete = true;
@@ -277,7 +333,9 @@ async function fetchScopedAnalytics({ resource, resourceId, schema, queryParams,
   const scoped = buildScopedAnalytics(resource, resourceId, pageRows, {
     totalRecordsReported: total,
     complete,
-    requestedPages: cappedPages
+    requestedPages: cappedPages,
+    duplicatePageDetected,
+    duplicatePageNumber
   });
   const pageView = sanitizeRawRows(resource, firstRows, total);
   const pageParamsForMeta = new URLSearchParams(queryParams);
@@ -296,7 +354,6 @@ async function fetchScopedAnalytics({ resource, resourceId, schema, queryParams,
   cacheSet(scopeKey, payload, ttl);
   return { ...payload, cache: { hit: false, persistent: false } };
 }
-
 export async function fetchResource(resourceId, rawParams = {}, options = {}) {
   const parsed = querySchema.safeParse(rawParams);
   if (!parsed.success) throw Object.assign(new Error('Parâmetros de consulta inválidos.'), { status: 400 });
@@ -423,60 +480,140 @@ export async function fetchResource(resourceId, rawParams = {}, options = {}) {
   }
 }
 
+function sourceFailureStatus(error, failure) {
+  const upstreamStatus = failure.upstreamStatus ?? error.response?.status ?? null;
+  if (upstreamStatus === 429 || failure.code === 'UPSTREAM_RATE_LIMIT') return 'limited';
+  if ([401, 403].includes(upstreamStatus) || failure.code === 'UPSTREAM_RESTRICTED') return 'restricted';
+  if (['UPSTREAM_TIMEOUT', 'GATEWAY_TIMEOUT'].includes(failure.code)
+    || ['ETIMEDOUT', 'ECONNABORTED', 'ESOCKETTIMEDOUT'].includes(error.code)) return 'timeout';
+  if (failure.code === 'UPSTREAM_INVALID_RESPONSE') return 'invalid_response';
+  if (failure.scope === 'gateway') return 'unverified';
+  return 'unavailable';
+}
+
+async function checkSourceEndpoint(resourceId, spec, deadline) {
+  const resource = getPublicResource(resourceId);
+  const startedAt = Date.now();
+  if (!resource) return {
+    id: resourceId, label: resourceId, endpoint: null,
+    status: 'unverified', httpStatus: null, errorCode: 'RESOURCE_NOT_CONFIGURED',
+    recordsObserved: 0, elapsedMs: 0
+  };
+  if (deadline.remaining() < MIN_ATTEMPT_MS) return {
+    id: resourceId, label: resource.label, endpoint: resource.path,
+    status: 'unverified', httpStatus: null, errorCode: 'STATUS_BUDGET_EXHAUSTED',
+    recordsObserved: 0, elapsedMs: Date.now() - startedAt
+  };
+
+  const pathItem = spec?.paths?.[resource.path];
+  const operation = pathItem?.get;
+  const supportsLimit = operation && operationParameters(pathItem, operation, spec)
+    .some(parameter => parameter.in === 'query' && parameter.name === 'limit');
+  // If Swagger is unavailable or omits a configured operation, keep health checks bounded.
+  const query = supportsLimit || (!operation && resourceId !== 'tiposUnidade') ? '?limit=1' : '';
+  const base = withoutTrailingSlashes(process.env.HEALTH_API_BASE_URL || DEFAULT_BASE);
+  try {
+    const response = await requestWithRetry(`${base}${resource.path}${query}`, 1, {
+      timeout: Math.min(4500, deadline.remaining()),
+      deadline
+    });
+    const inspection = inspectRecordPayload(response.data, resource.profile);
+    const status = inspection.ok ? classifyApiHttpStatus(response.status) : 'invalid_response';
+    return {
+      id: resourceId,
+      label: resource.label,
+      endpoint: resource.path,
+      status,
+      httpStatus: response.status,
+      errorCode: inspection.ok ? null : 'UPSTREAM_INVALID_RESPONSE',
+      recordsObserved: inspection.records.length,
+      elapsedMs: Date.now() - startedAt
+    };
+  } catch (error) {
+    const failure = toClientError(error);
+    return {
+      id: resourceId,
+      label: resource.label,
+      endpoint: resource.path,
+      status: sourceFailureStatus(error, failure),
+      httpStatus: failure.upstreamStatus ?? error.response?.status ?? null,
+      errorCode: failure.code || error.code || 'UPSTREAM_UNAVAILABLE',
+      recordsObserved: 0,
+      elapsedMs: Date.now() - startedAt
+    };
+  }
+}
+
 export async function getSourceStatus() {
   const checkedAt = new Date().toISOString();
   const deadline = createDeadline(BACKEND_REQUEST_BUDGET_MS);
-
   let swagger = 'unverified';
+  let spec = null;
   let version = null;
   let resourcesDocumented = 0;
   let swaggerMessage = null;
   try {
-    const spec = await getSwagger(false, deadline);
+    spec = await getSwagger(false, deadline);
     swagger = 'online';
     version = spec.info?.version || null;
     resourcesDocumented = Object.values(spec.paths || {}).reduce((sum, item) => sum + (item.get ? 1 : 0), 0);
   } catch (error) {
     const failure = toClientError(error);
-    // A gateway problem means the check could not run; it says nothing about the source.
     swagger = failure.scope === 'gateway' ? 'unverified' : 'unavailable';
     swaggerMessage = failure.publicMessage || null;
   }
 
-  let api = 'unverified';
-  let apiHttpStatus = null;
-  let apiMessage = null;
-  let apiLayer = 'source';
-  try {
-    const base = (process.env.HEALTH_API_BASE_URL || DEFAULT_BASE).replace(/\/$/, '');
-    const response = await requestWithRetry(`${base}/cnes/tipounidades`, 1, { timeout: 8000, deadline });
-    apiHttpStatus = response.status;
-    const inspection = inspectRecordPayload(response.data, 'unitTypes');
-    if (inspection.ok) {
-      api = classifyApiHttpStatus(response.status);
-    } else {
-      api = 'unavailable';
-      apiMessage = PUBLIC_MESSAGES.invalid_response;
-    }
-  } catch (error) {
-    const failure = toClientError(error);
-    if (failure.scope === 'gateway') {
-      apiLayer = 'gateway';
-      api = 'unverified';
-      apiMessage = failure.publicMessage;
-    } else {
-      apiHttpStatus = failure.upstreamStatus ?? error.response?.status ?? null;
-      api = classifyApiHttpStatus(apiHttpStatus);
-      apiMessage = apiHttpStatus ? `HTTP ${apiHttpStatus}` : 'Falha de conexão ou tempo limite';
-    }
-  }
+  // A saúde da API é composta pelas operações realmente usadas pela plataforma.
+  // A checagem é limitada a três conexões simultâneas e 4,5 s por tentativa.
+  const endpointResults = await mapWithConcurrency(
+    SOURCE_HEALTH_RESOURCE_IDS,
+    3,
+    resourceId => checkSourceEndpoint(resourceId, spec, deadline)
+  );
+  const endpoints = endpointResults.map((result, index) => result.status === 'fulfilled'
+    ? result.value
+    : {
+        id: SOURCE_HEALTH_RESOURCE_IDS[index],
+        label: SOURCE_HEALTH_RESOURCE_IDS[index],
+        endpoint: null,
+        status: 'unverified',
+        httpStatus: null,
+        errorCode: 'STATUS_CHECK_FAILED',
+        recordsObserved: 0,
+        elapsedMs: 0
+      });
+
+  const onlineCount = endpoints.filter(item => item.status === 'online').length;
+  const unverifiedCount = endpoints.filter(item => item.status === 'unverified').length;
+  const limitedCount = endpoints.filter(item => item.status === 'limited').length;
+  const restrictedCount = endpoints.filter(item => item.status === 'restricted').length;
+  const api = onlineCount === endpoints.length ? 'online'
+    : onlineCount > 0 ? 'degraded'
+      : unverifiedCount === endpoints.length ? 'unverified'
+        : limitedCount > 0 ? 'limited'
+          : restrictedCount === endpoints.length ? 'restricted'
+            : 'unavailable';
+  const failedEndpoints = endpoints.filter(item => item.status !== 'online');
+  const apiMessage = failedEndpoints.length === 0
+    ? 'Todos os endpoints monitorados responderam com estrutura válida.'
+    : `${failedEndpoints.length} de ${endpoints.length} endpoints não estão plenamente disponíveis; verifique o estado individual de cada conjunto de dados.`;
+
   return {
-    title: 'API de Dados Abertos — DEMAS', version, resourcesDocumented,
-    swagger, swaggerMessage, api, apiLayer, apiHttpStatus, apiMessage,
-    checkedAt, cache: CACHE_VERSION
+    title: 'API de Dados Abertos — DEMAS',
+    application: 'online',
+    version,
+    resourcesDocumented,
+    swagger,
+    swaggerMessage,
+    api,
+    apiLayer: 'source',
+    apiHttpStatus: failedEndpoints.find(item => item.httpStatus)?.httpStatus ?? null,
+    apiMessage,
+    endpoints,
+    checkedAt,
+    cache: CACHE_VERSION
   };
 }
-
 export function getResourceCatalog() {
   const active = Object.entries(RESOURCES).map(([id, item]) => ({ id, ...item, status: 'configured' }));
   return {

@@ -48,7 +48,7 @@ O Swagger indica respostas JSON e/ou CSV conforme cada operação. O sistema uti
 
 ## Privacidade e agregação
 
-- As operações de arboviroses são tratadas como fontes de notificação em nível de registro. O backend solicita somente ano, UF e código municipal, agrega por ano/município/UF e suprime grupos com menos de cinco registros. O código do município fica como filtro avançado; se a consulta retornar somente grupos suprimidos, a interface informa isso e oferece refazer sem município.
+- As operações DEMAS de arboviroses são tratadas como fontes de notificação em nível de registro. O backend filtra por ano e id_municip, agrega e suprime grupos com menos de cinco registros. id_municip representa o município da unidade notificadora, não o município de residência do paciente. A UF derivada desse código também representa a unidade notificadora. Esses resultados não podem ser rotulados como distribuição por residência nem usados para incidência residencial. Se a consulta retornar somente grupos suprimidos, a interface informa isso e oferece refazer sem o filtro municipal.
 - Não é devolvida contagem nacional exata a partir de microdados suprimidos.
 - Dados de vacinação passam por allowlist e agregação; o valor de doses só é emitido quando existe uma coluna quantitativa reconhecida no payload.
 - CSV usa apenas os registros sanitizados que já foram retornados à interface.
@@ -74,6 +74,13 @@ O Swagger e as respostas publicamente disponíveis não substituem validação d
 - `GET /api/infografico/:resource` calcula a análise sobre até 5 páginas (máximo de 10), a partir da posição solicitada, com 1.000 registros por página quando o Swagger permite. A resposta traz `scope`, que informa páginas lidas, registros lidos e se a cobertura é completa. A tabela continua usando `GET /api/data/:resource`, sem alteração de contrato.
 - A regra de privacidade é aplicada uma única vez sobre o conjunto de páginas, e não página a página. Grupos abaixo de 5 registros continuam suprimidos.
 - Vacinação: `uf_estabelecimento` e `uf_paciente` passaram a integrar a allowlist. A base territorial é registrada em `base_territorial` (`uf_informada`, `estabelecimento`, `paciente` ou `municipio_informado`). Grupos com bases diferentes não são unidos.
-- Arboviroses: a UF é a do município notificado; a base não separa grupos.
+- Arboviroses DEMAS: id_municip/UF representam o município/UF da unidade notificadora. A fonte não fornece, neste fluxo de forma validada, município de residência; não derivar incidência residencial desses campos.
 - Cadastro (CNES): `descricao_tipo_unidade` integra a allowlist e alimenta a composição por tipo de unidade.
 - Não implementado: datas completas de aplicação da vacinação. Não há, no repositório, evidência do nome do campo na API oficial; o campo deve ser confirmado a partir do Swagger ou de uma resposta real antes da implementação.
+
+
+## Bases anuais SINAN — situação da integração
+
+O Portal de Dados Abertos publica recursos anuais separados para Dengue, Chikungunya e Zika, inclusive arquivos ZIP em Parquet, JSON e CSV. O catálogo e os arquivos devem ser descobertos por metadados atualizados; a aplicação ainda não implementa a importação desses pacotes. Não tratar os links de download como prova de que os dados já foram processados ou persistidos.
+
+O dicionário deve ser lido antes de definir a projeção de ingestão. Os arquivos SINAN contêm atributos pessoais e clínicos; a publicação deve ocorrer apenas por agregados sanitizados, com supressão mínima já aplicada e sem possibilidade de consultar microdados pela API pública. Para a dimensão territorial de residência, validar o campo SINAN ID_MN_RESI e sua semântica no dicionário oficial. Manter distinta a dimensão de município da unidade notificadora usada pelo DEMAS. As bases históricas podem ser congeladas em datas específicas e divergir ligeiramente de séries correntes; guardar versão e data de atualização e não misturar metodologias sem indicação explícita.

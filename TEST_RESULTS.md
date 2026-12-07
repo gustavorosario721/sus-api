@@ -1,3 +1,5 @@
+> **Nota:** este arquivo contém resultados de uma execução anterior. Não representa os testes atuais do commit 161a041 nem do PR #11. Consulte a execução de build/preview do PR #11 para o resultado mais recente.
+
 # Test results
 
 ## Environment

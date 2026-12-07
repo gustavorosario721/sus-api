@@ -804,3 +804,18 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 .app-render-error > svg { flex: none; color: var(--blue); }
 .app-render-error h2 { margin: 0 0 7px; font: 750 16px/1.3 Manrope, sans-serif; }
 .app-render-error p { margin: 0 0 13px; color: var(--muted); font-size: 11px; line-height: 1.6; }
+
+
+/* Individual DEMAS endpoint health: no global green badge for mixed availability. */
+.source-endpoint-status{margin:16px 0;padding:18px;border:1px solid var(--line);border-radius:15px;background:var(--glass-surface);box-shadow:inset 0 1px var(--glass-highlight),0 8px 24px rgba(28,76,99,.045)}
+.source-endpoint-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:13px}
+.source-endpoint-heading h2{margin:3px 0;color:var(--text);font:750 16px/1.25 Manrope,sans-serif}
+.source-endpoint-heading p{margin:4px 0 0;color:var(--muted);font-size:10px;line-height:1.5}
+.source-endpoint-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:9px}
+.source-endpoint-item{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;padding:11px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.source-endpoint-copy{display:flex;flex-direction:column;gap:4px;min-width:0}
+.source-endpoint-copy b{color:var(--text);font-size:10px}
+.source-endpoint-copy code{overflow-wrap:anywhere;color:var(--muted);font-size:8px}
+.source-endpoint-item>small{grid-column:1/-1;color:var(--muted);font-size:8px}
+:root[data-theme="dark"] .source-endpoint-item{background:rgba(17,42,61,.65)}
+@media(max-width:680px){.source-endpoint-status{padding:13px}.source-endpoint-heading{flex-direction:column}.source-endpoint-grid{grid-template-columns:1fr}}
