@@ -72,26 +72,21 @@ test.beforeEach(() => setDataGatewayTransport(null));
 test('a valid DEMAS-shaped response is aggregated, cached, and reported as online', async () => {
   await withEnv({ NODE_ENV: undefined, ...GATEWAY_ENV, RENDER_DATA_GATEWAY_URL: undefined, RENDER_DATA_GATEWAY_TOKEN: undefined }, async () => {
     const calls = harness();
-    const result = await fetchResource('dengue', { nu_ano: '2001' });
+    const result = await fetchResource('dengue', { id_municip: '2927408' });
     assert.equal(result.sourceStatus, 'online');
     assert.equal(result.records.length, 1);
     assert.equal(result.records[0].registros_na_pagina, 6);
     const dataCalls = calls.get.filter(call => call.url.includes(URL_HINTS.data)).length;
     assert.equal(dataCalls, 1);
-    assert.equal(calls.get.find(call => call.url.includes(URL_HINTS.data)).config.timeout, 40000);
+    assert.equal(calls.get.find(call => call.url.includes(URL_HINTS.data)).config.timeout, 12000);
   });
 });
 
-test('a year-filtered Dengue request uses one long upstream attempt instead of two short retries', async () => {
+test('Dengue rejects annual filtering because the DEMAS endpoint does not expose nu_ano', async () => {
   await withEnv({ NODE_ENV: undefined, RENDER_DATA_GATEWAY_URL: undefined, RENDER_DATA_GATEWAY_TOKEN: undefined }, async () => {
-    let attempts = 0;
-    const calls = harness({ dataGet: () => {
-      attempts += 1;
-      throw Object.assign(new Error('upstream timeout'), { code: 'ECONNABORTED' });
-    } });
-    await assert.rejects(fetchResource('dengue', { nu_ano: '2024' }), { code: 'UPSTREAM_TIMEOUT' });
-    assert.equal(attempts, 1);
-    assert.equal(calls.get.find(call => call.url.includes(URL_HINTS.data)).config.timeout, 40000);
+    const calls = harness();
+    await assert.rejects(fetchResource('dengue', { nu_ano: '2024' }), { status: 400 });
+    assert.equal(calls.get.some(call => call.url.includes(URL_HINTS.data)), false);
   });
 });
 
@@ -122,7 +117,7 @@ test('an unexpected JSON structure is rejected with UPSTREAM_INVALID_RESPONSE an
     let dataAttempts = 0;
     harness({ dataGet: () => { dataAttempts += 1; return { status: 200, data: { status: 'ok', mensagem: 'x' } }; } });
     for (let round = 0; round < 2; round += 1) {
-      await assert.rejects(fetchResource('dengue', { nu_ano: '2002' }), error => {
+      await assert.rejects(fetchResource('dengue', { id_municip: '2927409' }), error => {
         assert.equal(error.code, 'UPSTREAM_INVALID_RESPONSE');
         assert.equal(error.status, 502);
         assert.equal(error.publicMessage.includes('Os dados não foram atualizados'), true);
@@ -136,17 +131,17 @@ test('an unexpected JSON structure is rejected with UPSTREAM_INVALID_RESPONSE an
 test('a non-JSON 2xx body (HTML maintenance page) is rejected, not reported as an empty dataset', async () => {
   await withEnv({ NODE_ENV: undefined, RENDER_DATA_GATEWAY_URL: undefined, RENDER_DATA_GATEWAY_TOKEN: undefined }, async () => {
     harness({ dataGet: () => ({ status: 200, data: '<html>Manutenção</html>' }) });
-    await assert.rejects(fetchResource('dengue', { nu_ano: '2003' }), { code: 'UPSTREAM_INVALID_RESPONSE' });
+    await assert.rejects(fetchResource('dengue', { id_municip: '2927410' }), { code: 'UPSTREAM_INVALID_RESPONSE' });
   });
 });
 
 test('a valid empty dataset is cached and reported as online with zero records', async () => {
   await withEnv({ NODE_ENV: undefined, RENDER_DATA_GATEWAY_URL: undefined, RENDER_DATA_GATEWAY_TOKEN: undefined }, async () => {
     const calls = harness({ dataGet: () => ({ status: 200, data: { data: [] } }) });
-    const first = await fetchResource('dengue', { nu_ano: '2004' });
+    const first = await fetchResource('dengue', { id_municip: '2927411' });
     assert.equal(first.sourceStatus, 'online');
     assert.equal(first.records.length, 0);
-    const second = await fetchResource('dengue', { nu_ano: '2004' });
+    const second = await fetchResource('dengue', { id_municip: '2927411' });
     assert.equal(second.cache.hit, true, 'a valid empty result is cached normally');
     assert.equal(calls.get.filter(call => call.url.includes(URL_HINTS.data)).length, 1);
   });
@@ -155,7 +150,7 @@ test('a valid empty dataset is cached and reported as online with zero records',
 test('gateway token rejection is reported as a gateway authentication problem, never a source restriction', async () => {
   await withEnv({ NODE_ENV: 'production', ...GATEWAY_ENV }, async () => {
     harness({ dataPost: () => { throw Object.assign(new Error('401'), { response: { status: 401, data: { code: 'GATEWAY_UNAUTHORIZED' } } }); } });
-    await assert.rejects(fetchResource('dengue', { nu_ano: '2005' }), error => {
+    await assert.rejects(fetchResource('dengue', { id_municip: '2927412' }), error => {
       assert.equal(error.code, 'GATEWAY_AUTHENTICATION_FAILED');
       assert.equal(error.scope, 'gateway');
       assert.equal(error.accessStatus, undefined);
@@ -168,7 +163,7 @@ test('gateway token rejection is reported as a gateway authentication problem, n
 test('a source 403 forwarded through the gateway is reported as a source restriction with the real status', async () => {
   await withEnv({ NODE_ENV: 'production', ...GATEWAY_ENV }, async () => {
     harness({ dataPost: () => { throw Object.assign(new Error('502'), { response: { status: 502, data: { code: 'UPSTREAM_HTTP_ERROR', upstreamStatus: 403 } } }); } });
-    await assert.rejects(fetchResource('dengue', { nu_ano: '2006' }), error => {
+    await assert.rejects(fetchResource('dengue', { id_municip: '2927413' }), error => {
       assert.equal(error.code, 'UPSTREAM_RESTRICTED');
       assert.equal(error.accessStatus, 'restricted');
       assert.equal(error.upstreamStatus, 403);
@@ -181,7 +176,7 @@ test('a source 403 forwarded through the gateway is reported as a source restric
 test('production without a gateway fetches the official source directly from the Vercel function', async () => {
   await withEnv({ NODE_ENV: 'production', RENDER_DATA_GATEWAY_URL: undefined, RENDER_DATA_GATEWAY_TOKEN: undefined, HEALTH_ALLOW_DIRECT_UPSTREAM: undefined }, async () => {
     const calls = harness();
-    const result = await fetchResource('dengue', { nu_ano: '2007' });
+    const result = await fetchResource('dengue', { id_municip: '2927414' });
     assert.equal(result.sourceStatus, 'online');
     assert.ok(calls.get.some(call => call.url.includes(URL_HINTS.data)), 'the resource request must go directly to the official API');
     assert.equal(calls.post.length, 0, 'no external gateway is required');
@@ -205,7 +200,7 @@ test('gateway mode performs one backend call per request; the gateway owns upstr
       dataAttempts += 1;
       throw Object.assign(new Error('502'), { response: { status: 502, data: { code: 'UPSTREAM_HTTP_ERROR', upstreamStatus: 503 } } });
     } });
-    await assert.rejects(fetchResource('dengue', { nu_ano: '2009' }), { code: 'UPSTREAM_UNAVAILABLE' });
+    await assert.rejects(fetchResource('dengue', { id_municip: '2927415' }), { code: 'UPSTREAM_UNAVAILABLE' });
     assert.equal(dataAttempts, 1, 'no duplicate retry layer above the gateway');
   });
 });
