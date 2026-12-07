@@ -70,7 +70,7 @@ test('the infographic combines pages, applies the threshold once, and reports fu
   await withDirectUpstream(async () => {
     const requests = installTransport({ total: 6 });
     // Four pages are allowed: the fourth returns no rows, which is the only end signal this source gives.
-    const result = await fetchResource('dengue', { limit: '2' }, { analyticsPages: 4 });
+    const result = await fetchResource('dengue', { limit: '2', nu_ano: '2025' }, { analyticsPages: 4 });
     assert.deepEqual(result.analytics.byState, [{ name: 'BA', value: 6 }]);
     assert.deepEqual(result.analytics.byYear, [{ name: '2001', value: 6 }]);
     assert.equal(result.scope.requestedPages, 4);
