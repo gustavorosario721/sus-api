@@ -176,7 +176,7 @@ test('a repeated upstream page is excluded and marks the infographic as partial'
       },
       post: async () => { throw new Error('gateway not used in this test'); }
     });
-    const result = await fetchResource('dengue', { limit: '2' }, { analyticsPages: 4 });
+    const result = await fetchResource('dengue', { limit: '2', id_municip: '2927408' }, { analyticsPages: 4 });
     assert.deepEqual(requests, [0, 2]);
     assert.equal(result.scope.pagesRead, 1);
     assert.equal(result.scope.rowsRead, 2);
