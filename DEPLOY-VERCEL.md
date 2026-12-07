@@ -13,11 +13,11 @@ Ao importar o repositório no Vercel:
 - **Output Directory:** `frontend/dist`
 - **Node.js Version:** `22.x`
 
-O `vercel.json` já declara o build, a pasta de saída, as funções em `api/`, a região `gru1` (São Paulo), duração de até 60 segundos por função e o fallback das rotas do React Router. As consultas externas usam timeout curto e duas tentativas para não exceder o limite de execução nem deixar a interface presa por muito tempo.
+O `vercel.json` já declara o build, a pasta de saída, as funções em `api/`, a região `gru1` (São Paulo), duração de até 60 segundos por função e o fallback das rotas do React Router. As consultas externas usam timeout, prazo total compartilhado e tentativas limitadas para respeitar o limite de execução das funções Vercel.
 
 ## Variáveis de ambiente
 
-**Não é necessário criar `.env` nem cadastrar variáveis na Vercel para executar as consultas públicas.** O sistema já usa a API oficial DEMAS como padrão, chama o backend pelo caminho relativo `/api` e permite a própria origem automaticamente. A implantação básica funciona sem credenciais Supabase.
+**Não é necessário criar `.env` nem cadastrar variáveis na Vercel para executar as consultas públicas.** O sistema consulta diretamente as APIs oficiais pelo backend server-side da Vercel, usa o caminho relativo `/api` e permite a própria origem automaticamente. Não depende de Render Data Gateway ou de outro serviço de hospedagem. A implantação básica funciona sem credenciais Supabase.
 
 As variáveis abaixo são opcionais e só devem ser cadastradas em **Settings → Environment Variables** quando houver necessidade de personalizar o comportamento:
 
@@ -28,10 +28,6 @@ As variáveis abaixo são opcionais e só devem ser cadastradas em **Settings �
 | `HEALTH_API_TIMEOUT_MS` | `12000` | Não |
 | `HEALTH_API_CACHE_TTL_SECONDS` | `600` | Não |
 | `HEALTH_MIN_AGGREGATE_COUNT` | `5` | Não |
-| `RENDER_DATA_GATEWAY_URL` | URL HTTPS base do serviço no Render | Sim em produção (fail-closed) |
-| `RENDER_DATA_GATEWAY_TOKEN` | Segredo compartilhado com o Render (não registrar valor em documentos) | Sim em produção |
-| `RENDER_DATA_GATEWAY_TIMEOUT_MS` | `45000` recomendado. Limitado à faixa de 5000 a 50000 | Recomendado |
-| `HEALTH_ALLOW_DIRECT_UPSTREAM` | Deixar **sem valor** em produção. `true` permite consumo direto (exceção temporária e explícita) | Não |
 | `CORS_ORIGINS` | origens externas confiáveis, uma por vírgula | Só para frontend/API em domínios diferentes |
 
 A API permite a própria origem automaticamente. Se a interface e a API forem chamadas pelo mesmo domínio Vercel, `CORS_ORIGINS` não precisa incluir URLs de preview. Para consumo cross-origin, informe apenas origens exatas, incluindo `https://`.
