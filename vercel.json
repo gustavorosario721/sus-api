@@ -159,5 +159,29 @@
         }
       ]
     }
+  ],
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "healthdata-brasil-sus.vercel.app"
+        }
+      ],
+      "destination": "https://acolhe-sus.vercel.app/:path*",
+      "permanent": true
+    },
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "sus-api-seven.vercel.app"
+        }
+      ],
+      "destination": "https://acolhe-sus.vercel.app/:path*",
+      "permanent": true
+    }
   ]
 }
