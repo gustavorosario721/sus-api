@@ -98,3 +98,20 @@ The suite therefore detects regressions in the behavior it claims to cover.
 | Live DEMAS, IBGE, Vercel, Render, Supabase calls | Forbidden for automated tests and not possible without network |
 | Cold-start duration on Render Free | Requires a deployed Preview |
 | Concurrency under real load | Not measured |
+
+
+## Atualização do Cristo Redentor 3D — 10/12/2026
+
+- `node --test frontend/src/features/maps/tourist3d.test.js`: 4/4 testes aprovados, incluindo pedestal, túnica, cabeça e braços abertos do Cristo Redentor.
+- `npm run check`: aprovado.
+- `npm test`: 181 testes aprovados; 4 testes não iniciaram por ausência dos pacotes `express` e `zod` em `node_modules`.
+- A instalação completa com `npm ci` excedeu o limite de execução do ambiente; portanto, o build Vite e a validação visual em navegador não foram confirmados nesta sessão.
+- O modelo é uma representação cartográfica estilizada por extrusões GeoJSON, não uma malha escultórica de alta precisão nem um arquivo GLB/GLTF.
+
+
+## Atualização Elevador Lacerda + atrativos nacionais 3D — 10/12/2026
+
+- `node --test frontend/src/features/maps/tourist3d.test.js`: **5 aprovados, 0 falhas**. Inclui cadastro 27/27 UFs, geometria genérica para todos, validação de coordenadas, modelo do Cristo Redentor e modelo do Elevador Lacerda.
+- `npm run check`: **aprovado** (exit 0).
+- `npm test`: 186 testes descobertos, 182 aprovados e 4 não executados porque faltam dependências: `express` em `backend/app.query.test.js` e `zod` em `backend/infographicScope.test.js`, `backend/ministry.pipeline.test.js` e `backend/ministry.test.js`.
+- `npm run build`/Vite e a inspeção visual em navegador não foram executados; o parser JSX ainda precisa ser validado com as dependências instaladas.

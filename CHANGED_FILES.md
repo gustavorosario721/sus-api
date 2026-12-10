@@ -52,3 +52,26 @@ All paths are repository-relative. Every file is new or modified; none is delete
 | `services/data-gateway/semaphore.js` | new | New concurrency semaphore. | Bounded in-flight upstream requests with timed queue; idempotent release. | F-02, F-06 |
 | `services/data-gateway/semaphore.test.js` | new | Semaphore tests. | Limit, FIFO handoff, timeout removal, idempotent release, invalid limit. | F-02 |
 | `shared/timeouts.js` | new | New single source of timeout constants. | Browser, Vercel, backend, gateway, and per-attempt budgets with documented ordering. | F-01 |
+
+
+## Atualização adicional — Cristo Redentor em 3D
+
+| Path | Status | Main change |
+|---|---|---|
+| `frontend/src/features/maps/tourist3d.js` | modified | Adiciona geometria cartográfica própria para o Cristo Redentor: pedestal em degraus, túnica, ombros, braços e mãos abertos, pescoço e cabeça. Exporta ID estável do marco e mantém os modelos genéricos dos demais atrativos. |
+| `frontend/src/features/maps/tourist3d.test.js` | modified | Adiciona teste de existência do ponto RJ e das partes fundamentais do modelo 3D. |
+| `frontend/src/features/maps/BrazilGeospatialMap.jsx` | modified | Adiciona fonte/camada independente do Cristo, visível por padrão no 3D, marcador 2D alternativo, rótulo, controle próprio e popup com referência OSM. Exclui o Cristo da camada genérica para evitar duplicação. |
+| `docs/MARCADORES-TURISTICOS-3D.md` | modified | Documenta a nova geometria e os limites da representação simbólica. |
+| `docs/INTEGRACAO-MAPA-3D-CLAUDE.md` | modified | Atualiza o escopo da integração e as verificações pendentes. |
+| `README.md` | modified | Registra o destaque cartográfico 3D do Cristo Redentor. |
+
+
+## Atualização adicional — Elevador Lacerda e cobertura turística nacional — 10/12/2026
+
+| Path | Status | Main change |
+|---|---|---|
+| `frontend/src/features/maps/tourist3d.js` | modified | Adiciona `LACERDA_ELEVATOR_ID` e modelo cartográfico próprio do Elevador Lacerda com duas torres em alturas distintas, mirantes, passarela, volumes art déco e detalhes verticais. |
+| `frontend/src/features/maps/tourist3d.test.js` | modified | Adiciona teste do modelo específico do Elevador Lacerda, validação da localização em Salvador/BA e das partes 3D essenciais. |
+| `frontend/src/features/maps/BrazilGeospatialMap.jsx` | modified | Ativa por padrão a camada dos 26 atrativos estaduais + DF e atualiza o rótulo e a atribuição cartográfica para 27 referências. Mantém o Cristo Redentor em camada independente. |
+| `docs/MARCADORES-TURISTICOS-3D.md` | modified | Documenta a geometria do Elevador Lacerda, a cobertura de 27 UFs e a camada turística ativada por padrão. |
+| `docs/INTEGRACAO-MAPA-3D-CLAUDE.md` | modified | Atualiza o resumo da integração com o modelo próprio do Elevador Lacerda e a visibilidade nacional. |

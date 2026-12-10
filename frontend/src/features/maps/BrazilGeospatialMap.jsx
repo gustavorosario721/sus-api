@@ -6,6 +6,7 @@ import { formatNumber } from '../../lib/data.js';
 import { UF_CODE_BY_SIGLA, municipalityCodeFromFeature, stateCodeFromFeature, ufByCode } from '../../geo3d/territories.js';
 import { facilityPointCollection, geometryBounds, municipalityMapCollection, stateMapCollection, touristPointCollection } from './mapGeoData.js';
 import { TOURIST_ATTRACTIONS } from './touristAttractions.js';
+import { CHRIST_REDEEMER_ID, touristModelCollection } from './tourist3d.js';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './BrazilGeospatialMap.css';
 
@@ -13,6 +14,8 @@ const LIGHT_STYLE = 'https://tiles.openfreemap.org/styles/positron';
 const DARK_STYLE = 'https://tiles.openfreemap.org/styles/dark';
 const BRAZIL_VIEW = { center_lat: -14.2, center_lng: -51.9, zoom: 3.15, bearing: -5 };
 const EMPTY_COLLECTION = { type: 'FeatureCollection', features: [] };
+const CHRIST_REDEEMER = TOURIST_ATTRACTIONS.find(point => point.id === CHRIST_REDEEMER_ID);
+const GENERAL_TOURIST_ATTRACTIONS = TOURIST_ATTRACTIONS.filter(point => point.id !== CHRIST_REDEEMER_ID);
 const CATEGORY_COLORS = {
   Natureza: '#16846c', História: '#bd7a32', Cultura: '#7253af',
   Museu: '#167d9a', Praia: '#147cae', Arquitetura: '#b34d72'
@@ -24,6 +27,10 @@ function isDarkTheme() {
 
 function safeText(value, fallback = '') {
   return typeof value === 'string' && value.trim() ? value.trim() : fallback;
+}
+
+function normalizedPlaceName(value) {
+  return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLocaleLowerCase('pt-BR');
 }
 
 function areaName(feature, level) {
@@ -42,6 +49,35 @@ function categoryExpression() {
     'Arquitetura', CATEGORY_COLORS.Arquitetura,
     '#7253af'
   ];
+}
+
+function touristGroundHeight(point, context) {
+  const {
+    selectedState, layers, hasEpidemiology, municipalityCount,
+    municipalityFeatures, stateFeatures, maxStateCount, maxMunicipalityCount
+  } = context;
+  const code = String(UF_CODE_BY_SIGLA[point.uf] || '');
+  if (selectedState && code !== String(selectedState)) return 0;
+
+  const boundariesVisible = selectedState ? layers.municipalBoundaries : layers.stateBoundaries;
+  const epiOn = layers.epidemiology && hasEpidemiology;
+  if (!epiOn) {
+    const hasUnderlyingExtrusion = boundariesVisible && (!selectedState || municipalityCount > 0);
+    return hasUnderlyingExtrusion ? (selectedState ? 10000 : 26000) : 0;
+  }
+
+  const area = selectedState
+    ? municipalityFeatures.features.find(feature =>
+        String(feature.properties.stateCode || '') === code
+        && normalizedPlaceName(areaName(feature, 'municipality')) === normalizedPlaceName(point.municipality)
+      )
+    : stateFeatures.features.find(feature => String(feature.properties.code) === code);
+  if (!area) return 0;
+
+  const max = Math.max(1, selectedState ? maxMunicipalityCount : maxStateCount);
+  if (area.properties.hasData === false) return 9000;
+  const records = Number(area.properties.records) || 0;
+  return 9000 + 86000 * Math.min(1, Math.max(0, records) / max);
 }
 
 function countColorExpression(maxValue) {
@@ -65,6 +101,8 @@ function addSources(map) {
   map.addSource('health-points', { type: 'geojson', data: EMPTY_COLLECTION, cluster: true, clusterMaxZoom: 9, clusterRadius: 48 });
   map.addSource('health-density-points', { type: 'geojson', data: EMPTY_COLLECTION });
   map.addSource('tourism-points', { type: 'geojson', data: EMPTY_COLLECTION });
+  map.addSource('tourism-models', { type: 'geojson', data: EMPTY_COLLECTION, tolerance: 0 });
+  map.addSource('christ-redentor-models', { type: 'geojson', data: EMPTY_COLLECTION, tolerance: 0 });
 }
 
 function addLayer(map, layer, belowLabels = false) {
@@ -181,6 +219,7 @@ function addLayers(map) {
   });
   addLayer(map, {
     id: 'tourism-point', type: 'circle', source: 'tourism-points',
+    filter: ['!=', ['get', 'id'], CHRIST_REDEEMER_ID],
     paint: {
       'circle-color': categoryExpression(), 'circle-radius': 9,
       'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2.4,
@@ -188,7 +227,51 @@ function addLayers(map) {
     }
   });
   addLayer(map, {
+    id: 'tourism-3d', type: 'fill-extrusion', source: 'tourism-models',
+    paint: {
+      'fill-extrusion-color': ['get', 'color'],
+      'fill-extrusion-height': ['get', 'height'],
+      'fill-extrusion-base': ['get', 'base'],
+      'fill-extrusion-opacity': 0.96,
+      'fill-extrusion-vertical-gradient': true
+    }
+  });
+  addLayer(map, {
+    id: 'christ-redentor-3d', type: 'fill-extrusion', source: 'christ-redentor-models',
+    paint: {
+      'fill-extrusion-color': ['get', 'color'],
+      'fill-extrusion-height': ['get', 'height'],
+      'fill-extrusion-base': ['get', 'base'],
+      'fill-extrusion-opacity': 0.99,
+      'fill-extrusion-vertical-gradient': true
+    }
+  });
+  addLayer(map, {
+    id: 'christ-redentor-point', type: 'circle', source: 'tourism-points',
+    filter: ['==', ['get', 'id'], CHRIST_REDEEMER_ID],
+    paint: {
+      'circle-color': '#e9e6dc', 'circle-radius': 8.5,
+      'circle-stroke-color': '#8c8980', 'circle-stroke-width': 2.2,
+      'circle-opacity': 1
+    }
+  });
+  addLayer(map, {
+    id: 'christ-redentor-label', type: 'symbol', source: 'tourism-points', minzoom: 3.0,
+    filter: ['==', ['get', 'id'], CHRIST_REDEEMER_ID],
+    layout: {
+      'text-field': 'Cristo Redentor', 'text-size': 12,
+      'text-font': ['Noto Sans Bold'], 'text-offset': [0, 1.35],
+      'text-anchor': 'top', 'text-allow-overlap': false
+    },
+    paint: {
+      'text-color': isDarkTheme() ? '#f4f8fb' : '#18394c',
+      'text-halo-color': isDarkTheme() ? '#102332' : '#ffffff',
+      'text-halo-width': 1.6
+    }
+  });
+  addLayer(map, {
     id: 'tourism-label', type: 'symbol', source: 'tourism-points', minzoom: 5.4,
+    filter: ['!=', ['get', 'id'], CHRIST_REDEEMER_ID],
     layout: {
       'text-field': ['get', 'name'], 'text-size': 11,
       'text-font': ['Noto Sans Regular'], 'text-offset': [0, 1.25],
@@ -258,7 +341,11 @@ function syncLayers(map, { mode, layers, selectedState, municipalitiesLoaded, ha
   setLayerVisibility(map, 'health-clusters', layers.healthFacilities);
   setLayerVisibility(map, 'health-cluster-count', layers.healthFacilities);
   setLayerVisibility(map, 'health-point', layers.healthFacilities);
-  setLayerVisibility(map, 'tourism-point', layers.tourism);
+  setLayerVisibility(map, 'tourism-point', layers.tourism && !threeD);
+  setLayerVisibility(map, 'tourism-3d', layers.tourism && threeD);
+  setLayerVisibility(map, 'christ-redentor-3d', layers.christRedeemer && threeD);
+  setLayerVisibility(map, 'christ-redentor-point', layers.christRedeemer && !threeD);
+  setLayerVisibility(map, 'christ-redentor-label', layers.christRedeemer);
   setLayerVisibility(map, 'tourism-label', layers.tourism);
   setLayerVisibility(map, 'state-labels', layers.cities && national);
   setLayerVisibility(map, 'municipality-labels', layers.cities && Boolean(selectedState) && municipalitiesLoaded);
@@ -336,7 +423,8 @@ export default function BrazilGeospatialMap({
   const [layers, setLayers] = useState(() => ({
     healthFacilities: facilities.length > 0,
     facilityDensity: false,
-    tourism: false,
+    tourism: true,
+    christRedeemer: true,
     stateBoundaries: true,
     municipalBoundaries: true,
     cities: true,
@@ -346,7 +434,8 @@ export default function BrazilGeospatialMap({
   const layerDefaults = useMemo(() => ({
     healthFacilities: facilities.length > 0,
     facilityDensity: false,
-    tourism: false,
+    tourism: true,
+    christRedeemer: true,
     stateBoundaries: true,
     municipalBoundaries: true,
     cities: true,
@@ -582,6 +671,62 @@ export default function BrazilGeospatialMap({
     if (map.getLayer('municipality-selection')) map.setFilter('municipality-selection', ['==', ['get', 'code'], selectedTerritory?.level === 'municipality' ? selectedTerritory.code : '']);
   }, [mode, layers, selectedState, selectedTerritory, municipalityCount, hasEpidemiology, maxStateCount, maxMunicipalityCount, ready]);
 
+  // O Cristo Redentor permanece como marco 3D independente dos demais atrativos.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready || mode !== '3d' || !layers.christRedeemer || !CHRIST_REDEEMER) return undefined;
+
+    const groundOf = point => touristGroundHeight(point, {
+      selectedState, layers, hasEpidemiology, municipalityCount,
+      municipalityFeatures, stateFeatures, maxStateCount, maxMunicipalityCount
+    });
+    const update = () => {
+      const source = map.getSource('christ-redentor-models');
+      if (!source) return;
+      source.setData(touristModelCollection([CHRIST_REDEEMER], {
+        zoom: map.getZoom(),
+        colors: CATEGORY_COLORS,
+        groundOf
+      }));
+    };
+
+    update();
+    map.on('zoomend', update);
+    return () => map.off('zoomend', update);
+  }, [
+    ready, mode, layers, selectedState, hasEpidemiology, municipalityCount,
+    stateFeatures, municipalityFeatures, maxStateCount, maxMunicipalityCount
+  ]);
+
+  // Constrói marcadores turísticos simbólicos em 3D, apoiados na altura da camada territorial visível.
+  // As dimensões são expressas em metros de mapa para manter o símbolo legível durante a navegação.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready || mode !== '3d' || !layers.tourism) return undefined;
+
+    const groundOf = point => touristGroundHeight(point, {
+      selectedState, layers, hasEpidemiology, municipalityCount,
+      municipalityFeatures, stateFeatures, maxStateCount, maxMunicipalityCount
+    });
+
+    const update = () => {
+      const source = map.getSource('tourism-models');
+      if (!source) return;
+      source.setData(touristModelCollection(GENERAL_TOURIST_ATTRACTIONS, {
+        zoom: map.getZoom(),
+        colors: CATEGORY_COLORS,
+        groundOf
+      }));
+    };
+
+    update();
+    map.on('zoomend', update);
+    return () => map.off('zoomend', update);
+  }, [
+    ready, mode, layers, selectedState, hasEpidemiology, municipalityCount,
+    stateFeatures, municipalityFeatures, maxStateCount, maxMunicipalityCount
+  ]);
+
   const selectState = useCallback(async (feature, map) => {
     const code = feature?.properties?.code || stateCodeFromFeature(feature);
     const state = ufByCode(code);
@@ -624,7 +769,11 @@ export default function BrazilGeospatialMap({
       const current = latestRef.current;
       const visibleLayers = [];
       if (current.layers.healthFacilities) visibleLayers.push('health-point', 'health-clusters', 'health-cluster-count');
-      if (current.layers.tourism) visibleLayers.push('tourism-point');
+      if (current.layers.tourism) visibleLayers.push(current.mode === '3d' ? 'tourism-3d' : 'tourism-point');
+      if (current.layers.christRedeemer) visibleLayers.push(
+        current.mode === '3d' ? 'christ-redentor-3d' : 'christ-redentor-point',
+        'christ-redentor-label'
+      );
       if (current.selectedState && (current.layers.municipalBoundaries || (current.layers.epidemiology && current.hasEpidemiology))) visibleLayers.push(
         current.mode === '3d' ? 'municipality-extrusion-3d' : 'municipality-fill-2d',
         current.mode === '3d' ? 'epi-municipality-3d' : 'epi-municipality-2d'
@@ -641,11 +790,13 @@ export default function BrazilGeospatialMap({
         });
         return;
       }
-      const point = hits.find(feature => feature.layer.id === 'health-point' || feature.layer.id === 'tourism-point');
+      const point = hits.find(feature => ['health-point', 'tourism-point', 'tourism-3d', 'christ-redentor-point', 'christ-redentor-3d', 'christ-redentor-label'].includes(feature.layer.id));
       if (point) {
         if (point.layer.id === 'health-point') current.onSelectPoint?.(String(point.properties.id));
         new maplibre.Popup({ closeButton: true, closeOnClick: true, maxWidth: '280px' })
-          .setLngLat(point.geometry.coordinates)
+          .setLngLat(['tourism-3d', 'christ-redentor-3d'].includes(point.layer.id)
+            ? [Number(point.properties.lon), Number(point.properties.lat)]
+            : point.geometry.coordinates)
           .setDOMContent(createPopupNode(maplibre, point))
           .addTo(map);
         return;
@@ -666,7 +817,9 @@ export default function BrazilGeospatialMap({
     const onMove = event => {
       const current = latestRef.current;
       const layersToInspect = [
-        current.layers.tourism && 'tourism-point',
+        current.layers.tourism && (current.mode === '3d' ? 'tourism-3d' : 'tourism-point'),
+        current.layers.christRedeemer && (current.mode === '3d' ? 'christ-redentor-3d' : 'christ-redentor-point'),
+        current.layers.christRedeemer && 'christ-redentor-label',
         current.layers.healthFacilities && 'health-point',
         current.selectedState && (current.layers.municipalBoundaries || (current.layers.epidemiology && current.hasEpidemiology)) && (current.mode === '3d' ? 'municipality-extrusion-3d' : 'municipality-fill-2d'),
         current.selectedState && (current.layers.municipalBoundaries || (current.layers.epidemiology && current.hasEpidemiology)) && (current.mode === '3d' ? 'epi-municipality-3d' : 'epi-municipality-2d'),
@@ -688,7 +841,8 @@ export default function BrazilGeospatialMap({
   const layerItems = [
     ['healthFacilities', 'Rede de saúde', facilities.length > 0],
     ['facilityDensity', 'Concentração da rede', facilities.length > 0],
-    ['tourism', `Atrativos verificados · 1 por UF`, true],
+    ['christRedeemer', 'Cristo Redentor · modelo 3D', true],
+    ['tourism', 'Atrativos turísticos 3D · 1 por UF', true],
     ['stateBoundaries', 'Limites estaduais', true],
     ['municipalBoundaries', 'Limites municipais', true],
     ['cities', 'Rótulos de UFs e municípios', true],
@@ -741,6 +895,6 @@ export default function BrazilGeospatialMap({
       </aside>}
     </>}
     {municipalityStatus.loading && ready && <div className="geospatial-map-status" role="status"><LoaderCircle size={14} className="geospatial-spinner" /> Carregando limites do IBGE…</div>}
-    <div className="geospatial-map-provenance">Malhas: IBGE · Base: OpenFreeMap / OpenMapTiles / OSM · 1 atrativo selecionado por UF (OSM/ODbL), não inventário completo.</div>
+    <div className="geospatial-map-provenance">Malhas: IBGE · Base: OpenFreeMap / OpenMapTiles / OSM · 27 atrativos turísticos (26 estados + DF; OSM/ODbL), modelos 3D simbólicos; não é inventário completo nem dado do SUS.</div>
   </section>;
 }

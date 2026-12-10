@@ -93,3 +93,15 @@
 - In-flight request coalescing (F-06 remainder).
 - Capture real DEMAS and IBGE responses from an authorized environment to replace the structural fixtures.
 - Measure cold-start duration on Render Free and adjust the timeout budget if needed.
+
+
+## 10. Atualização de marcos turísticos 3D — 10/12/2026
+
+- O cadastro já contém 27 atrativos, um por unidade federativa (26 estados + DF), com referências OSM. O conjunto continua sendo uma seleção ilustrativa, não um inventário turístico completo.
+- O Elevador Lacerda (Salvador/BA, OSM `way/59224731`) agora usa modelo 3D específico composto por duas torres em cotas distintas, volumes art déco, mirantes e passarela superior.
+- O Cristo Redentor mantém sua geometria independente.
+- A camada turística dos demais atrativos passou a começar ativada; pode ser desligada pelo painel de camadas.
+- As geometrias são polígonos extrudados pelo MapLibre, não malhas GLB/GLTF nem réplicas arquitetônicas em escala real.
+- Validação desta atualização: `node --test frontend/src/features/maps/tourist3d.test.js` — 5/5 testes aprovados; `npm run check` — aprovado.
+- `npm test`: 186 testes descobertos, 182 aprovados e 4 não executados por dependências ausentes (`express` e `zod`): `backend/app.query.test.js`, `backend/infographicScope.test.js`, `backend/ministry.pipeline.test.js` e `backend/ministry.test.js`.
+- O build Vite e a inspeção visual no navegador não foram executados nesta atualização.

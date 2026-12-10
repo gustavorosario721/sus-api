@@ -93,6 +93,7 @@ A existência de uma operação no Swagger não significa autorização para exp
 - O heatmap de estabelecimentos mostra concentração de unidades, não casos epidemiológicos.
 - O mapa epidemiológico usa agregados territoriais; o coroplético municipal mostra somente até 25 municípios com códigos disponíveis na página atual. Não representa localização de pacientes.
 - Mapa territorial 3D (visão padrão em **Epidemiologia**, alternável para 2D): Brasil → UF → municípios, com malhas oficiais do IBGE. Detalhes em `docs/MAPA-3D-TERRITORIAL.md`. A cobertura cartográfica nacional por todos os municípios de uma só vez não é carregada, por desempenho; os municípios são carregados por UF sob demanda.
+- Atrativos turísticos cartográficos 3D em todas as 27 unidades federativas (um por UF), com a camada ativada por padrão. Cristo Redentor (RJ) e Elevador Lacerda (Salvador/BA) recebem geometrias próprias estilizadas; os demais atrativos usam miniaturas por categoria. Os modelos são símbolos cartográficos, não réplicas arquitetônicas de alta precisão; consulte `docs/MARCADORES-TURISTICOS-3D.md`.
 
 ## Segurança e LGPD
 
