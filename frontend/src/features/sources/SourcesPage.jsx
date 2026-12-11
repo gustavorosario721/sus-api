@@ -9,6 +9,16 @@ import {
 } from 'lucide-react';
 import { getSources, getSourceStatus } from '../../api.js';
 import { ErrorPanel, Loading, PageHeading, StatusPill } from '../../components/ui.jsx';
+
+function formatDate(value) {
+  if (!value) return '—';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '—';
+  return new Intl.DateTimeFormat('pt-BR', {
+    dateStyle: 'short',
+    timeStyle: 'short'
+  }).format(date);
+}
 export function SourcesPage() {
   const [status, setStatus] = useState(null);
   const [sources, setSources] = useState([]);
