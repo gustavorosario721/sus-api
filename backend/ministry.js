@@ -565,6 +565,15 @@ async function checkSourceEndpoint(resourceId, spec, deadline) {
       deadline
     });
     const inspection = inspectRecordPayload(response.data, resource.profile);
+    if (!inspection.ok && resourceId === 'hospitalsBeds') {
+      const sample = extractRecords(response.data)[0];
+      console.info('[source-schema-diagnostic]', JSON.stringify({
+        resourceId,
+        reason: inspection.reason,
+        topLevelKeys: response.data && typeof response.data === 'object' ? Object.keys(response.data) : [],
+        recordFieldNames: sample && typeof sample === 'object' && !Array.isArray(sample) ? Object.keys(sample) : []
+      }));
+    }
     const status = inspection.ok ? classifyApiHttpStatus(response.status) : 'invalid_response';
     return {
       id: resourceId,
