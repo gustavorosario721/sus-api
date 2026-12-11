@@ -1,4 +1,4 @@
-import { Activity, BarChart3, Building2, Database, HeartPulse, Home, Map as MapIcon, Syringe, UserRound } from 'lucide-react';
+import { Activity, BarChart3, Building2, Database, HeartPulse, Home, Map as MapIcon, Syringe } from 'lucide-react';
 
 export const navItems = [
   { to: '/', label: 'Visão geral', icon: Home, end: true },
@@ -9,5 +9,4 @@ export const navItems = [
   { to: '/analises', label: 'Infográfico', icon: BarChart3 },
   { to: '/fontes', label: 'Fontes e metodologia', icon: Database },
   { to: '/salvos', label: 'Consultas salvas', icon: HeartPulse },
-  { to: '/perfil', label: 'Perfil profissional', icon: UserRound }
 ];
