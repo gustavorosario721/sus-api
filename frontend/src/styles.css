@@ -900,7 +900,7 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
   .infographic-comparison-values { grid-template-columns: minmax(0,1fr); }
 }
 
-/* Fase 4: vacinação, perfil profissional e Assistente acolheSUS */
+/* Fase 4: vacinação e Assistente acolheSUS */
 .vaccination-experience { display: grid; gap: 16px; margin-bottom: 17px; }
 .vaccination-hero { display: grid; grid-template-columns: minmax(0,1.45fr) minmax(250px,.7fr); align-items: center; gap: 18px; min-height: 292px; padding: 23px 25px; border: 1px solid rgba(65,157,180,.2); border-radius: 20px; background: radial-gradient(circle at 82% 30%,rgba(80,198,207,.19),transparent 34%),linear-gradient(122deg,rgba(255,255,255,.72),rgba(212,242,244,.51)); box-shadow: inset 0 1px rgba(255,255,255,.7),0 13px 35px rgba(23,84,104,.07); }
 .vaccination-hero-copy { min-width: 0; }
@@ -923,11 +923,11 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 .vaccination-mascot-message svg { flex: none; color: #2c9b82; }
 .vaccination-mascot-attribution { max-width: 310px; margin-top: 6px; color: var(--muted); font-size: 8px; line-height: 1.4; text-align: center; }
 @keyframes vaccination-float { 0%,100% { transform: translateY(0) rotate(-.5deg); } 50% { transform: translateY(-5px) rotate(.5deg); } }
-.vaccination-live-panel,.vaccination-empty-panel,.profile-completion-panel,.demo-profile-panel { padding: 19px; border: 1px solid var(--line); border-radius: 16px; background: var(--glass-surface); box-shadow: inset 0 1px var(--glass-highlight),0 10px 28px rgba(28,76,99,.045); }
-.vaccination-section-heading,.profile-section-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
-.vaccination-section-heading h2,.profile-section-heading h2 { margin: 4px 0 0; color: var(--text); font: 750 17px/1.2 Manrope,sans-serif; }
-.vaccination-section-heading p,.profile-section-heading p { margin: 4px 0 0; color: var(--muted); font-size: 9px; }
-.vaccination-source-status,.profile-step-tag { display: inline-flex; align-items: center; gap: 5px; padding: 6px 9px; border: 1px solid rgba(48,157,123,.2); border-radius: 999px; color: #2d8a70; background: rgba(58,171,131,.07); font-size: 8px; font-weight: 750; white-space: nowrap; }
+.vaccination-live-panel,.vaccination-empty-panel { padding: 19px; border: 1px solid var(--line); border-radius: 16px; background: var(--glass-surface); box-shadow: inset 0 1px var(--glass-highlight),0 10px 28px rgba(28,76,99,.045); }
+.vaccination-section-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.vaccination-section-heading h2 { margin: 4px 0 0; color: var(--text); font: 750 17px/1.2 Manrope,sans-serif; }
+.vaccination-section-heading p { margin: 4px 0 0; color: var(--muted); font-size: 9px; }
+.vaccination-source-status { display: inline-flex; align-items: center; gap: 5px; padding: 6px 9px; border: 1px solid rgba(48,157,123,.2); border-radius: 999px; color: #2d8a70; background: rgba(58,171,131,.07); font-size: 8px; font-weight: 750; white-space: nowrap; }
 .vaccination-provenance { display: flex; flex-wrap: wrap; gap: 7px 14px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; color: var(--muted); font-size: 8px; }
 .vaccination-provenance span { display: inline-flex; align-items: center; gap: 4px; }
 .vaccination-provenance svg { flex: none; }
@@ -952,57 +952,8 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 .vaccination-empty-icon { display: grid; flex: none; width: 39px; height: 39px; place-items: center; border-radius: 12px; color: var(--blue); background: var(--soft-blue); }
 .vaccination-empty-panel b { color: var(--text); font-size: 10px; }
 .vaccination-empty-panel p { margin: 4px 0 0; color: var(--muted); font-size: 8px; line-height: 1.5; }
-:root[data-theme="dark"] .vaccination-hero,:root[data-theme="dark"] .vaccination-live-panel,:root[data-theme="dark"] .vaccination-empty-panel,:root[data-theme="dark"] .vaccination-chart-card,:root[data-theme="dark"] .profile-completion-panel,:root[data-theme="dark"] .demo-profile-panel { background: rgba(17,42,61,.78); }
+:root[data-theme="dark"] .vaccination-hero,:root[data-theme="dark"] .vaccination-live-panel,:root[data-theme="dark"] .vaccination-empty-panel,:root[data-theme="dark"] .vaccination-chart-card { background: rgba(17,42,61,.78); }
 :root[data-theme="dark"] .vaccination-dataset-card,:root[data-theme="dark"] .vaccination-mascot-message { background: rgba(7,23,36,.58); }
-
-.profile-page { display: grid; gap: 14px; }
-.profile-account-chip { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 9px; }
-.demo-profile-panel { display: grid; gap: 10px; border-color: rgba(224,161,70,.3); }
-.demo-profile-heading { display: flex; align-items: center; gap: 9px; }
-.demo-profile-heading>span:first-child { display: grid; width: 32px; height: 32px; place-items: center; border-radius: 9px; color: #a36b1c; background: rgba(221,163,78,.12); }
-.demo-profile-heading b,.demo-profile-heading small { display: block; }
-.demo-profile-heading b { color: var(--text); font-size: 10px; }
-.demo-profile-heading small { margin-top: 3px; color: var(--muted); font-size: 8px; }
-.demo-only-badge { margin-left: auto; padding: 4px 7px; border-radius: 99px; color: #a36b1c; background: rgba(221,163,78,.13); font-size: 7px; font-weight: 850; letter-spacing: .6px; }
-.demo-profile-panel>p { margin: 0; color: var(--muted); font-size: 8px; line-height: 1.5; }
-.demo-persona-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 8px; }
-.demo-persona-grid button { display: grid; gap: 4px; min-width: 0; padding: 10px; border: 1px solid var(--line); border-radius: 10px; color: var(--text); background: transparent; text-align: left; cursor: pointer; }
-.demo-persona-grid button.active { border-color: rgba(198,138,53,.55); background: rgba(221,163,78,.08); }
-.demo-persona-grid b { font-size: 8px; }
-.demo-persona-grid small { color: var(--muted); font-size: 7px; line-height: 1.4; }
-.demo-profile-note { display: flex; align-items: flex-start; gap: 7px; color: #89621f; font-size: 8px; line-height: 1.45; }
-.demo-profile-note svg { flex: none; }
-.profile-completion-panel { display: grid; gap: 13px; }
-.profile-persistence-note { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border: 1px solid rgba(203,146,54,.2); border-radius: 10px; color: #88652c; background: rgba(221,163,78,.07); font-size: 8px; line-height: 1.5; }
-.profile-persistence-note svg { flex: none; }
-.profile-display-name { display: grid; gap: 5px; max-width: 520px; }
-.profile-display-name label { color: var(--muted); font-size: 8px; font-weight: 700; }
-.profile-registration-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding-top: 12px; border-top: 1px solid var(--line); }
-.profile-registration-header h3 { margin: 0; color: var(--text); font-size: 11px; }
-.profile-registration-header p { margin: 4px 0 0; color: var(--muted); font-size: 8px; }
-.professional-registration-list { display: grid; gap: 7px; }
-.professional-registration-card { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 10px; border: 1px solid var(--line); border-radius: 10px; }
-.professional-registration-icon { display: grid; flex: none; width: 31px; height: 31px; place-items: center; border-radius: 9px; color: #358c77; background: rgba(52,155,122,.09); }
-.professional-registration-details { display: grid; flex: 1; min-width: 0; gap: 3px; }
-.professional-registration-details b { color: var(--text); font-size: 9px; }
-.professional-registration-details span { color: var(--muted); font-size: 8px; overflow-wrap: anywhere; }
-.professional-registration-actions { display: flex; align-items: center; gap: 6px; }
-.professional-registration-actions .btn-outline-custom { padding: 6px 8px; font-size: 8px; }
-.profile-remove-button,.professional-form-heading button { display: grid; flex: none; width: 30px; height: 30px; place-items: center; border: 1px solid var(--line); border-radius: 8px; color: var(--muted); background: transparent; cursor: pointer; }
-.profile-remove-button:hover { color: #ad4e4a; border-color: rgba(193,92,75,.3); }
-.profile-empty-registrations { display: flex; align-items: center; gap: 8px; padding: 15px; border: 1px dashed var(--line); border-radius: 10px; color: var(--muted); font-size: 8px; }
-.professional-registration-form { display: grid; gap: 12px; padding: 13px; border: 1px solid rgba(58,148,166,.2); border-radius: 12px; background: rgba(49,143,162,.035); }
-.professional-form-heading { display: flex; align-items: center; justify-content: space-between; color: var(--text); font-size: 9px; }
-.professional-form-heading button { width: 25px; height: 25px; }
-.professional-form-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
-.profile-field-error { color: #b14d49; font-size: 8px; }
-.professional-registration-form [aria-invalid="true"] { border-color: #b14d49; }
-.professional-form-actions,.profile-save-row { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
-.profile-save-row { justify-content: flex-start; padding-top: 12px; border-top: 1px solid var(--line); }
-.profile-saved-state { display: inline-flex; align-items: center; gap: 5px; color: #358c77; font-size: 8px; font-weight: 700; }
-.profile-status-message { color: var(--muted); font-size: 8px; line-height: 1.5; }
-.profile-status-message.success { color: #358c77; }
-:root[data-theme="dark"] .professional-registration-card,:root[data-theme="dark"] .professional-registration-form { background: rgba(7,23,36,.36); }
 
 .assistant-launcher { position: fixed; z-index: 1300; right: 22px; bottom: 20px; display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 7px 13px 7px 8px; border: 1px solid rgba(66,153,168,.34); border-radius: 999px; color: #10445e; background: rgba(244,252,253,.9); box-shadow: 0 9px 28px rgba(19,67,91,.2),inset 0 1px rgba(255,255,255,.9); backdrop-filter: blur(16px); font-size: 10px; font-weight: 800; cursor: pointer; }
 .assistant-launcher-icon,.assistant-avatar { display: grid; flex: none; width: 32px; height: 32px; place-items: center; border-radius: 50%; color: #fff; background: linear-gradient(145deg,#47b3be,#187795); box-shadow: inset 0 1px rgba(255,255,255,.45); }
@@ -1043,10 +994,9 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 :root[data-theme="dark"] .assistant-dock { border-color: rgba(96,184,194,.3); background: rgba(13,34,49,.96); }
 :root[data-theme="dark"] .assistant-dock-header { background: rgba(30,68,82,.65); }
 :root[data-theme="dark"] .assistant-message-bubble,:root[data-theme="dark"] .assistant-composer input,:root[data-theme="dark"] .assistant-suggestions button { background: rgba(23,52,70,.8); }
-.assistant-launcher:focus-visible,.assistant-dock button:focus-visible,.vaccination-mascot-button:focus-visible,.demo-persona-grid button:focus-visible,.professional-registration-form button:focus-visible,.professional-registration-actions button:focus-visible { outline: 3px solid #e2aa4e; outline-offset: 3px; }
+.assistant-launcher:focus-visible,.assistant-dock button:focus-visible,.vaccination-mascot-button:focus-visible { outline: 3px solid #e2aa4e; outline-offset: 3px; }
 @media (max-width: 900px) {
   .vaccination-indicator-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
-  .demo-persona-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
 @media (max-width: 680px) {
   .vaccination-hero { grid-template-columns: minmax(0,1fr); padding: 17px; }
@@ -1055,19 +1005,13 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
   .vaccination-mascot-attribution { grid-column: 2; text-align: left; }
   .vaccination-mascot-message { margin: 0; }
   .vaccination-dataset-list,.vaccination-chart-grid { grid-template-columns: minmax(0,1fr); }
-  .vaccination-live-panel,.profile-completion-panel,.demo-profile-panel { padding: 14px; }
-  .vaccination-section-heading,.profile-section-heading { flex-direction: column; }
-  .professional-form-grid { grid-template-columns: minmax(0,1fr); }
+  .vaccination-live-panel { padding: 14px; }
+  .vaccination-section-heading { flex-direction: column; }
   .assistant-launcher { right: 10px; bottom: 10px; }
   .assistant-dock { right: 8px; bottom: 8px; width: calc(100vw - 16px); height: min(680px,calc(100dvh - 16px)); border-radius: 16px; }
 }
 @media (max-width: 420px) {
   .vaccination-indicator-grid { grid-template-columns: minmax(0,1fr); }
-  .demo-persona-grid { grid-template-columns: minmax(0,1fr); }
-  .profile-registration-header { flex-direction: column; }
-  .professional-registration-card { flex-wrap: wrap; }
-  .professional-registration-actions { width: 100%; justify-content: flex-end; }
-  .profile-save-row { align-items: flex-start; flex-direction: column; }
 }
 @media (prefers-reduced-motion: reduce) {
   .vaccination-mascot,.assistant-typing>span { animation: none !important; }
