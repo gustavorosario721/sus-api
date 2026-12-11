@@ -22,6 +22,40 @@ test('valid facilities data wrapper is accepted', () => {
   assert.equal(result.records[0].codigo_cnes, 1234567);
 });
 
+test('SI-PNI 2020+ published microdata fields satisfy response validation', () => {
+  const payload = {
+    records: [{
+      co_cnes_estabelecimento: '1234567',
+      co_municipio_estabelecimento: '2927408',
+      sg_uf_estabelecimento: 'BA',
+      dt_vacina: '2025-04-12',
+      ds_vacina: 'Vacina de teste',
+      ds_dose_vacina: '1ª Dose',
+      co_documento: 'registro-restrito',
+      co_paciente: 'paciente-anonimizado',
+      tp_sexo_paciente: 'F',
+      nu_idade_paciente: 34
+    }]
+  };
+  const result = inspectRecordPayload(payload, 'vaccination');
+  assert.equal(result.ok, true);
+  assert.equal(result.records.length, 1);
+});
+
+test('official Hospitais e Leitos dictionary fields are recognized by their own profile', () => {
+  const payload = {
+    data: [{
+      COMP: '202612', REGIAO: 'Nordeste', UF: 'BA', MUNICIPIO: 'Salvador',
+      CNES: '1234567', 'NOME ESTABELECIMENTO': 'Hospital de teste',
+      'LEITOS EXISTENTE': 120, 'LEITOS SUS': 100,
+      'UTI TOTAL - EXIST': 20, 'NU_TELEFONE': '71999999999', 'NO_EMAIL': 'teste@example.org'
+    }]
+  };
+  const result = inspectRecordPayload(payload, 'hospitals');
+  assert.equal(result.ok, true);
+  assert.equal(result.records.length, 1);
+});
+
 test('Elasticsearch-style hits envelope is unwrapped and accepted', () => {
   const result = inspectRecordPayload(fixture('demas-elasticsearch-hits.json'), 'arbovirus');
   assert.equal(result.ok, true);

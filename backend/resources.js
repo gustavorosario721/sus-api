@@ -30,7 +30,7 @@ export const RESOURCES = {
     description: 'Relação de UBS cadastradas no CNES.'
   },
   hospitalsBeds: {
-    label: 'Hospitais e leitos', group: 'Rede de saúde', profile: 'facilities',
+    label: 'Hospitais e leitos', group: 'Rede de saúde', profile: 'hospitals',
     path: '/assistencia-a-saude/hospitais-e-leitos',
     description: 'Informações de hospitais e quantitativos de leitos. Dados de contato de pessoas físicas não são expostos.'
   },

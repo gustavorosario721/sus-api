@@ -34,12 +34,56 @@ const FIELD_PROFILES = {
   unitTypes: profile(['codigo', 'codigo_tipo_unidade', 'descricao', 'descricao_tipo_unidade', 'nome', 'tipo_unidade']),
   arbovirus: profile(['nu_ano', 'ano', 'id_municip', 'id_municipio', 'co_ibge', 'codigo_municipio', 'municipio', 'nome_municipio', 'sg_uf', 'uf']),
   vaccination: profile([
-    'nu_ano', 'ano', 'nu_comp', 'competencia', 'nu_mes', 'mes', 'sg_uf', 'uf', 'co_ibge', 'codigo_municipio',
-    'id_municip', 'municipio', 'nome_municipio', 'imunobiologico', 'nome_imunobiologico', 'vacina', 'nome_vacina',
-    'dose', 'tipo_dose', 'doses', 'doses_aplicadas', 'qt_doses', 'quantidade_doses', 'total_doses', 'quantidade',
-    'faixa_etaria', 'grupo_de_atendimento', 'ano_aplicacao', 'mes_aplicacao', 'periodo',
-    // UF do estabelecimento de aplicação e UF de residência do paciente (autorizado pelo responsável).
-    'uf_estabelecimento', 'uf_paciente'
+    // Esquema agregado histórico do SI-PNI (até 2019).
+    'nu_ano', 'ano', 'anomes', 'nu_comp', 'competencia', 'nu_mes', 'mes', 'municip', 'imuno', 'uf',
+    'doses', 'dose', 'tipo_dose', 'qt_dose', 'qt_doses', 'quantidade_doses', 'total_doses',
+    'doses_aplicadas', 'quantidade', 'faixa_etaria', 'grupo_de_atendimento', 'ano_aplicacao',
+    'mes_aplicacao', 'periodo',
+    // Esquema de microdados publicado para SI-PNI (2020+): somente campos
+    // de vacinação e do estabelecimento. Campos identificadores/demográficos
+    // do paciente não entram nesta allowlist.
+    'dt_vacina', 'data_vacina',
+    'co_municipio_estabelecimento', 'codigo_municipio_estabelecimento',
+    'no_municipio_estabelecimento', 'nome_municipio_estabelecimento',
+    'sg_uf_estabelecimento', 'sigla_uf_estabelecimento',
+    'no_uf_estabelecimento', 'nome_uf_estabelecimento',
+    'co_cnes_estabelecimento', 'codigo_cnes_estabelecimento',
+    'co_vacina', 'codigo_vacina', 'sg_vacina', 'sigla_vacina', 'ds_vacina', 'descricao_vacina',
+    'imunobiologico', 'nome_imunobiologico', 'vacina', 'nome_vacina', 'sg_imunobiologico',
+    'co_dose_vacina', 'codigo_dose_vacina', 'ds_dose_vacina', 'descricao_dose_vacina',
+    'dose', 'tipo_dose', 'ds_tipo_dose',
+    'co_local_aplicacao', 'codigo_local_aplicacao', 'ds_local_aplicacao', 'descricao_local_aplicacao',
+    'co_via_administracao', 'codigo_via_administracao', 'ds_via_administracao', 'descricao_via_administracao',
+    'co_estrategia_vacinacao', 'codigo_estrategia_vacinacao',
+    'ds_estrategia_vacinacao', 'descricao_estrategia_vacinacao',
+    'co_vacina_grupo_atendimento', 'codigo_vacina_grupo_atendimento',
+    'ds_vacina_grupo_atendimento', 'descricao_vacina_grupo_atendimento',
+    'co_vacina_categoria_atendimento', 'codigo_vacina_categoria_atendimento',
+    'ds_vacina_categoria_atendimento', 'descricao_vacina_categoria_atendimento',
+    'co_tipo_estabelecimento', 'codigo_tipo_estabelecimento',
+    'ds_tipo_estabelecimento', 'descricao_tipo_estabelecimento',
+    'co_natureza_estabelecimento', 'codigo_natureza_estabelecimento',
+    'ds_natureza_estabelecimento', 'descricao_natureza_estabelecimento',
+    'co_vacina_fabricante', 'codigo_vacina_fabricante',
+    'ds_vacina_fabricante', 'descricao_vacina_fabricante',
+    // Campos de compatibilidade já usados pelo acolheSUS.
+    'sg_uf', 'uf', 'co_ibge', 'codigo_municipio', 'id_municip', 'municipio',
+    'nome_municipio', 'uf_estabelecimento', 'uf_paciente'
+  ]),
+  hospitals: profile([
+    // Dicionário oficial da base Hospitais e Leitos. Apenas dados do
+    // estabelecimento e quantidades agregadas; telefone e e-mail são omitidos.
+    'comp', 'regiao', 'uf', 'municipio', 'motivo_desabilitacao',
+    'cnes', 'nome_estabelecimento', 'razao_social', 'tp_gestao',
+    'co_tipo_unidade', 'ds_tipo_unidade', 'natureza_juridica', 'desc_natureza_juridica',
+    'no_logradouro', 'nu_endereco', 'no_complemento', 'no_bairro', 'co_cep',
+    'leitos_existente', 'leitos_sus',
+    'uti_total_exist', 'uti_total_sus',
+    'uti_adulto_exist', 'uti_adulto_sus',
+    'uti_pediatrico_exist', 'uti_pediatrico_sus',
+    'uti_neonatal_exist', 'uti_neonatal_sus',
+    'uti_queimado_exist', 'uti_queimado_sus',
+    'uti_coronariana_exist', 'uti_coronariana_sus'
   ])
 };
 
@@ -189,7 +233,7 @@ function aggregateVaccination(rows, originalRowCount = rows.length) {
   for (const row of rows) {
     // Competência (AAAAMM / AAAA-MM) só é usada quando o ano ou o mês não vêm em campos próprios.
     // Nunca é gravada em nu_mes: o mês sai como MM, e o ano, como AAAA.
-    const period = firstPeriod(row, ['nu_comp', 'competencia']);
+    const period = firstPeriod(row, ['nu_comp', 'competencia', 'anomes', 'dt_vacina', 'data_vacina']);
     const explicitYear = valueFor(row, ['nu_ano', 'ano', 'ano_aplicacao']);
     const year = explicitYear ?? (period ? String(period.year) : null);
     const explicitMonth = valueFor(row, ['nu_mes', 'mes', 'mes_aplicacao']);
@@ -203,7 +247,7 @@ function aggregateVaccination(rows, originalRowCount = rows.length) {
     let basis = null;
     const candidates = [
       ['uf_informada', valueFor(row, ['sg_uf', 'uf'])],
-      ['estabelecimento', valueFor(row, ['uf_estabelecimento'])],
+      ['estabelecimento', valueFor(row, ['uf_estabelecimento', 'sg_uf_estabelecimento', 'sigla_uf_estabelecimento', 'no_uf_estabelecimento', 'nome_uf_estabelecimento'])],
       ['paciente', valueFor(row, ['uf_paciente'])]
     ];
     for (const [name, raw] of candidates) {
@@ -211,12 +255,12 @@ function aggregateVaccination(rows, originalRowCount = rows.length) {
       if (uf) { state = uf; basis = name; break; }
     }
     if (!state) {
-      const fromMunicipality = ufFromMunicipalityCode(valueFor(row, ['co_ibge', 'codigo_municipio', 'id_municip']));
+      const fromMunicipality = ufFromMunicipalityCode(valueFor(row, ['co_ibge', 'codigo_municipio', 'id_municip', 'co_municipio_estabelecimento', 'codigo_municipio_estabelecimento', 'municip']));
       if (fromMunicipality) { state = fromMunicipality; basis = 'municipio_informado'; }
     }
-    const vaccine = valueFor(row, ['imunobiologico', 'nome_imunobiologico', 'vacina', 'nome_vacina']);
-    const dose = valueFor(row, ['dose', 'tipo_dose']);
-    const quantityRaw = valueFor(row, ['doses_aplicadas', 'qt_doses', 'quantidade_doses', 'total_doses', 'quantidade']);
+    const vaccine = valueFor(row, ['imunobiologico', 'nome_imunobiologico', 'vacina', 'nome_vacina', 'sg_imunobiologico', 'sg_vacina', 'sigla_vacina', 'ds_vacina', 'descricao_vacina', 'co_vacina', 'codigo_vacina', 'imuno']);
+    const dose = valueFor(row, ['dose', 'tipo_dose', 'ds_tipo_dose', 'ds_dose_vacina', 'descricao_dose_vacina', 'co_dose_vacina', 'codigo_dose_vacina']);
+    const quantityRaw = valueFor(row, ['doses_aplicadas', 'qt_dose', 'qt_doses', 'quantidade_doses', 'total_doses', 'quantidade']);
     const quantity = quantityRaw !== null && Number.isFinite(Number(quantityRaw)) ? Number(quantityRaw) : null;
     if (quantity !== null) {
       quantityRows += 1;

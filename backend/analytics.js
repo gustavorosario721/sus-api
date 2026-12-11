@@ -24,7 +24,7 @@ function sortedCounts(map, limit = 15) {
 function yearOf(row) {
   const explicit = valueFor(row, ['nu_ano', 'ano', 'ano_referencia', 'anoaplicacao']);
   if (explicit !== null) return String(explicit);
-  for (const name of ['nu_comp', 'competencia', 'data_competencia']) {
+  for (const name of ['nu_comp', 'competencia', 'data_competencia', 'comp', 'dt_vacina', 'data_vacina']) {
     const period = parseCompetence(valueFor(row, [name]));
     if (period) return String(period.year);
   }
@@ -35,11 +35,11 @@ function yearOf(row) {
 // primeiros dígitos do código municipal (6 ou 7 dígitos).
 function stateOf(row) {
   // Percorre os campos de UF na ordem e usa o primeiro valor reconhecido (um valor inválido não encobre o seguinte).
-  for (const name of ['sg_uf', 'uf', 'codigo_uf', 'uf_estabelecimento', 'uf_paciente']) {
+  for (const name of ['sg_uf', 'uf', 'codigo_uf', 'uf_estabelecimento', 'uf_paciente', 'sg_uf_estabelecimento', 'sigla_uf_estabelecimento']) {
     const uf = ufAbbreviation(valueFor(row, [name]));
     if (uf) return uf;
   }
-  return ufFromMunicipalityCode(valueFor(row, ['id_municip', 'id_municipio', 'co_ibge', 'codigo_municipio']));
+  return ufFromMunicipalityCode(valueFor(row, ['id_municip', 'id_municipio', 'co_ibge', 'codigo_municipio', 'co_municipio_estabelecimento', 'codigo_municipio_estabelecimento', 'municip']));
 }
 
 // Dimensões que o próprio perfil de privacidade da base não comporta. Só nesses
@@ -83,11 +83,12 @@ function dimensionStatus(resourceId, dimension, { hasValues, rowCount, sourceRec
 export function buildAnalytics(resourceId, rows, totalRecordsReported = null, options = {}) {
   const sourceRecordCount = options.sourceRecordCount ?? rows.length;
   const suppressedGroups = options.suppressedGroups ?? 0;
-  const measureFields = resourceId === 'hospitalsBeds' || resourceId === 'cnesBeds' ? ['qt_leitos']
-    : resourceId === 'cnesEquipment' ? ['qt_equipamento']
-      : ['doses_aplicadas', 'registros_na_pagina'];
+  const measureFields = resourceId === 'hospitalsBeds' ? ['leitos_existente', 'qt_leitos', 'qt_leitos_gerais']
+    : resourceId === 'cnesBeds' ? ['qt_leitos']
+      : resourceId === 'cnesEquipment' ? ['qt_equipamento']
+        : ['doses_aplicadas', 'registros_na_pagina'];
   const measureLabelByResource = {
-    hospitalsBeds: 'Leitos informados na página',
+    hospitalsBeds: 'Leitos existentes na página',
     cnesBeds: 'Leitos informados na página',
     cnesEquipment: 'Equipamentos informados na página',
     vaccination2025: 'Doses agregadas na página',
@@ -136,7 +137,7 @@ export function buildAnalytics(resourceId, rows, totalRecordsReported = null, op
       basisSet.add(row.base_territorial || defaultTerritorialBasis);
     }
 
-    const municipality = valueFor(row, ['id_municip', 'id_municipio', 'co_ibge', 'codigo_municipio', 'municipio', 'nome_municipio']);
+    const municipality = valueFor(row, ['id_municip', 'id_municipio', 'co_ibge', 'codigo_municipio', 'co_municipio_estabelecimento', 'codigo_municipio_estabelecimento', 'municip', 'municipio', 'nome_municipio', 'no_municipio_estabelecimento', 'nome_municipio_estabelecimento']);
     if (municipality !== null) byMunicipality.set(String(municipality), (byMunicipality.get(String(municipality)) || 0) + weight);
 
     const category = valueFor(row, ['tipo_unidade', 'ds_tipo_unidade', 'descricao_tipo_unidade', 'tp_unidade', 'tipo_leito', 'equipamento']);

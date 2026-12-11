@@ -281,3 +281,73 @@ test('Zika and Chikungunya schemas enforce their historical start years', () => 
   assert.equal(chikungunya.find(parameter => parameter.name === 'nu_ano').minimum, 2014);
   assert.equal(chikungunya.find(parameter => parameter.name === 'nu_ano').maximum, 2026);
 });
+
+test('SI-PNI microdata is grouped by vaccination date and facility territory without exposing patient data', () => {
+  const rows = Array.from({ length: 6 }, () => ({
+    co_cnes_estabelecimento: '1234567',
+    co_municipio_estabelecimento: '2927408',
+    no_municipio_estabelecimento: 'Salvador',
+    sg_uf_estabelecimento: 'BA',
+    dt_vacina: '2025-04-12',
+    ds_vacina: 'Vacina de teste',
+    ds_dose_vacina: '1ª Dose',
+    co_documento: 'registro-restrito',
+    co_paciente: 'paciente-anonimizado',
+    tp_sexo_paciente: 'F',
+    nu_idade_paciente: 34,
+    nu_cep_paciente: '40000000'
+  }));
+  const result = sanitizePublicPayload(RESOURCES.vaccination2025, { records: rows }, extract);
+  assert.equal(result.records.length, 1);
+  assert.equal(result.records[0].nu_ano, '2025');
+  assert.equal(result.records[0].nu_mes, '04');
+  assert.equal(result.records[0].sg_uf, 'BA');
+  assert.equal(result.records[0].imunobiologico, 'Vacina de teste');
+  assert.equal(result.records[0].dose, '1ª Dose');
+  assert.equal('co_documento' in result.records[0], false);
+  assert.equal('co_paciente' in result.records[0], false);
+  assert.equal('tp_sexo_paciente' in result.records[0], false);
+  assert.equal('nu_idade_paciente' in result.records[0], false);
+  assert.equal('nu_cep_paciente' in result.records[0], false);
+  assert.equal(result.privacy.minimumGroupSize, 5);
+});
+
+test('Hospitais e Leitos keeps official institutional fields and omits contact details', () => {
+  const source = {
+    COMP: '202612',
+    REGIAO: 'Nordeste',
+    UF: 'BA',
+    MUNICIPIO: 'Salvador',
+    CNES: '1234567',
+    'NOME ESTABELECIMENTO': 'Hospital de teste',
+    'RAZAO SOCIAL': 'Instituição de teste',
+    TP_GESTAO: 'M',
+    CO_TIPO_UNIDADE: '05',
+    DS_TIPO_UNIDADE: 'Hospital geral',
+    NATUREZA_JURIDICA: '2062',
+    DESC_NATUREZA_JURIDICA: 'Entidade empresarial',
+    'LEITOS EXISTENTE': 120,
+    'LEITOS SUS': 100,
+    'UTI TOTAL - EXIST': 20,
+    NU_TELEFONE: '71999999999',
+    NO_EMAIL: 'teste@example.org'
+  };
+  const result = sanitizePublicPayload(RESOURCES.hospitalsBeds, { records: [source] }, extract);
+  assert.equal(result.records.length, 1);
+  assert.equal(result.records[0]['LEITOS EXISTENTE'], 120);
+  assert.equal(result.records[0].CNES, '1234567');
+  assert.equal('NU_TELEFONE' in result.records[0], false);
+  assert.equal('NO_EMAIL' in result.records[0], false);
+  assert.equal('telefone' in result.records[0], false);
+});
+
+test('Hospitais e Leitos analytics uses the official LEITOS EXISTENTE measure and COMP period', () => {
+  const analytics = buildAnalytics('hospitalsBeds', [
+    { UF: 'BA', MUNICIPIO: 'Salvador', COMP: '202612', 'LEITOS EXISTENTE': 120 },
+    { UF: 'SP', MUNICIPIO: 'São Paulo', COMP: '202612', 'LEITOS EXISTENTE': 80 }
+  ], null);
+  assert.equal(analytics.totalMeasureInPage, 200);
+  assert.deepEqual(analytics.byYear, [{ name: '2026', value: 200 }]);
+  assert.deepEqual(analytics.byState, [{ name: 'BA', value: 120 }, { name: 'SP', value: 80 }]);
+});
+
