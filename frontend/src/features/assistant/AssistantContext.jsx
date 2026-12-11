@@ -37,7 +37,7 @@ export function useAssistantContext() {
 const PAGE_NAMES = {
   '/': 'Visão geral', '/mapa': 'Mapa interativo', '/rede': 'Rede de saúde',
   '/epidemiologia': 'Epidemiologia', '/vacinacao': 'Vacinação', '/analises': 'Infográfico',
-  '/fontes': 'Fontes e metodologia', '/salvos': 'Consultas salvas', '/perfil': 'Perfil profissional'
+  '/fontes': 'Fontes e metodologia', '/salvos': 'Consultas salvas'
 };
 
 export function AssistantRouteContext() {
