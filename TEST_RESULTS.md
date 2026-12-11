@@ -1,3 +1,24 @@
+# Validação da atualização UX/mapa 3D — 10/12/2026
+
+## Ambiente
+
+- Node.js v22.16.0.
+- O arquivo ZIP não contém `node_modules`; não foi possível concluir o build Vite sem instalar as dependências.
+
+## Verificações executadas
+
+| Verificação | Resultado |
+|---|---|
+| `npm run check` | Aprovado (exit code 0) |
+| Testes direcionados — assistente e modelos turísticos | 8/8 aprovados |
+| Parser JSX/TSX do TypeScript (26 arquivos JSX) | 0 erros de sintaxe |
+| Suíte completa `npm test` | 185/189 aprovados; 4 não iniciaram por dependências ausentes (`express` e `zod`) |
+| `vite build` / inspeção visual em navegador | Não executado neste ambiente |
+
+## Observação
+
+Os quatro testes gerais que não iniciaram falharam na resolução de pacotes externos ausentes antes da execução da lógica testada; não foram classificados como falhas funcionais da atualização. A validação final deve ser refeita após `npm ci`, com `npm run build`, e uma revisão visual em desktop e dispositivos móveis. Não houve deploy.
+
 > **Nota:** este arquivo contém resultados de uma execução anterior. Não representa os testes atuais do commit 161a041 nem do PR #11. Consulte a execução de build/preview do PR #11 para o resultado mais recente.
 
 # Test results

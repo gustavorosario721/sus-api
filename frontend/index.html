@@ -3,7 +3,15 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#0b4b78" />
+    <meta name="theme-color" content="#cceaf3" />
+    <script>
+      try {
+        const savedTheme = localStorage.getItem('healthdata-theme');
+        const initialTheme = savedTheme === 'dark' ? 'dark' : 'light';
+        document.documentElement.dataset.theme = initialTheme;
+        document.documentElement.style.colorScheme = initialTheme;
+      } catch { /* O tema padrão continua disponível sem armazenamento local. */ }
+    </script>
     <meta name="description" content="acolheSUS — inteligência territorial em saúde pública com dados oficiais do SUS." />
     <meta property="og:title" content="acolheSUS | Inteligência em Saúde Pública" />
     <meta property="og:description" content="Dados em saúde. Um Brasil mais informado." />
@@ -13,7 +21,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&display=swap" />
-    <link rel="preconnect" href="https://tile.openstreetmap.org" />
+    <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin />
     <link rel="preconnect" href="https://apidadosabertos.saude.gov.br" />
   </head>
   <body>

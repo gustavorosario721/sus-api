@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Heart, Sparkles } from 'lucide-react';
+import { Heart, MessageCircle, Sparkles } from 'lucide-react';
+import { useAssistantContext } from '../assistant/AssistantContext.jsx';
 
 const MESSAGES = [
   'Os dados publicados ajudam a acompanhar aplicações registradas; não informam, isoladamente, cobertura vacinal.',
@@ -9,6 +10,7 @@ const MESSAGES = [
 
 export default function VaccinationMascot() {
   const [messageIndex, setMessageIndex] = useState(0);
+  const { openAssistant } = useAssistantContext();
   const nextMessage = () => setMessageIndex(index => (index + 1) % MESSAGES.length);
   return <div className="vaccination-mascot-wrap">
     <button type="button" className="vaccination-mascot-button" onClick={nextMessage} aria-label="Interagir com a gotinha ilustrativa">
@@ -45,6 +47,7 @@ export default function VaccinationMascot() {
       </svg>
     </button>
     <div className="vaccination-mascot-message" role="status"><Sparkles size={13} /><span>{MESSAGES[messageIndex]}</span></div>
-    <small className="vaccination-mascot-attribution">Personagem de gota original, inspirado no conceito do Zé Gotinha; não é personagem oficial do Ministério da Saúde.</small>
+    <button type="button" className="vaccination-mascot-ask" onClick={openAssistant}><MessageCircle size={14} /> Conversar com a gotinha guia</button>
+    <small className="vaccination-mascot-attribution">Personagem de gota original do acolheSUS; não é personagem oficial do Ministério da Saúde.</small>
   </div>;
 }

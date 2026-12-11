@@ -1,0 +1,555 @@
+/* acolheSUS — refinamento de experiência: glass translúcido, temas, mapa e ajuda. */
+:root {
+  color-scheme: light;
+  --bg: #dff1f7;
+  --ink: #0b2a43;
+  --text: #14364d;
+  --muted: #537487;
+  --line: rgba(54, 119, 145, .18);
+  --line-strong: rgba(48, 119, 148, .32);
+  --accent-deep: #075b7b;
+  --accent: #087e9f;
+  --accent-bright: #43cce2;
+  --teal: #209c91;
+  --glass-surface: rgba(245, 253, 255, .15);
+  --glass-surface-strong: rgba(246, 253, 255, .22);
+  --glass-fill: linear-gradient(140deg, rgba(255,255,255,.25) 0%, rgba(245,252,255,.12) 48%, rgba(190,231,245,.13) 100%);
+  --glass-fill-strong: linear-gradient(140deg, rgba(255,255,255,.34) 0%, rgba(237,249,254,.2) 48%, rgba(174,224,242,.18) 100%);
+  --glass-edge: rgba(255, 255, 255, .72);
+  --glass-line: rgba(56, 132, 160, .21);
+  --glass-highlight: rgba(255, 255, 255, .9);
+  --glass-sheen: linear-gradient(145deg, rgba(255,255,255,.36) 0%, rgba(255,255,255,0) 42%);
+  --glass-fallback: #edf8fc;
+  --glass-shadow: inset 0 1px 0 rgba(255,255,255,.82), inset 0 -1px 0 rgba(255,255,255,.18), 0 24px 56px -30px rgba(12,63,87,.36);
+  --glass-blur: blur(26px) saturate(175%);
+  --glass-blur-strong: blur(32px) saturate(185%);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #071d30;
+  --ink: #eaf8ff;
+  --text: #e5f4fc;
+  --muted: #a9c7d8;
+  --line: rgba(161, 212, 232, .16);
+  --line-strong: rgba(172, 224, 244, .3);
+  --accent-deep: #80d9ec;
+  --accent: #64cce0;
+  --accent-bright: #95edfa;
+  --teal: #58d5c3;
+  --glass-surface: rgba(8, 28, 45, .18);
+  --glass-surface-strong: rgba(9, 31, 50, .29);
+  --glass-fill: linear-gradient(140deg, rgba(143,219,245,.15) 0%, rgba(26,83,116,.12) 48%, rgba(4,25,43,.23) 100%);
+  --glass-fill-strong: linear-gradient(140deg, rgba(156,224,248,.21) 0%, rgba(33,91,127,.19) 48%, rgba(4,25,43,.34) 100%);
+  --glass-edge: rgba(205, 241, 251, .24);
+  --glass-line: rgba(169, 223, 240, .2);
+  --glass-highlight: rgba(229, 250, 255, .18);
+  --glass-sheen: linear-gradient(145deg, rgba(255,255,255,.13) 0%, rgba(255,255,255,0) 44%);
+  --glass-fallback: #102b40;
+  --glass-shadow: inset 0 1px 0 rgba(226,248,255,.2), inset 0 -1px 0 rgba(226,248,255,.05), 0 26px 62px -28px rgba(0,0,0,.72);
+}
+
+html { color-scheme: light; scroll-behavior: smooth; }
+body {
+  color: var(--text);
+  background:
+    radial-gradient(1100px 720px at 4% -14%, rgba(91,216,232,.33), transparent 62%),
+    radial-gradient(900px 620px at 98% 6%, rgba(127,174,241,.22), transparent 62%),
+    radial-gradient(960px 700px at 54% 112%, rgba(113,225,197,.2), transparent 62%),
+    linear-gradient(155deg, #edf9fd 0%, #d2ebf5 52%, #c1e0ef 100%);
+  background-attachment: fixed;
+}
+:root[data-theme="dark"] body {
+  background:
+    radial-gradient(1100px 720px at 3% -12%, rgba(30,131,166,.3), transparent 63%),
+    radial-gradient(900px 620px at 100% 8%, rgba(61,91,163,.21), transparent 64%),
+    radial-gradient(900px 680px at 56% 112%, rgba(26,127,115,.16), transparent 62%),
+    linear-gradient(155deg, #071a2b 0%, #0a2941 55%, #071c30 100%);
+  background-attachment: fixed;
+}
+
+/* Vidro de baixa opacidade: o fundo deve atravessar a superfície, sem sacrificar leitura. */
+.glass-panel,
+.metric-card,
+.chart-card,
+.filter-panel,
+.explorer-results,
+.data-query-card,
+.methodology-card,
+.source-status-banner,
+.info-card,
+.epidemiology-map-card,
+.saved-list-section,
+.catalog-item,
+.analytics-toolbar,
+.quick-access-card,
+.saved-query-item,
+.map-command-strip,
+.error-panel,
+.zero-results-guidance,
+.auth-dialog,
+.infographic-query-panel,
+.infographic-visual-panel,
+.infographic-story-card,
+.infographic-kpi,
+.infographic-method-card,
+.infographic-table-panel,
+.infographic-welcome,
+.infographic-advanced,
+.infographic-provenance,
+.territory3d-legend,
+.territory3d-detail,
+.territory3d-rank,
+.territory3d-table {
+  background: var(--glass-sheen), var(--glass-fill) !important;
+  border-color: var(--glass-edge) !important;
+  box-shadow: var(--glass-shadow) !important;
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+:root[data-theme="dark"] .glass-panel,
+:root[data-theme="dark"] .metric-card,
+:root[data-theme="dark"] .chart-card,
+:root[data-theme="dark"] .filter-panel,
+:root[data-theme="dark"] .explorer-results,
+:root[data-theme="dark"] .data-query-card,
+:root[data-theme="dark"] .methodology-card,
+:root[data-theme="dark"] .source-status-banner,
+:root[data-theme="dark"] .info-card,
+:root[data-theme="dark"] .epidemiology-map-card,
+:root[data-theme="dark"] .saved-list-section,
+:root[data-theme="dark"] .catalog-item,
+:root[data-theme="dark"] .analytics-toolbar,
+:root[data-theme="dark"] .quick-access-card,
+:root[data-theme="dark"] .saved-query-item,
+:root[data-theme="dark"] .auth-dialog,
+:root[data-theme="dark"] .territory3d-legend,
+:root[data-theme="dark"] .territory3d-detail {
+  color: var(--text);
+}
+
+.topbar {
+  background: var(--glass-fill-strong) !important;
+  border: 1px solid var(--glass-edge) !important;
+  box-shadow: var(--glass-shadow), 0 14px 38px -22px rgba(12,67,91,.42) !important;
+  -webkit-backdrop-filter: var(--glass-blur-strong) !important;
+  backdrop-filter: var(--glass-blur-strong) !important;
+}
+.main-nav {
+  background: rgba(255,255,255,.16) !important;
+  border-color: rgba(255,255,255,.46) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(170%);
+  backdrop-filter: blur(24px) saturate(170%);
+}
+:root[data-theme="dark"] .main-nav {
+  background: rgba(10,40,61,.25) !important;
+  border-color: rgba(187,232,248,.18) !important;
+}
+.nav-link-item.active {
+  background: rgba(255,255,255,.34) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.62), 0 5px 18px rgba(20,102,128,.1);
+}
+:root[data-theme="dark"] .nav-link-item.active {
+  background: rgba(116,205,226,.15) !important;
+  color: #effcff !important;
+}
+
+/* Inputs e superfícies interativas seguem o mesmo material de vidro. */
+input:not([type="checkbox"]):not([type="radio"]),
+select,
+textarea,
+.form-control,
+.form-select {
+  border-color: var(--glass-line);
+  color: var(--text);
+  background-color: rgba(255,255,255,.2);
+}
+:root[data-theme="dark"] input:not([type="checkbox"]):not([type="radio"]),
+:root[data-theme="dark"] select,
+:root[data-theme="dark"] textarea,
+:root[data-theme="dark"] .form-control,
+:root[data-theme="dark"] .form-select {
+  color: var(--text);
+  background-color: rgba(4,22,38,.3);
+}
+input::placeholder, textarea::placeholder { color: var(--muted); opacity: .82; }
+button, a { -webkit-tap-highlight-color: transparent; }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 3px solid rgba(45,184,213,.72);
+  outline-offset: 3px;
+}
+
+/* Assistente: a gotinha é a identidade da ajuda em todos os módulos. */
+.assistant-launcher {
+  right: max(22px, env(safe-area-inset-right));
+  bottom: max(20px, env(safe-area-inset-bottom));
+  min-height: 58px;
+  gap: 10px;
+  padding: 7px 16px 7px 8px;
+  border: 1px solid rgba(255,255,255,.78) !important;
+  border-radius: 999px;
+  color: #0c3c54 !important;
+  background: rgba(238,250,255,.19) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.84), 0 14px 34px rgba(13,71,95,.2) !important;
+  -webkit-backdrop-filter: blur(32px) saturate(190%);
+  backdrop-filter: blur(32px) saturate(190%);
+  transition: transform .24s cubic-bezier(.2,.8,.2,1), box-shadow .24s ease, background .24s ease;
+}
+.assistant-launcher:hover { transform: translateY(-3px); background: rgba(255,255,255,.34) !important; box-shadow: inset 0 1px 0 #fff, 0 19px 42px rgba(13,71,95,.26) !important; }
+.assistant-launcher-icon { width: 44px; height: 44px; border: 1px solid rgba(255,255,255,.8); background: linear-gradient(145deg,rgba(91,210,226,.66),rgba(10,113,151,.8)); overflow: hidden; }
+.assistant-launcher-label { display: grid; gap: 0; line-height: 1.2; text-align: left; }
+.assistant-launcher-label b { font-size: 12px; font-weight: 800; }
+.assistant-launcher-label small { color: #477185; font-size: 10px; font-weight: 600; }
+.assistant-launcher-pulse { width: 7px; height: 7px; margin-left: 2px; border-radius: 50%; background: #38bf9b; box-shadow: 0 0 0 4px rgba(56,191,155,.13), 0 0 14px rgba(56,191,155,.6); }
+.drop-assistant-avatar { display: block; flex: none; filter: drop-shadow(0 4px 6px rgba(5,58,79,.2)); }
+.assistant-avatar { width: 50px; height: 50px; overflow: hidden; border: 1px solid rgba(255,255,255,.65); background: linear-gradient(145deg,rgba(110,222,235,.36),rgba(15,106,140,.45)); }
+.assistant-dock {
+  right: max(20px, env(safe-area-inset-right));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  width: min(430px, calc(100vw - 32px));
+  height: min(700px, calc(100dvh - 36px));
+  border: 1px solid rgba(255,255,255,.72) !important;
+  border-radius: 26px;
+  color: var(--text);
+  background: rgba(240,251,255,.2) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.88), 0 30px 82px rgba(7,52,77,.28) !important;
+  -webkit-backdrop-filter: blur(38px) saturate(190%);
+  backdrop-filter: blur(38px) saturate(190%);
+}
+:root[data-theme="dark"] .assistant-launcher {
+  color: #eafaff !important;
+  border-color: rgba(191,237,250,.38) !important;
+  background: rgba(5,29,47,.24) !important;
+}
+:root[data-theme="dark"] .assistant-launcher-label small { color: #b5d6e5; }
+:root[data-theme="dark"] .assistant-dock {
+  color: var(--text);
+  border-color: rgba(191,237,250,.27) !important;
+  background: rgba(4,23,39,.29) !important;
+  box-shadow: inset 0 1px 0 rgba(227,249,255,.18), 0 32px 90px rgba(0,0,0,.5) !important;
+}
+.assistant-dock-header {
+  min-height: 72px;
+  padding: 11px 14px;
+  background: linear-gradient(110deg,rgba(255,255,255,.3),rgba(255,255,255,.08)) !important;
+  border-bottom-color: rgba(255,255,255,.36) !important;
+}
+:root[data-theme="dark"] .assistant-dock-header {
+  background: linear-gradient(110deg,rgba(113,205,230,.13),rgba(9,41,64,.1)) !important;
+  border-bottom-color: rgba(193,233,246,.16) !important;
+}
+.assistant-heading-copy b { font-size: 13px !important; letter-spacing: -.02em; }
+.assistant-heading-copy small { font-size: 10px !important; }
+.assistant-window-control { width: 34px; height: 34px; border-radius: 11px; }
+.assistant-context-tag { padding: 9px 16px; font-size: 10px; border-bottom-color: var(--glass-line); }
+.assistant-context-tag b { font-size: 11px; }
+.assistant-conversation { gap: 13px; padding: 16px; }
+.assistant-message { max-width: 94%; grid-template-columns: 28px minmax(0,1fr); align-items: start; column-gap: 8px; }
+.assistant-message-user { display: flex; max-width: 88%; }
+.assistant-message-content { min-width: 0; display: grid; justify-items: start; }
+.assistant-message-bubble {
+  padding: 11px 13px;
+  border-color: rgba(255,255,255,.5);
+  border-radius: 15px 15px 15px 5px;
+  background: rgba(255,255,255,.32) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.42);
+}
+.assistant-message-user .assistant-message-bubble {
+  border-color: rgba(64,178,201,.32);
+  background: rgba(66,180,207,.2) !important;
+}
+:root[data-theme="dark"] .assistant-message-bubble { border-color: rgba(201,239,251,.18); background: rgba(11,43,65,.42) !important; }
+:root[data-theme="dark"] .assistant-message-user .assistant-message-bubble { background: rgba(45,144,170,.22) !important; }
+.assistant-message-bubble p { font-size: 12px !important; line-height: 1.62 !important; }
+.assistant-message-avatar { display: grid; place-items: center; width: 28px; height: 28px; overflow: hidden; border-radius: 50%; background: rgba(255,255,255,.3); }
+.assistant-action-link { display: inline-flex; align-items: center; gap: 7px; margin-top: 7px; padding: 7px 10px; border: 1px solid rgba(31,146,172,.25); border-radius: 999px; color: var(--accent-deep); background: rgba(51,187,212,.12); font-size: 11px; font-weight: 750; cursor: pointer; }
+:root[data-theme="dark"] .assistant-action-link { color: #bdf3ff; border-color: rgba(144,224,244,.2); background: rgba(48,166,195,.15); }
+.assistant-copy-button { padding: 5px 3px; font-size: 10px; }
+.assistant-typing { padding: 10px 14px; }
+.assistant-typing small { font-size: 10px; }
+.assistant-suggestions { gap: 7px; padding: 2px 15px 11px; }
+.assistant-suggestions button {
+  padding: 8px 11px;
+  border-color: rgba(255,255,255,.58);
+  border-radius: 999px;
+  color: var(--text);
+  background: rgba(255,255,255,.2) !important;
+  font-size: 10px;
+  line-height: 1.35;
+}
+:root[data-theme="dark"] .assistant-suggestions button { color: var(--text); border-color: rgba(184,231,247,.2); background: rgba(6,32,52,.26) !important; }
+.assistant-quick-nav { display: flex; gap: 6px; padding: 0 15px 10px; }
+.assistant-quick-nav button { display: inline-flex; flex: 1; align-items: center; justify-content: center; gap: 5px; min-height: 32px; padding: 6px 7px; border: 1px solid var(--glass-line); border-radius: 10px; color: var(--text); background: rgba(255,255,255,.18); font-size: 10px; font-weight: 700; cursor: pointer; }
+:root[data-theme="dark"] .assistant-quick-nav button { border-color: rgba(176,224,241,.2); background: rgba(6,31,51,.24); }
+.assistant-quick-nav button:hover { border-color: var(--accent); background: rgba(70,195,217,.15); }
+.assistant-composer { gap: 8px; padding: 12px 13px; border-top-color: var(--glass-line); background: rgba(255,255,255,.08); }
+.assistant-composer input { min-height: 44px; padding: 10px 13px; border-color: rgba(255,255,255,.58); border-radius: 14px; color: var(--text); background: rgba(255,255,255,.28) !important; font-size: 12px !important; }
+:root[data-theme="dark"] .assistant-composer input { border-color: rgba(187,228,245,.21); background: rgba(3,25,42,.32) !important; }
+.assistant-composer>button { width: 44px; height: 44px; border-radius: 14px; background: linear-gradient(145deg,#3bc5d7,#087b9f); box-shadow: 0 8px 20px rgba(8,106,139,.24); }
+.assistant-disclaimer { display: flex; align-items: flex-start; gap: 6px; padding: 0 14px 12px; font-size: 9px !important; line-height: 1.45; }
+.assistant-disclaimer svg { flex: none; margin-top: 1px; color: var(--teal); }
+
+.vaccination-mascot-ask {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin-top: 9px;
+  padding: 8px 12px;
+  border: 1px solid rgba(53,164,185,.28);
+  border-radius: 999px;
+  color: var(--accent-deep);
+  background: rgba(255,255,255,.22);
+  font-size: 10px;
+  font-weight: 750;
+  cursor: pointer;
+  transition: transform .2s ease, background .2s ease;
+}
+.vaccination-mascot-ask:hover { transform: translateY(-2px); background: rgba(255,255,255,.4); }
+:root[data-theme="dark"] .vaccination-mascot-ask { color: #c5f4ff; border-color: rgba(151,222,241,.22); background: rgba(5,30,47,.25); }
+.vaccination-mascot-message { font-size: 11px !important; line-height: 1.55 !important; background: rgba(255,255,255,.18) !important; border-color: var(--glass-line) !important; }
+:root[data-theme="dark"] .vaccination-mascot-message { color: var(--text); background: rgba(5,27,44,.22) !important; }
+.vaccination-mascot-attribution { font-size: 9px !important; }
+
+/* Mapa: vidro real nos painéis e leitura mais clara das geometrias 3D. */
+.brazil-geospatial-map {
+  min-height: 520px;
+  height: min(76vh, 820px);
+  border: 1px solid rgba(255,255,255,.72) !important;
+  border-radius: 28px;
+  background: rgba(215,240,249,.14) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.74), 0 24px 66px -34px rgba(5,51,75,.45) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(155%);
+  backdrop-filter: blur(20px) saturate(155%);
+}
+.brazil-geospatial-map-compact { height: 430px; min-height: 340px; border-radius: 22px; }
+.brazil-geospatial-map .maplibregl-ctrl-group,
+.geospatial-map-actions,
+.geospatial-layer-panel,
+.geospatial-selection,
+.geospatial-analysis-note,
+.geospatial-map-status,
+.geospatial-map-provenance,
+.geospatial-loading,
+.geospatial-error {
+  color: var(--text) !important;
+  border: 1px solid rgba(255,255,255,.68) !important;
+  background: rgba(243,251,255,.2) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.76), 0 14px 34px rgba(8,56,81,.15) !important;
+  -webkit-backdrop-filter: blur(30px) saturate(180%) !important;
+  backdrop-filter: blur(30px) saturate(180%) !important;
+}
+:root[data-theme="dark"] .brazil-geospatial-map .maplibregl-ctrl-group,
+:root[data-theme="dark"] .geospatial-map-actions,
+:root[data-theme="dark"] .geospatial-layer-panel,
+:root[data-theme="dark"] .geospatial-selection,
+:root[data-theme="dark"] .geospatial-analysis-note,
+:root[data-theme="dark"] .geospatial-map-status,
+:root[data-theme="dark"] .geospatial-map-provenance,
+:root[data-theme="dark"] .geospatial-loading,
+:root[data-theme="dark"] .geospatial-error {
+  color: var(--text) !important;
+  border-color: rgba(194,235,249,.25) !important;
+  background: rgba(3,25,43,.33) !important;
+  box-shadow: inset 0 1px 0 rgba(222,247,255,.13), 0 16px 40px rgba(0,0,0,.25) !important;
+}
+.brazil-geospatial-map .maplibregl-ctrl-group button { min-width: 38px; min-height: 38px; }
+.geospatial-map-actions { border-radius: 16px; padding: 8px 11px; }
+.geospatial-map-actions button { min-height: 34px; border: 1px solid rgba(255,255,255,.4); border-radius: 11px; color: var(--accent-deep); background: rgba(54,190,213,.16); font-size: 11px; }
+:root[data-theme="dark"] .geospatial-map-actions button { color: #c9f3ff; background: rgba(59,171,197,.17); }
+.geospatial-layer-panel { border-radius: 18px; }
+.geospatial-layer-panel summary { min-height: 43px; padding: 12px 14px; font-size: 12px; }
+.geospatial-layer-options label { min-height: 36px; align-items: center; padding: 8px 7px; font-size: 11px; }
+.geospatial-layer-options input { width: 16px; height: 16px; }
+.geospatial-interaction-tip { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 10px; font-weight: 650; }
+.geospatial-analysis-note { border-radius: 17px; }
+.geospatial-map-provenance { font-size: 9px; line-height: 1.35; }
+:root[data-theme="dark"] .geospatial-popup,
+:root[data-theme="dark"] .maplibregl-popup-content { color: #eaf8ff; background: rgba(5,27,44,.94); }
+:root[data-theme="dark"] .maplibregl-popup-tip { border-top-color: rgba(5,27,44,.94); border-bottom-color: rgba(5,27,44,.94); }
+.maplibregl-popup-content { border: 1px solid rgba(255,255,255,.62); border-radius: 14px; box-shadow: 0 15px 35px rgba(9,51,72,.22); }
+.maplibregl-popup-close-button { width: 26px; height: 26px; border-radius: 50%; font-size: 18px; }
+
+.global-footer { padding-bottom: max(20px, env(safe-area-inset-bottom)); }
+
+@media (max-width: 900px) {
+  .topbar { width: calc(100% - 24px); top: 8px; margin-top: 8px; border-radius: 22px; }
+  .brazil-geospatial-map { height: min(72vh, 740px); min-height: 430px; }
+}
+
+@media (max-width: 680px) {
+  body { background-attachment: scroll; }
+  .topbar { width: calc(100% - 16px); padding: 7px; border-radius: 18px; }
+  .assistant-launcher { right: max(10px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom)); min-height: 52px; }
+  .assistant-dock { right: max(8px, env(safe-area-inset-right)); bottom: max(8px, env(safe-area-inset-bottom)); width: calc(100vw - 16px); height: min(78dvh, 720px); border-radius: 22px; }
+  .brazil-geospatial-map { height: clamp(390px, 64svh, 640px); min-height: 390px; border-radius: 19px; }
+  .brazil-geospatial-map-compact { height: clamp(330px, 54svh, 430px); min-height: 330px; }
+  .geospatial-map-actions { top: 8px; left: 8px; max-width: calc(100% - 84px); }
+  .geospatial-interaction-tip { display: none; }
+  .geospatial-layer-panel { top: 56px; left: 8px; max-height: 42%; width: min(230px, calc(100% - 16px)); }
+  .geospatial-analysis-note { top: auto; right: 8px; bottom: 42px; width: min(210px, calc(100% - 16px)); }
+  .geospatial-map-provenance { max-width: 54%; bottom: 6px; left: 6px; font-size: 8px; }
+}
+
+@media (max-width: 420px) {
+  .assistant-launcher { min-height: 48px; padding-right: 11px; }
+  .assistant-launcher-icon { width: 38px; height: 38px; }
+  .assistant-launcher-label b { font-size: 11px; }
+  .assistant-launcher-label small { font-size: 9px; }
+  .assistant-dock { height: min(82dvh, 700px); }
+  .assistant-dock-header { min-height: 64px; padding: 8px 10px; }
+  .assistant-heading-copy b { font-size: 11px !important; }
+  .assistant-heading-copy small { font-size: 9px !important; }
+  .assistant-context-tag { padding: 7px 12px; }
+  .assistant-conversation { padding: 12px; }
+  .assistant-message-bubble p { font-size: 11px !important; }
+  .assistant-quick-nav { padding-inline: 10px; }
+  .assistant-quick-nav button { font-size: 9px; }
+  .geospatial-layer-panel { width: min(205px, calc(100% - 16px)); }
+  .geospatial-map-provenance { max-width: 46%; font-size: 7px; }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .topbar, .glass-panel, .metric-card, .chart-card, .filter-panel,
+  .explorer-results, .data-query-card, .methodology-card, .source-status-banner,
+  .info-card, .epidemiology-map-card, .assistant-launcher, .assistant-dock,
+  .geospatial-map-actions, .geospatial-layer-panel, .geospatial-selection,
+  .geospatial-analysis-note, .geospatial-map-status, .geospatial-map-provenance {
+    background: rgba(242,250,253,.9) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  :root[data-theme="dark"] .topbar, :root[data-theme="dark"] .glass-panel,
+  :root[data-theme="dark"] .metric-card, :root[data-theme="dark"] .chart-card,
+  :root[data-theme="dark"] .assistant-launcher, :root[data-theme="dark"] .assistant-dock {
+    background: rgba(8,30,48,.94) !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .topbar, .glass-panel, .metric-card, .chart-card, .filter-panel,
+  .explorer-results, .data-query-card, .methodology-card, .assistant-launcher,
+  .assistant-dock, .geospatial-map-actions, .geospatial-layer-panel,
+  .geospatial-selection, .geospatial-analysis-note, .geospatial-map-status,
+  .geospatial-map-provenance { background: var(--glass-fallback) !important; }
+}
+
+
+/* Leitura e superfícies do módulo de vacinação: menos microtexto, mais contraste. */
+.vaccination-hero,
+.vaccination-live-panel,
+.vaccination-empty-panel,
+.vaccination-chart-card,
+.vaccination-dataset-card,
+.vaccination-indicator-grid article,
+.vaccination-provenance {
+  border-color: var(--glass-edge) !important;
+  background: var(--glass-sheen), var(--glass-fill) !important;
+  box-shadow: var(--glass-shadow) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(175%);
+  backdrop-filter: blur(22px) saturate(175%);
+}
+.vaccination-hero { padding: clamp(20px, 3vw, 34px) !important; border-radius: 26px !important; }
+.vaccination-hero-copy > p { font-size: 13px !important; line-height: 1.7 !important; }
+.vaccination-kicker { font-size: 10px !important; letter-spacing: 1.15px !important; }
+.vaccination-hero-note { font-size: 11px !important; }
+.vaccination-dataset-card { padding: 12px !important; border-radius: 14px !important; }
+.vaccination-dataset-card b { font-size: 11px !important; }
+.vaccination-dataset-card small { font-size: 10px !important; line-height: 1.5 !important; }
+.vaccination-mascot-message { font-size: 11px !important; line-height: 1.6 !important; }
+.vaccination-mascot-attribution { font-size: 10px !important; line-height: 1.45 !important; }
+.vaccination-section-heading p { font-size: 11px !important; line-height: 1.55 !important; }
+.vaccination-source-status { font-size: 10px !important; }
+.vaccination-provenance { font-size: 10px !important; line-height: 1.5 !important; }
+.vaccination-indicator-grid small { font-size: 10px !important; }
+.vaccination-indicator-grid span { font-size: 10px !important; }
+.vaccination-chart-card h3 { font-size: 14px !important; }
+.vaccination-chart-card > small { font-size: 10px !important; }
+.vaccination-scope-note,
+.vaccination-method-note { font-size: 10.5px !important; line-height: 1.55 !important; }
+.vaccination-empty-panel b { font-size: 12px !important; }
+.vaccination-empty-panel p { font-size: 11px !important; line-height: 1.55 !important; }
+:root[data-theme="dark"] .vaccination-hero,
+:root[data-theme="dark"] .vaccination-live-panel,
+:root[data-theme="dark"] .vaccination-empty-panel,
+:root[data-theme="dark"] .vaccination-chart-card,
+:root[data-theme="dark"] .vaccination-dataset-card,
+:root[data-theme="dark"] .vaccination-indicator-grid article,
+:root[data-theme="dark"] .vaccination-provenance {
+  color: var(--text) !important;
+  border-color: var(--glass-edge) !important;
+  background: var(--glass-sheen), var(--glass-fill) !important;
+}
+
+/* Área de ajuda com tipografia confortável em desktop e celular. */
+.assistant-heading-copy b { font-size: 14px !important; }
+.assistant-heading-copy small { font-size: 11px !important; }
+.assistant-context-tag { font-size: 12px !important; }
+.assistant-context-tag b { font-size: 12px !important; }
+.assistant-message-bubble p { font-size: 14px !important; line-height: 1.62 !important; }
+.assistant-copy-button { font-size: 11px !important; }
+.assistant-typing small { font-size: 11px !important; }
+.assistant-suggestions button { font-size: 12px !important; padding: 9px 12px !important; }
+.assistant-quick-nav button { font-size: 11px !important; }
+.assistant-composer input { font-size: 14px !important; }
+.assistant-disclaimer { font-size: 10px !important; line-height: 1.5 !important; }
+@media (max-width: 680px) {
+  .assistant-dock { -webkit-backdrop-filter: blur(22px) saturate(165%); backdrop-filter: blur(22px) saturate(165%); }
+  .assistant-message-bubble p { font-size: 13px !important; }
+  .assistant-suggestions button { font-size: 11.5px !important; }
+  .assistant-composer input { font-size: 16px !important; }
+  .vaccination-hero { padding: 17px !important; }
+  .vaccination-hero-copy > p { font-size: 12px !important; }
+  .vaccination-mascot-wrap { gap: 6px 11px; }
+}
+@media (max-width: 420px) {
+  .assistant-heading-copy b { font-size: 12px !important; }
+  .assistant-heading-copy small { font-size: 10px !important; }
+  .assistant-message-bubble p { font-size: 12.5px !important; }
+  .assistant-quick-nav button { font-size: 10px !important; }
+}
+
+@media (max-width: 680px) {
+  .glass-panel, .metric-card, .chart-card, .filter-panel, .explorer-results,
+  .data-query-card, .methodology-card, .source-status-banner, .info-card,
+  .vaccination-hero, .vaccination-live-panel, .vaccination-chart-card,
+  .dashboard-map-column {
+    -webkit-backdrop-filter: blur(16px) saturate(155%);
+    backdrop-filter: blur(16px) saturate(155%);
+  }
+}
+
+.dashboard-query-card,
+.dashboard-status-card,
+.dashboard-map-column,
+.map-command-search,
+.map-command-stats span,
+.map-stage-status,
+.map-toolbar,
+.map-floating-controls button,
+.map-floating-controls span {
+  color: var(--text) !important;
+  border-color: var(--glass-edge) !important;
+  background: var(--glass-sheen), var(--glass-fill) !important;
+  box-shadow: var(--glass-shadow) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(175%);
+  backdrop-filter: blur(22px) saturate(175%);
+}
+:root[data-theme="dark"] .dashboard-query-card,
+:root[data-theme="dark"] .dashboard-status-card,
+:root[data-theme="dark"] .dashboard-map-column,
+:root[data-theme="dark"] .map-command-search,
+:root[data-theme="dark"] .map-command-stats span,
+:root[data-theme="dark"] .map-stage-status,
+:root[data-theme="dark"] .map-toolbar,
+:root[data-theme="dark"] .map-floating-controls button,
+:root[data-theme="dark"] .map-floating-controls span {
+  color: var(--text) !important;
+  border-color: var(--glass-edge) !important;
+  background: var(--glass-sheen), var(--glass-fill) !important;
+}

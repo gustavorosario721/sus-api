@@ -6,6 +6,7 @@ import 'leaflet/dist/leaflet.css';
 import './styles.css';
 import './design-system.css';
 import './liquid-glass.css';
+import './experience-overhaul.css';
 import App from './App.jsx';
 import RenderErrorBoundary from './components/RenderErrorBoundary.jsx';
 

@@ -22,9 +22,18 @@ const SavedQueriesPage = lazyNamed(() => import('./features/saved/SavedQueriesPa
 const ProfilePage = lazyNamed(() => import('./features/profile/ProfilePage.jsx'), 'ProfilePage');
 const AssistantDock = lazy(() => import('./features/assistant/AssistantDock.jsx'));
 
+function readInitialTheme() {
+  try {
+    const saved = localStorage.getItem('healthdata-theme');
+    return saved === 'dark' || saved === 'light' ? saved : 'light';
+  } catch {
+    return 'light';
+  }
+}
+
 function App() {
   const { user, loading: authLoading } = useAuth();
-  const [theme, setTheme] = useState(() => localStorage.getItem('healthdata-theme') || 'light');
+  const [theme, setTheme] = useState(readInitialTheme);
   const [preferencesLoaded, setPreferencesLoaded] = useState(false);
   const [mobileNav, setMobileNav] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
@@ -40,14 +49,16 @@ function App() {
   }, []);
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-    localStorage.setItem('healthdata-theme', theme);
+    document.documentElement.style.colorScheme = theme;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#081d2e' : '#cceaf3');
+    try { localStorage.setItem('healthdata-theme', theme); } catch { /* Preferência continua ativa nesta sessão. */ }
   }, [theme]);
   useEffect(() => {
     let active = true;
     if (!user || !supabase) { setPreferencesLoaded(false); return () => { active = false; }; }
     setPreferencesLoaded(false);
     supabase.from('user_preferences').select('theme').eq('user_id', user.id).maybeSingle()
-      .then(({ data }) => { if (active && data?.theme) setTheme(data.theme); })
+      .then(({ data }) => { if (active && (data?.theme === 'light' || data?.theme === 'dark')) setTheme(data.theme); })
       .finally(() => { if (active) setPreferencesLoaded(true); });
     return () => { active = false; };
   }, [user?.id]);

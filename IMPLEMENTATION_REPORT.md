@@ -1,3 +1,19 @@
+# Relatório de implementação — overhaul de experiência (10/12/2026)
+
+## Escopo realizado
+
+- Assistente Gotinha: contexto de rota, perguntas sugeridas por módulo, respostas locais e guiadas, cópia de respostas e botões que navegam para os módulos. O assistente não chama IA remota, não transmite as perguntas e mantém limites explícitos para orientação clínica.
+- Mascote da vacinação: CTA para abrir o mesmo assistente global e explicação clara de que a personagem de gota é uma ilustração original do acolheSUS, não uma personagem oficial do Ministério da Saúde.
+- Mapa: melhoria de inclinação, redimensionamento responsivo via `ResizeObserver`, controle de camadas e estilos de contorno para modelos. Foram adicionados modelos procedurais específicos aos 27 pontos do cadastro, com peças dedicadas para Cristo Redentor e Elevador Lacerda.
+- Liquid Glass e temas: nova folha de estilos carregada por último, materiais mais translúcidos, reflexos, contraste para os temas claro/escuro, aplicação antecipada do tema no HTML e persistência existente em localStorage/Supabase.
+- Responsividade: ajustes para 900px, 680px e 420px, uso de safe-area, menor blur e antialias reduzido em telas móveis, foco visível e respeito a `prefers-reduced-motion`.
+
+## Limites e decisões
+
+Os 27 modelos turísticos são geometrias cartográficas procedurais construídas com extrusões MapLibre. Eles diferenciam formas e elementos de cada atração, mas não são malhas arquitetônicas de alta fidelidade, arquivos GLB ou levantamentos de engenharia. A camada mantém um atrativo por UF, não pretende ser um inventário completo de turismo. A gotinha funciona como ajuda contextual local; não é uma IA conectada a modelos externos e não interpreta dados que a tela não tenha recebido.
+
+Não houve mudanças intencionais nos contratos da API, rotas de backend, esquema do Supabase ou dependências declaradas. O projeto foi alterado em cópia de trabalho; não houve commit, push ou deploy.
+
 # Relatório histórico — HealthData Brasil (snapshot anterior)
 
 > Este documento descreve uma auditoria feita sobre um ZIP anterior do repositório, não sobre o commit de produção 161a041 nem sobre o PR #11. Não use seus números de testes ou declarações de deploy como estado atual. A validação atual do PR #11 deve ser consultada no GitHub/Vercel.

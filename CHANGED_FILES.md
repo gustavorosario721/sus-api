@@ -1,3 +1,22 @@
+# Arquivos alterados — overhaul de experiência 10/12/2026
+
+| Arquivo | Alteração |
+|---|---|
+| `frontend/index.html` | Aplica o tema armazenado antes do primeiro paint e antecipa conexão com OpenFreeMap. |
+| `frontend/src/App.jsx` | Leitura segura e persistência do tema claro/escuro, atualização da meta theme-color e sincronização com preferência Supabase existente. |
+| `frontend/src/main.jsx` | Carrega a camada final de estilos de experiência depois dos estilos anteriores. |
+| `frontend/src/experience-overhaul.css` | Liquid Glass translúcido, paleta clara/escura, cartões de vacinação, mapa, ajuda, responsividade, foco e otimização em telas móveis. |
+| `frontend/src/features/assistant/AssistantContext.jsx` | Contexto global, estado de abertura e contexto por rota. |
+| `frontend/src/features/assistant/AssistantDock.jsx` | Dock de ajuda com mensagens, perguntas sugeridas, copiar, minimizar, fechar e navegação real. |
+| `frontend/src/features/assistant/assistantService.js` | Guia local contextual e mapeamento de perguntas para os módulos, com limite clínico explícito. |
+| `frontend/src/features/assistant/DropAssistantAvatar.jsx` | Mascote vetorial da gotinha guia. |
+| `frontend/src/features/assistant/assistantService.test.js` | Testes da ajuda contextual, navegação e limite clínico. |
+| `frontend/src/features/vaccination/VaccinationMascot.jsx` | CTA da mascote para abrir o assistente e atribuição correta da ilustração. |
+| `frontend/src/features/maps/BrazilGeospatialMap.jsx` | Inclinação 3D, ResizeObserver, contornos, maior visibilidade das extrusões e otimização de antialias em mobile. |
+| `frontend/src/features/maps/tourist3d.js` | Geometrias procedurais específicas para 27 pontos; ligação explícita de Cristo Redentor e Elevador Lacerda aos seus modelos próprios. |
+| `frontend/src/features/maps/tourist3d.test.js` | Testes de geometria, cobertura por UF e modelos dedicados. |
+| `README.md`, `IMPLEMENTATION_REPORT.md`, `TEST_RESULTS.md` | Documentação do escopo, limites e validação desta atualização. |
+
 # Changed files
 
 All paths are repository-relative. Every file is new or modified; none is deleted. Line endings are CRLF.

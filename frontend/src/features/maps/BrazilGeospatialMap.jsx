@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Layers3, LoaderCircle, RotateCcw } from 'lucide-react';
+import { ArrowLeft, Layers3, LoaderCircle, MousePointer2, RotateCcw } from 'lucide-react';
 import { getGeoStateMunicipalities } from '../../api.js';
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { formatNumber } from '../../lib/data.js';
@@ -123,7 +123,7 @@ function addLayers(map) {
       'fill-extrusion-color': '#4b9cad',
       'fill-extrusion-height': 26000,
       'fill-extrusion-base': 0,
-      'fill-extrusion-opacity': 0.88,
+      'fill-extrusion-opacity': 0.93,
       'fill-extrusion-vertical-gradient': true
     }
   }, true);
@@ -160,7 +160,7 @@ function addLayers(map) {
       'fill-extrusion-color': '#4b9cad',
       'fill-extrusion-height': 10000,
       'fill-extrusion-base': 0,
-      'fill-extrusion-opacity': 0.86,
+      'fill-extrusion-opacity': 0.9,
       'fill-extrusion-vertical-gradient': true
     }
   }, true);
@@ -232,8 +232,16 @@ function addLayers(map) {
       'fill-extrusion-color': ['get', 'color'],
       'fill-extrusion-height': ['get', 'height'],
       'fill-extrusion-base': ['get', 'base'],
-      'fill-extrusion-opacity': 0.96,
+      'fill-extrusion-opacity': 0.98,
       'fill-extrusion-vertical-gradient': true
+    }
+  });
+  addLayer(map, {
+    id: 'tourism-3d-outline', type: 'line', source: 'tourism-models',
+    paint: {
+      'line-color': isDarkTheme() ? '#e0f4f5' : '#49636b',
+      'line-width': ['interpolate', ['linear'], ['zoom'], 3, 0.35, 9, 0.85, 13, 1.15],
+      'line-opacity': isDarkTheme() ? 0.46 : 0.58
     }
   });
   addLayer(map, {
@@ -242,9 +250,13 @@ function addLayers(map) {
       'fill-extrusion-color': ['get', 'color'],
       'fill-extrusion-height': ['get', 'height'],
       'fill-extrusion-base': ['get', 'base'],
-      'fill-extrusion-opacity': 0.99,
+      'fill-extrusion-opacity': 1,
       'fill-extrusion-vertical-gradient': true
     }
+  });
+  addLayer(map, {
+    id: 'christ-redentor-3d-outline', type: 'line', source: 'christ-redentor-models',
+    paint: { 'line-color': isDarkTheme() ? '#ffffff' : '#5d6768', 'line-width': 0.95, 'line-opacity': 0.72 }
   });
   addLayer(map, {
     id: 'christ-redentor-point', type: 'circle', source: 'tourism-points',
@@ -343,7 +355,9 @@ function syncLayers(map, { mode, layers, selectedState, municipalitiesLoaded, ha
   setLayerVisibility(map, 'health-point', layers.healthFacilities);
   setLayerVisibility(map, 'tourism-point', layers.tourism && !threeD);
   setLayerVisibility(map, 'tourism-3d', layers.tourism && threeD);
+  setLayerVisibility(map, 'tourism-3d-outline', layers.tourism && threeD);
   setLayerVisibility(map, 'christ-redentor-3d', layers.christRedeemer && threeD);
+  setLayerVisibility(map, 'christ-redentor-3d-outline', layers.christRedeemer && threeD);
   setLayerVisibility(map, 'christ-redentor-point', layers.christRedeemer && !threeD);
   setLayerVisibility(map, 'christ-redentor-label', layers.christRedeemer);
   setLayerVisibility(map, 'tourism-label', layers.tourism);
@@ -362,11 +376,18 @@ function createPopupNode(maplibre, feature) {
   const municipality = safeText(properties.municipality || properties.city);
   const uf = safeText(properties.uf);
   const category = safeText(properties.category);
+  const modelTitle = safeText(properties.modelTitle);
   const facilityCode = feature.layer?.id === 'health-point' && safeText(properties.id)
     ? `CNES: ${safeText(properties.id)}`
     : '';
   detail.textContent = [municipality, uf, category, facilityCode].filter(Boolean).join(' · ');
   if (detail.textContent) content.appendChild(detail);
+  if (modelTitle) {
+    const model = document.createElement('small');
+    model.textContent = modelTitle;
+    model.style.color = '#4f8191';
+    content.appendChild(model);
+  }
   const sourceUrl = safeText(properties.sourceUrl);
   if (sourceUrl.startsWith('https://www.openstreetmap.org/')) {
     const link = document.createElement('a');
@@ -511,6 +532,8 @@ export default function BrazilGeospatialMap({
     setLoadError('');
     const styleUrl = themeVersion === 'dark' ? DARK_STYLE : LIGHT_STYLE;
     let timeoutId;
+    let resizeObserver = null;
+    let resizeFrame = 0;
     (async () => {
       try {
         const loaded = await import('maplibre-gl');
@@ -527,15 +550,26 @@ export default function BrazilGeospatialMap({
           center: [Number.isFinite(startLng) ? startLng : BRAZIL_VIEW.center_lng, Number.isFinite(startLat) ? startLat : BRAZIL_VIEW.center_lat],
           zoom: Number.isFinite(Number(start.zoom)) ? Number(start.zoom) : BRAZIL_VIEW.zoom,
           bearing: Number(start.bearing) || BRAZIL_VIEW.bearing,
-          pitch: mode === '3d' ? 52 : 0,
-          maxPitch: 62,
+          pitch: mode === '3d' ? 58 : 0,
+          maxPitch: 68,
           maxZoom: 15,
           minZoom: 2.2,
-          antialias: true,
+          antialias: !window.matchMedia('(max-width: 680px)').matches && window.devicePixelRatio <= 1.5,
           attributionControl: false,
-          cooperativeGestures: true
+          cooperativeGestures: true,
+          renderWorldCopies: false,
+          fadeDuration: 180
         });
         mapRef.current = map;
+        if (typeof ResizeObserver !== 'undefined' && containerRef.current) {
+          resizeObserver = new ResizeObserver(() => {
+            window.cancelAnimationFrame(resizeFrame);
+            resizeFrame = window.requestAnimationFrame(() => {
+              if (!canceled && mapRef.current === map) map.resize();
+            });
+          });
+          resizeObserver.observe(containerRef.current);
+        }
         map.addControl(new maplibre.NavigationControl({ showCompass: true, visualizePitch: true }), 'top-right');
         map.addControl(new maplibre.GeolocateControl({
           positionOptions: { enableHighAccuracy: false },
@@ -551,6 +585,7 @@ export default function BrazilGeospatialMap({
           try {
             addSources(map);
             addLayers(map);
+            map.resize();
             setReady(true);
             if (timeoutId) window.clearTimeout(timeoutId);
           } catch (error) {
@@ -593,6 +628,8 @@ export default function BrazilGeospatialMap({
     return () => {
       canceled = true;
       if (timeoutId) window.clearTimeout(timeoutId);
+      resizeObserver?.disconnect();
+      window.cancelAnimationFrame(resizeFrame);
       mapRef.current?.remove();
       mapRef.current = null;
       maplibreRef.current = null;
@@ -649,7 +686,7 @@ export default function BrazilGeospatialMap({
     const map = mapRef.current;
     if (!map || !ready) return;
     const threeD = mode === '3d';
-    map.easeTo({ pitch: threeD ? 52 : 0, bearing: threeD ? map.getBearing() : 0, duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 420 });
+    map.easeTo({ pitch: threeD ? 58 : 0, bearing: threeD ? map.getBearing() : 0, duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 420 });
   }, [mode, ready]);
 
   useEffect(() => {
@@ -758,7 +795,7 @@ export default function BrazilGeospatialMap({
     setMunicipalities(null);
     setMunicipalityStatus({ loading: false, error: '' });
     const map = mapRef.current;
-    if (map) map.flyTo({ center: [BRAZIL_VIEW.center_lng, BRAZIL_VIEW.center_lat], zoom: BRAZIL_VIEW.zoom, bearing: BRAZIL_VIEW.bearing, pitch: mode === '3d' ? 52 : 0, duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 620 });
+    if (map) map.flyTo({ center: [BRAZIL_VIEW.center_lng, BRAZIL_VIEW.center_lat], zoom: BRAZIL_VIEW.zoom, bearing: BRAZIL_VIEW.bearing, pitch: mode === '3d' ? 58 : 0, duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 620 });
   }, [mode]);
 
   useEffect(() => {
@@ -870,6 +907,7 @@ export default function BrazilGeospatialMap({
           ? <button type="button" onClick={returnToBrazil}><ArrowLeft size={14} /> Brasil</button>
           : <button type="button" onClick={returnToBrazil}><RotateCcw size={14} /> Reposicionar Brasil</button>}
         {selectedState && <span>{ufByCode(selectedState)?.nome || 'Unidade da Federação'}{municipalityStatus.loading ? ' · carregando municípios…' : ''}</span>}
+        {!selectedState && mode === '3d' && <span className="geospatial-interaction-tip"><MousePointer2 size={12} /> Arraste para girar · role para aproximar</span>}
       </div>
       {showLayerPanel && <details className="geospatial-layer-panel" open={!compact}>
         <summary><Layers3 size={15} /> Camadas</summary>

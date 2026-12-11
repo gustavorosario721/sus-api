@@ -5,6 +5,18 @@ Aplicação full-stack evoluída sobre a estrutura existente do projeto. A inter
 > **Integridade dos dados:** nenhum indicador demonstrativo é preenchido como dado real. As linhas são filtradas por allowlists; a tabela de arboviroses é agregada por ano e código de município informado pela API e suprime grupos com menos de cinco registros. Importante: no DEMAS, id_municip identifica o município da unidade notificadora, não o município de residência do paciente. Portanto, essa dimensão não pode ser usada como município de residência nem como base para cálculo de incidência. As visualizações territorial e temporal são agregadas separadamente, com limiar mínimo de cinco registros por grupo publicado. A contagem recebida não é apresentada como total nacional nem como incidência. Fontes com microdados e/ou autorização pendente permanecem bloqueadas para consulta pública.
 
 
+
+## Atualização de experiência visual e mapa 3D — 10/12/2026
+
+Esta versão inclui um refinamento de interface e navegação sobre a aplicação existente:
+
+- **Gotinha guia:** assistente local com ajuda contextual por módulo, perguntas sugeridas, respostas copiáveis e atalhos de navegação reais para Mapa, Rede, Vacinação, Epidemiologia, Fontes, Infográfico, Consultas salvas e Perfil. Não envia a conversa para um provedor de IA externo e não fornece diagnóstico, tratamento ou indicação individual de vacina.
+- **Mapa 3D:** câmera com inclinação aprimorada, redimensionamento por `ResizeObserver`, controles de camada com visibilidade sincronizada e geometrias turísticas específicas para os 27 pontos cadastrados (26 estados + DF), incluindo Cristo Redentor e Elevador Lacerda. As geometrias são representações cartográficas ilustrativas baseadas em extrusões MapLibre, não modelos GLB/escultóricos nem inventário turístico completo.
+- **Liquid Glass:** superfícies translúcidas com bordas especulares, blur/saturação, fundos em camadas, adaptação ao tema e redução do blur em telas pequenas. O tema é aplicado antes da renderização para reduzir o flash inicial e continua sincronizado com a preferência local/conta.
+- **Responsividade e acessibilidade:** ajustes para celular/tablet, área segura, tipografia maior na ajuda e no módulo de vacinação, estados de foco visíveis, respeito a movimento reduzido e menor custo de antialias/backdrop blur em telas móveis.
+
+A atualização não altera contratos da API do SUS, rotas do backend, tabelas do Supabase ou dependências declaradas. Antes de produção, instale as dependências com `npm ci` e execute `npm run build`; este pacote de trabalho não contém `node_modules`.
+
 ## Correção do endpoint CNES no Swagger 1.8.32
 
 O Swagger atual não declara `host` nem `basePath` e lista o diretório como `/cnes/estabelecimentos`. Portanto, não acrescente `/v1` à URL-base. A operação CNES atual utiliza `codigo_municipio`, e não `co_ibge`; a resposta traz campos como `codigo_cnes`, `nome_fantasia`, `codigo_municipio`, `latitude_estabelecimento_decimo_grau` e `longitude_estabelecimento_decimo_grau`. O catálogo, a allowlist e o conversor de pontos foram alinhados a esses nomes. O limite documentado desta operação é 20 registros por página.
