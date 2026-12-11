@@ -143,7 +143,7 @@ test('analytics sums only an explicit total-leitos field for hospital resources'
     { sg_uf: 'BA', qt_leitos: 120, nu_ano: '2025' },
     { sg_uf: 'SP', qt_leitos: 80, nu_ano: '2025' }
   ], null);
-  assert.equal(analytics.measureLabel, 'Leitos informados na página');
+  assert.equal(analytics.measureLabel, 'Leitos existentes na página');
   assert.equal(analytics.totalMeasureInPage, 200);
   assert.deepEqual(analytics.byState, [{ name: 'BA', value: 120 }, { name: 'SP', value: 80 }]);
 });
