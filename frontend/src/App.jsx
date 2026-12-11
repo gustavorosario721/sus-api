@@ -19,7 +19,6 @@ const VaccinationPage = lazyNamed(() => import('./features/resources/ResourcePag
 const AnalyticsPage = lazyNamed(() => import('./features/analytics/AnalyticsPage.jsx'), 'AnalyticsPage');
 const SourcesPage = lazyNamed(() => import('./features/sources/SourcesPage.jsx'), 'SourcesPage');
 const SavedQueriesPage = lazyNamed(() => import('./features/saved/SavedQueriesPage.jsx'), 'SavedQueriesPage');
-const ProfilePage = lazyNamed(() => import('./features/profile/ProfilePage.jsx'), 'ProfilePage');
 const AssistantDock = lazy(() => import('./features/assistant/AssistantDock.jsx'));
 
 function readInitialTheme() {
@@ -149,7 +148,6 @@ function App() {
                 <Route path="/analises" element={<RenderErrorBoundary><AnalyticsPage /></RenderErrorBoundary>} />
                 <Route path="/fontes" element={<SourcesPage />} />
                 <Route path="/salvos" element={<SavedQueriesPage user={user} onOpenAuth={() => setAuthOpen(true)} />} />
-                <Route path="/perfil" element={<ProfilePage user={user} />} />
                 <Route path="*" element={<NotFound />} />
               </Routes>
             </Suspense>
