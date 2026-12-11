@@ -312,6 +312,23 @@ test('SI-PNI microdata is grouped by vaccination date and facility territory wit
   assert.equal(result.privacy.minimumGroupSize, 5);
 });
 
+test('annual SI-PNI microdata derives the year from its configured dataset and counts one row per dose', () => {
+  const rows = Array.from({ length: 6 }, () => ({
+    co_municipio_estabelecimento: '2927408',
+    sg_uf_estabelecimento: 'BA',
+    co_vacina: '33',
+    co_dose_vacina: '1'
+  }));
+  const result = sanitizePublicPayload(RESOURCES.vaccination2026, { records: rows }, extract);
+  assert.equal(result.records.length, 1);
+  assert.equal(result.records[0].nu_ano, '2026');
+  assert.equal(result.records[0].nu_mes, null);
+  assert.deepEqual(result.analyticsAggregates.byYear, [{ name: '2026', value: 6 }]);
+  assert.equal(result.analyticsAggregates.totalMeasureInPage, 6);
+  assert.equal(result.analyticsAggregates.measureLabel, 'Doses aplicadas na página');
+  assert.match(result.privacy.quantitySemantics, /Cada linha do microdado anual/);
+});
+
 test('Hospitais e Leitos sanitizes the real DEMAS fields and excludes contact details', () => {
   const source = {
     nome_da_regiao_do_brasil_onde_fica_o_hospital: 'Nordeste',
@@ -343,23 +360,21 @@ test('Hospitais e Leitos sanitizes the real DEMAS fields and excludes contact de
   assert.equal('no_email' in result.records[0], false);
 });
 
-test('Hospitais e Leitos analytics reads total beds and municipality code from the real response schema', () => {
+test('Hospitais e Leitos analytics reads UF abbreviations, municipality names and official bed totals', () => {
   const analytics = buildAnalytics('hospitalsBeds', [
     {
-      unidade_da_federacao_onde_fica_o_hospital: 'Bahia',
-      nome_do_municipio_onde_fica_o_hospital: 'Salvador',
-      codigo_ibge_do_municipio: '2927408',
-      quantidade_total_de_leitos_do_hosptial: 120
+      unidade_da_federacao_onde_fica_o_hospital: 'PE',
+      nome_do_municipio_onde_fica_o_hospital: 'Cabo de Santo Agostinho',
+      quantidade_total_de_leitos_do_hosptial: 67
     },
     {
-      unidade_da_federacao_onde_fica_o_hospital: 'São Paulo',
+      unidade_da_federacao_onde_fica_o_hospital: 'SP',
       nome_do_municipio_onde_fica_o_hospital: 'São Paulo',
-      codigo_ibge_do_municipio: '3550308',
       quantidade_total_de_leitos_do_hosptial: 80
     }
   ], null);
-  assert.equal(analytics.totalMeasureInPage, 200);
-  assert.deepEqual(analytics.byState, [{ name: 'BA', value: 120 }, { name: 'SP', value: 80 }]);
-  assert.deepEqual(analytics.byMunicipality, [{ name: 'Salvador', value: 120 }, { name: 'São Paulo', value: 80 }]);
+  assert.equal(analytics.totalMeasureInPage, 147);
+  assert.deepEqual(analytics.byState, [{ name: 'SP', value: 80 }, { name: 'PE', value: 67 }]);
+  assert.deepEqual(analytics.byMunicipality, [{ name: 'São Paulo', value: 80 }, { name: 'Cabo de Santo Agostinho', value: 67 }]);
 });
 

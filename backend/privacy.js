@@ -255,7 +255,7 @@ function aggregateArbovirus(rows) {
   };
 }
 
-function aggregateVaccination(rows, originalRowCount = rows.length) {
+function aggregateVaccination(rows, originalRowCount = rows.length, referenceYear = null) {
   const groups = new Map();
   const yearGroups = new Map();
   const stateGroups = new Map();
@@ -268,7 +268,7 @@ function aggregateVaccination(rows, originalRowCount = rows.length) {
     // Nunca é gravada em nu_mes: o mês sai como MM, e o ano, como AAAA.
     const period = firstPeriod(row, ['nu_comp', 'competencia', 'anomes', 'dt_vacina', 'data_vacina']);
     const explicitYear = valueFor(row, ['nu_ano', 'ano', 'ano_aplicacao']);
-    const year = explicitYear ?? (period ? String(period.year) : null);
+    const year = explicitYear ?? (period ? String(period.year) : (Number.isInteger(referenceYear) ? String(referenceYear) : null));
     const explicitMonth = valueFor(row, ['nu_mes', 'mes', 'mes_aplicacao']);
     const month = explicitMonth !== null
       ? normalizeMonth(explicitMonth)
@@ -319,6 +319,10 @@ function aggregateVaccination(rows, originalRowCount = rows.length) {
   }
   const all = [...groups.values()];
   const hasCompleteQuantity = originalRowCount > 0 && quantityRows === originalRowCount;
+  // Os endpoints anuais atuais do SI-PNI são microdados: cada linha representa
+  // uma dose aplicada. Quando não há coluna de quantidade, a contagem de linhas
+  // é a medida válida da página; o ano vem do endpoint anual.
+  const oneRowPerDose = Number.isInteger(referenceYear) && !hasCompleteQuantity;
   const visible = all.filter(row => row.registros_agregados >= MIN_AGGREGATE_COUNT);
   const analyticsAggregates = {
     byYear: marginalSeries(yearGroups, { weighted: hasCompleteQuantity, limit: 100 }),
@@ -330,7 +334,7 @@ function aggregateVaccination(rows, originalRowCount = rows.length) {
     byCategory: [],
     byImmunobiological: marginalSeries(vaccineGroups, { weighted: hasCompleteQuantity, limit: 20 }),
     totalMeasureInPage: hasCompleteQuantity ? quantityTotal : rows.length,
-    measureLabel: hasCompleteQuantity ? 'Doses aplicadas no recorte' : 'Registros de vacinação no recorte',
+    measureLabel: hasCompleteQuantity || oneRowPerDose ? 'Doses aplicadas na página' : 'Registros de vacinação na página',
     territoryBasis: territorialBases.size === 0 ? null : territorialBases.size === 1 ? [...territorialBases][0] : 'mista',
     suppressedGroups: {
       territory: suppressedMarginalGroups(stateGroups),
@@ -350,7 +354,11 @@ function aggregateVaccination(rows, originalRowCount = rows.length) {
       aggregated: true,
       minimumGroupSize: MIN_AGGREGATE_COUNT,
       suppressedGroups: all.length - visible.length,
-      quantitySemantics: hasCompleteQuantity ? 'Soma de coluna quantitativa reconhecida em todos os registros recebidos.' : 'A fonte não forneceu uma quantidade reconhecida para todos os registros; não foi calculado total de doses.',
+      quantitySemantics: hasCompleteQuantity
+        ? 'Soma de coluna quantitativa reconhecida em todos os registros recebidos.'
+        : oneRowPerDose
+          ? 'Cada linha do microdado anual do SI-PNI representa uma dose aplicada; a medida é a contagem de registros da página.'
+          : 'A fonte não forneceu uma quantidade reconhecida para todos os registros; não foi calculado total de doses.',
       note: 'A tabela conserva a agregação por competência, território, imunobiológico e dose. Os gráficos são agregados separadamente por dimensão, com o limite mínimo de cinco linhas aplicado antes da publicação.'
     },
     totalRecordsReported: null,
@@ -371,7 +379,7 @@ export function sanitizeRawRows(resource, sourceRecords, totalFromSource = null)
   }
   if (resource.profile === 'vaccination') {
     const safeRows = sourceRecords.map(row => sanitizeRow(row, resource.profile)).filter(Boolean);
-    const aggregated = aggregateVaccination(safeRows, sourceRecords.length);
+    const aggregated = aggregateVaccination(safeRows, sourceRecords.length, resource.referenceYear);
     return { data: { records: aggregated.records, total_registros: aggregated.totalRecordsReported }, ...aggregated };
   }
 

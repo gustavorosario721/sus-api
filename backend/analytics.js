@@ -35,7 +35,7 @@ function yearOf(row) {
 // primeiros dígitos do código municipal (6 ou 7 dígitos).
 function stateOf(row) {
   // Percorre os campos de UF na ordem e usa o primeiro valor reconhecido (um valor inválido não encobre o seguinte).
-  for (const name of ['sg_uf', 'uf', 'codigo_uf', 'uf_estabelecimento', 'uf_paciente', 'sg_uf_estabelecimento', 'sigla_uf_estabelecimento']) {
+  for (const name of ['sg_uf', 'uf', 'codigo_uf', 'uf_estabelecimento', 'uf_paciente', 'sg_uf_estabelecimento', 'sigla_uf_estabelecimento', 'unidade_da_federacao_onde_fica_o_hospital']) {
     const uf = ufAbbreviation(valueFor(row, [name]));
     if (uf) return uf;
   }
