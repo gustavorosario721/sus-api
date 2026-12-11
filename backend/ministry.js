@@ -565,16 +565,8 @@ async function checkSourceEndpoint(resourceId, spec, deadline) {
       deadline
     });
     const inspection = inspectRecordPayload(response.data, resource.profile);
-    if (!inspection.ok && resourceId === 'hospitalsBeds') {
-      const sample = extractRecords(response.data)[0];
-      console.info('[source-schema-diagnostic]', JSON.stringify({
-        resourceId,
-        reason: inspection.reason,
-        topLevelKeys: response.data && typeof response.data === 'object' ? Object.keys(response.data) : [],
-        recordFieldNames: sample && typeof sample === 'object' && !Array.isArray(sample) ? Object.keys(sample) : []
-      }));
-    }
     const status = inspection.ok ? classifyApiHttpStatus(response.status) : 'invalid_response';
+    const sample = resourceId === 'hospitalsBeds' && !inspection.ok ? extractRecords(response.data)[0] : null;
     return {
       id: resourceId,
       label: resource.label,
@@ -582,6 +574,13 @@ async function checkSourceEndpoint(resourceId, spec, deadline) {
       status,
       httpStatus: response.status,
       errorCode: inspection.ok ? null : 'UPSTREAM_INVALID_RESPONSE',
+      ...(sample ? {
+        validationDiagnostic: {
+          reason: inspection.reason,
+          topLevelKeys: response.data && typeof response.data === 'object' ? Object.keys(response.data) : [],
+          recordFieldNames: sample && typeof sample === 'object' && !Array.isArray(sample) ? Object.keys(sample) : []
+        }
+      } : {}),
       recordsObserved: inspection.records.length,
       elapsedMs: Date.now() - startedAt
     };
