@@ -14,8 +14,8 @@ test('gotinha oferece navegação real para módulos', () => {
   assert.equal(resolveAssistantNavigation('ver dengue')?.path, '/epidemiologia');
 });
 
-test('assistente não oferece navegação para a seção removida', () => {
-  assert.equal(resolveAssistantNavigation('quero abrir o perfil profissional'), null);
+test('assistente não direciona consultas de conta para uma tela inexistente', () => {
+  assert.equal(resolveAssistantNavigation('quero abrir minha conta'), null);
 });
 
 test('ajuda não fornece diagnóstico nem recomendação clínica', async () => {
