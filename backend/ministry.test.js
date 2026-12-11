@@ -312,42 +312,54 @@ test('SI-PNI microdata is grouped by vaccination date and facility territory wit
   assert.equal(result.privacy.minimumGroupSize, 5);
 });
 
-test('Hospitais e Leitos keeps official institutional fields and omits contact details', () => {
+test('Hospitais e Leitos sanitizes the real DEMAS fields and excludes contact details', () => {
   const source = {
-    COMP: '202612',
-    REGIAO: 'Nordeste',
-    UF: 'BA',
-    MUNICIPIO: 'Salvador',
-    CNES: '1234567',
-    'NOME ESTABELECIMENTO': 'Hospital de teste',
-    'RAZAO SOCIAL': 'Instituição de teste',
-    TP_GESTAO: 'M',
-    CO_TIPO_UNIDADE: '05',
-    DS_TIPO_UNIDADE: 'Hospital geral',
-    NATUREZA_JURIDICA: '2062',
-    DESC_NATUREZA_JURIDICA: 'Entidade empresarial',
-    'LEITOS EXISTENTE': 120,
-    'LEITOS SUS': 100,
-    'UTI TOTAL - EXIST': 20,
-    NU_TELEFONE: '71999999999',
-    NO_EMAIL: 'teste@example.org'
+    nome_da_regiao_do_brasil_onde_fica_o_hospital: 'Nordeste',
+    unidade_da_federacao_onde_fica_o_hospital: 'Bahia',
+    nome_do_municipio_onde_fica_o_hospital: 'Salvador',
+    nome_do_hospital: 'Hospital de teste',
+    nome_da_razao_social_do_hospital: 'Instituição de teste',
+    tipo_da_gestao_do_hospital: 'M',
+    codigo_do_tipo_da_unidade: '05',
+    descricao_do_tipo_da_unidade: 'Hospital geral',
+    natureza_juridica_do_hospital: '2062',
+    descricao_da_natureza_juridica_do_hosptial: 'Entidade empresarial',
+    enderco_do_hospital: 'Rua institucional',
+    numero_do_endereco_do_hospital: '100',
+    nome_do_bairro_do_endereco_do_hosptial: 'Centro',
+    numero_do_cep_do_hospital: '40000000',
+    quantidade_total_de_leitos_do_hosptial: 120,
+    quantidade_total_de_leitos_sus_do_hosptial: 100,
+    quantidade_de_leitos_de_uti_do_hosptial: 20,
+    codigo_ibge_do_municipio: '2927408',
+    nu_telefone: '71999999999',
+    no_email: 'teste@example.org'
   };
-  const result = sanitizePublicPayload(RESOURCES.hospitalsBeds, { records: [source] }, extract);
+  const result = sanitizePublicPayload(RESOURCES.hospitalsBeds, { hospitais_leitos: [source] }, extract);
   assert.equal(result.records.length, 1);
-  assert.equal(result.records[0]['LEITOS EXISTENTE'], 120);
-  assert.equal(result.records[0].CNES, '1234567');
-  assert.equal('NU_TELEFONE' in result.records[0], false);
-  assert.equal('NO_EMAIL' in result.records[0], false);
-  assert.equal('telefone' in result.records[0], false);
+  assert.equal(result.records[0].quantidade_total_de_leitos_do_hosptial, 120);
+  assert.equal(result.records[0].codigo_ibge_do_municipio, '2927408');
+  assert.equal('nu_telefone' in result.records[0], false);
+  assert.equal('no_email' in result.records[0], false);
 });
 
-test('Hospitais e Leitos analytics uses the official LEITOS EXISTENTE measure and COMP period', () => {
+test('Hospitais e Leitos analytics reads total beds and municipality code from the real response schema', () => {
   const analytics = buildAnalytics('hospitalsBeds', [
-    { UF: 'BA', MUNICIPIO: 'Salvador', COMP: '202612', 'LEITOS EXISTENTE': 120 },
-    { UF: 'SP', MUNICIPIO: 'São Paulo', COMP: '202612', 'LEITOS EXISTENTE': 80 }
+    {
+      unidade_da_federacao_onde_fica_o_hospital: 'Bahia',
+      nome_do_municipio_onde_fica_o_hospital: 'Salvador',
+      codigo_ibge_do_municipio: '2927408',
+      quantidade_total_de_leitos_do_hosptial: 120
+    },
+    {
+      unidade_da_federacao_onde_fica_o_hospital: 'São Paulo',
+      nome_do_municipio_onde_fica_o_hospital: 'São Paulo',
+      codigo_ibge_do_municipio: '3550308',
+      quantidade_total_de_leitos_do_hosptial: 80
+    }
   ], null);
   assert.equal(analytics.totalMeasureInPage, 200);
-  assert.deepEqual(analytics.byYear, [{ name: '2026', value: 200 }]);
   assert.deepEqual(analytics.byState, [{ name: 'BA', value: 120 }, { name: 'SP', value: 80 }]);
+  assert.deepEqual(analytics.byMunicipality, [{ name: 'Salvador', value: 120 }, { name: 'São Paulo', value: 80 }]);
 });
 

@@ -42,18 +42,22 @@ test('SI-PNI 2020+ published microdata fields satisfy response validation', () =
   assert.equal(result.records.length, 1);
 });
 
-test('official Hospitais e Leitos dictionary fields are recognized by their own profile', () => {
+test('Hospitais e Leitos accepts the exact DEMAS envelope and real response field names', () => {
   const payload = {
-    data: [{
-      COMP: '202612', REGIAO: 'Nordeste', UF: 'BA', MUNICIPIO: 'Salvador',
-      CNES: '1234567', 'NOME ESTABELECIMENTO': 'Hospital de teste',
-      'LEITOS EXISTENTE': 120, 'LEITOS SUS': 100,
-      'UTI TOTAL - EXIST': 20, 'NU_TELEFONE': '71999999999', 'NO_EMAIL': 'teste@example.org'
+    hospitais_leitos: [{
+      nome_da_regiao_do_brasil_onde_fica_o_hospital: 'Nordeste',
+      unidade_da_federacao_onde_fica_o_hospital: 'Bahia',
+      nome_do_municipio_onde_fica_o_hospital: 'Salvador',
+      nome_do_hospital: 'Hospital de teste',
+      quantidade_total_de_leitos_do_hosptial: 120,
+      quantidade_total_de_leitos_sus_do_hosptial: 100,
+      codigo_ibge_do_municipio: '2927408'
     }]
   };
   const result = inspectRecordPayload(payload, 'hospitals');
   assert.equal(result.ok, true);
   assert.equal(result.records.length, 1);
+  assert.equal(result.records[0].quantidade_total_de_leitos_do_hosptial, 120);
 });
 
 test('Elasticsearch-style hits envelope is unwrapped and accepted', () => {

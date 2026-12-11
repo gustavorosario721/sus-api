@@ -39,7 +39,7 @@ function stateOf(row) {
     const uf = ufAbbreviation(valueFor(row, [name]));
     if (uf) return uf;
   }
-  return ufFromMunicipalityCode(valueFor(row, ['id_municip', 'id_municipio', 'co_ibge', 'codigo_municipio', 'co_municipio_estabelecimento', 'codigo_municipio_estabelecimento', 'municip']));
+  return ufFromMunicipalityCode(valueFor(row, ['id_municip', 'id_municipio', 'co_ibge', 'codigo_municipio', 'co_municipio_estabelecimento', 'codigo_municipio_estabelecimento', 'codigo_ibge_do_municipio', 'municip']));
 }
 
 // Dimensões que o próprio perfil de privacidade da base não comporta. Só nesses
@@ -83,7 +83,7 @@ function dimensionStatus(resourceId, dimension, { hasValues, rowCount, sourceRec
 export function buildAnalytics(resourceId, rows, totalRecordsReported = null, options = {}) {
   const sourceRecordCount = options.sourceRecordCount ?? rows.length;
   const suppressedGroups = options.suppressedGroups ?? 0;
-  const measureFields = resourceId === 'hospitalsBeds' ? ['leitos_existente', 'qt_leitos', 'qt_leitos_gerais']
+  const measureFields = resourceId === 'hospitalsBeds' ? ['quantidade_total_de_leitos_do_hosptial', 'leitos_existente', 'qt_leitos', 'qt_leitos_gerais']
     : resourceId === 'cnesBeds' ? ['qt_leitos']
       : resourceId === 'cnesEquipment' ? ['qt_equipamento']
         : ['doses_aplicadas', 'registros_na_pagina'];
@@ -137,10 +137,10 @@ export function buildAnalytics(resourceId, rows, totalRecordsReported = null, op
       basisSet.add(row.base_territorial || defaultTerritorialBasis);
     }
 
-    const municipality = valueFor(row, ['id_municip', 'id_municipio', 'co_ibge', 'codigo_municipio', 'co_municipio_estabelecimento', 'codigo_municipio_estabelecimento', 'municip', 'municipio', 'nome_municipio', 'no_municipio_estabelecimento', 'nome_municipio_estabelecimento']);
+    const municipality = valueFor(row, ['nome_do_municipio_onde_fica_o_hospital', 'id_municip', 'id_municipio', 'co_ibge', 'codigo_municipio', 'co_municipio_estabelecimento', 'codigo_municipio_estabelecimento', 'codigo_ibge_do_municipio', 'municip', 'municipio', 'nome_municipio', 'no_municipio_estabelecimento', 'nome_municipio_estabelecimento']);
     if (municipality !== null) byMunicipality.set(String(municipality), (byMunicipality.get(String(municipality)) || 0) + weight);
 
-    const category = valueFor(row, ['tipo_unidade', 'ds_tipo_unidade', 'descricao_tipo_unidade', 'tp_unidade', 'tipo_leito', 'equipamento']);
+    const category = valueFor(row, ['descricao_do_tipo_da_unidade', 'tipo_unidade', 'ds_tipo_unidade', 'descricao_tipo_unidade', 'tp_unidade', 'tipo_leito', 'equipamento']);
     if (category) byCategory.set(String(category), (byCategory.get(String(category)) || 0) + weight);
 
     const vaccine = valueFor(row, ['imunobiologico', 'nome_imunobiologico', 'vacina', 'nome_vacina']);

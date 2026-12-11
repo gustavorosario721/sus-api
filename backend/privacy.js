@@ -83,7 +83,40 @@ const FIELD_PROFILES = {
     'uti_pediatrico_exist', 'uti_pediatrico_sus',
     'uti_neonatal_exist', 'uti_neonatal_sus',
     'uti_queimado_exist', 'uti_queimado_sus',
-    'uti_coronariana_exist', 'uti_coronariana_sus'
+    'uti_coronariana_exist', 'uti_coronariana_sus',
+    // Nomes efetivos retornados pelo endpoint DEMAS /hospitais-e-leitos.
+    // A API usa descrições extensas e mantém grafias históricas inconsistentes.
+    'nome_da_regiao_do_brasil_onde_fica_o_hospital',
+    'unidade_da_federacao_onde_fica_o_hospital',
+    'nome_do_municipio_onde_fica_o_hospital',
+    'motivo_da_desabilitacao_do_hospital_caso_esteja_desabilitado',
+    'nome_do_hospital',
+    'nome_da_razao_social_do_hospital',
+    'tipo_da_gestao_do_hospital',
+    'codigo_do_tipo_da_unidade',
+    'descricao_do_tipo_da_unidade',
+    'natureza_juridica_do_hospital',
+    'descricao_da_natureza_juridica_do_hosptial',
+    'enderco_do_hospital',
+    'numero_do_endereco_do_hospital',
+    'complemento_do_endereco_do_hospital',
+    'nome_do_bairro_do_endereco_do_hosptial',
+    'numero_do_cep_do_hospital',
+    'quantidade_total_de_leitos_do_hosptial',
+    'quantidade_total_de_leitos_sus_do_hosptial',
+    'quantidade_de_leitos_de_uti_do_hosptial',
+    'quantidade_de_leitos_de_uti_sus_do_hosptial',
+    'quantidade_de_leitos_de_uti_adulto_do_hosptial',
+    'quantidade_de_leitos_de_uti_sus_adulto_do_hosptial',
+    'quantidade_de_leitos_de_uti_pediatrico_do_hosptial',
+    'quantidade_de_leitos_de_uti_sus_pediatrico_do_hosptial',
+    'quantidade_de_leitos_de_uti_neonatal_do_hosptial',
+    'quantidade_de_leitos_de_uti_sus_neonatal_do_hosptial',
+    'quantidade_de_leitos_de_uti_queimado_do_hosptial',
+    'quantidade_de_leitos_de_uti_sus_queimado_do_hosptial',
+    'quantidade_de_leitos_de_uti_coronariana_do_hosptial',
+    'quantidade_de_leitos_de_uti_sus_coronariana_do_hosptial',
+    'codigo_ibge_do_municipio'
   ])
 };
 
