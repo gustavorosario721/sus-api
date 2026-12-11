@@ -10,7 +10,6 @@ const PAGE_GUIDES = {
   '/analises': 'No Infográfico, escolha o recurso, faça uma consulta e transforme somente os dados retornados em gráficos e leituras visuais. Confira os filtros, a fonte e as notas metodológicas antes de comparar grupos.',
   '/fontes': 'Em Fontes e metodologia, consulte de onde vêm os dados, os limites de cada integração, a referência temporal e a forma como os resultados são tratados. Quando uma informação não estiver disponível na resposta oficial, a plataforma deve sinalizar essa ausência.',
   '/salvos': 'Em Consultas salvas, você pode voltar a uma consulta que tenha sido salva, conferir os filtros registrados e retomar a exploração. Salvar uma consulta não congela os dados da fonte: uma nova execução pode retornar valores diferentes.',
-  '/perfil': 'No Perfil profissional, revise os dados da conta e as preferências disponíveis. Evite cadastrar informações pessoais desnecessárias; a plataforma deve trabalhar apenas com o mínimo necessário.'
 };
 
 function activeFilters(context) {
@@ -44,7 +43,6 @@ export function resolveAssistantNavigation(question) {
     { path: '/fontes', label: 'Consultar fontes e metodologia', pattern: /\b(fonte|origem|procedencia|metodologia|api oficial|dados abertos)\b/ },
     { path: '/analises', label: 'Abrir infográfico', pattern: /\b(infografico|grafico|visualizacao|analise visual)\b/ },
     { path: '/salvos', label: 'Ver consultas salvas', pattern: /\b(consulta salva|consultas salvas|salvei|salvar consulta)\b/ },
-    { path: '/perfil', label: 'Abrir perfil profissional', pattern: /\b(perfil|minha conta|preferencias)\b/ }
   ];
   const route = routes.find(item => item.pattern.test(query));
   return route ? { path: route.path, label: route.label } : null;
