@@ -59,12 +59,12 @@ export const RESOURCES = {
   },
   vaccination2025: {
     label: 'Doses aplicadas PNI — 2025', group: 'Vacinação', profile: 'vaccination',
-    path: '/vacinacao/doses-aplicadas-pni-2025', referenceYear: 2025,
+    path: '/vacinacao/doses-aplicadas-pni-2025', referenceYear: 2025, defaultPageSize: 1000,
     description: 'Registros de doses aplicadas do PNI em 2025. A plataforma não calcula cobertura sem denominador compatível.'
   },
   vaccination2026: {
     label: 'Doses aplicadas PNI — 2026', group: 'Vacinação', profile: 'vaccination',
-    path: '/vacinacao/doses-aplicadas-pni-2026', referenceYear: 2026,
+    path: '/vacinacao/doses-aplicadas-pni-2026', referenceYear: 2026, defaultPageSize: 1000,
     description: 'Registros de doses aplicadas do PNI em 2026. A plataforma não calcula cobertura sem denominador compatível.'
   }
 };

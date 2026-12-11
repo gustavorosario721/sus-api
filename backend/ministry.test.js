@@ -18,7 +18,7 @@ test('extractRecords does not fabricate records', () => {
 });
 
 import { describedMaximum, buildPageMetadata } from './pagination.js';
-import { classifyUpstreamError, normalizeResourceParameters, resolveResourceQueryParameter } from './ministry.js';
+import { classifyUpstreamError, normalizeResourceParameters, resolveResourceQueryParameter, resolveDefaultPageSize } from './ministry.js';
 import { sanitizePublicPayload, normalizeFieldName } from './privacy.js';
 import { buildAnalytics, toGeoPoints } from './analytics.js';
 import { RESOURCES } from './resources.js';
@@ -30,6 +30,14 @@ test('Swagger page-size maximum is extracted from Portuguese descriptions', () =
   assert.equal(describedMaximum({ description: 'Quantidade de itens. Deve ser menor ou igual 1000.' }), 1000);
   assert.equal(describedMaximum({ maximum: 300, description: 'texto' }), 300);
   assert.equal(describedMaximum({ description: 'Sem limite informado.' }), null);
+});
+
+test('PNI pages default to the official maximum while other sources keep their documented default', () => {
+  const documentedLimit = { default: 100, maximum: 1000 };
+  assert.equal(resolveDefaultPageSize(RESOURCES.vaccination2025, documentedLimit), 1000);
+  assert.equal(resolveDefaultPageSize(RESOURCES.vaccination2026, documentedLimit), 1000);
+  assert.equal(resolveDefaultPageSize(RESOURCES.hospitalsBeds, documentedLimit), 100);
+  assert.equal(resolveDefaultPageSize({ defaultPageSize: 5000 }, documentedLimit), 1000);
 });
 
 test('row-offset pagination calculates page numbers and advances by the page size', () => {

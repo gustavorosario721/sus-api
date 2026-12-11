@@ -148,6 +148,15 @@ export function normalizeResourceParameters(resource, parameters, currentYear = 
   return normalized;
 }
 
+export function resolveDefaultPageSize(resource, limitParameter) {
+  if (!limitParameter) return null;
+  const configured = Number(resource?.defaultPageSize);
+  const documented = limitParameter.default == null ? NaN : Number(limitParameter.default);
+  const fallback = Number.isFinite(documented) && documented > 0 ? documented : 100;
+  const preferred = Number.isFinite(configured) && configured > 0 ? configured : fallback;
+  return Math.min(preferred, limitParameter.maximum || 100);
+}
+
 export async function getResourceSchema(resourceId, deadline = createDeadline(BACKEND_REQUEST_BUDGET_MS)) {
   const resource = getPublicResource(resourceId);
   if (!resource) {
@@ -162,11 +171,7 @@ export async function getResourceSchema(resourceId, deadline = createDeadline(BA
   const parameters = normalizeResourceParameters(resource, operationParameters(pathItem, operation, spec).map(normalizedParameter));
   const limit = parameters.find(item => item.in === 'query' && item.name === 'limit');
   const offset = parameters.find(item => item.in === 'query' && item.name === 'offset');
-  const documentedDefault = limit?.default === null ? null : Number(limit?.default);
-  const safeDefault = limit ? Math.min(
-    Number.isFinite(documentedDefault) && documentedDefault > 0 ? documentedDefault : 100,
-    limit.maximum || 100
-  ) : null;
+  const safeDefault = resolveDefaultPageSize(resource, limit);
   const page = parameters.find(item => item.in === 'query' && item.name === 'pagina');
   const paging = limit ? {
     limitParameter: 'limit',
