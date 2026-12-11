@@ -14,6 +14,10 @@ test('gotinha oferece navegação real para módulos', () => {
   assert.equal(resolveAssistantNavigation('ver dengue')?.path, '/epidemiologia');
 });
 
+test('assistente não oferece navegação para a seção removida', () => {
+  assert.equal(resolveAssistantNavigation('quero abrir o perfil profissional'), null);
+});
+
 test('ajuda não fornece diagnóstico nem recomendação clínica', async () => {
   const answer = await requestAssistantResponse({ question: 'qual vacina devo tomar?' });
   assert.match(answer, /Não consigo avaliar sintomas/i);
