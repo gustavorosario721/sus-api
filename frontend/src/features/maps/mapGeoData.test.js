@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { facilityPointCollection, geometryBounds, municipalityMapCollection, stateMapCollection } from './mapGeoData.js';
 import { TOURIST_ATTRACTIONS, validateTouristAttractions } from './touristAttractions.js';
+import { aggregateTerritorialTotals } from '../../geo3d/territorialData.js';
 
 const polygon = {
   type: 'Polygon',
@@ -52,4 +53,12 @@ test('limites geométricos abrangem polígonos e multipolígonos', () => {
   assert.deepEqual(geometryBounds(polygon), [[-50, -24], [-49, -23]]);
   assert.deepEqual(geometryBounds({ type: 'MultiPolygon', coordinates: [polygon.coordinates, [[[[-52, -26], [-51, -26], [-51, -25], [-52, -26]]]]] }), [[-52, -26], [-49, -23]]);
   assert.equal(geometryBounds(null), null);
+});
+
+test('camada epidemiológica identifica UF de residência sem confundir município de notificação', () => {
+  const totals = aggregateTerritorialTotals([
+    { id_municip: '2927408', sg_uf: null, sg_uf_residencia: 'BA', registros_na_pagina: 6 }
+  ]);
+  assert.deepEqual([...totals.byUf], [['29', 6]]);
+  assert.deepEqual([...totals.byMunicipality], [['2927408', 6]]);
 });
