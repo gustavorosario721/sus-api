@@ -16,6 +16,13 @@ test('valid DEMAS arbovirus array is accepted with its records', () => {
   assert.equal(result.records.length, 1);
 });
 
+test('DEMAS yellow fever combined records are recognized through epidemiological dimensions only', () => {
+  const payload = { febre_amarela_humanos_primatas: [{ ano_is: 2025, cod_mun_lpi: 2927408, mun_lpi: 'Salvador', uf_lpi: 'BA', sexo: 'F', idade: 34, dt_is: '2025-03-12' }] };
+  const result = inspectRecordPayload(payload, 'arbovirus');
+  assert.equal(result.ok, true);
+  assert.equal(result.records.length, 1);
+});
+
 test('valid facilities data wrapper is accepted', () => {
   const result = inspectRecordPayload(fixture('demas-facilities-data-wrapper.json'), 'facilities');
   assert.equal(result.ok, true);

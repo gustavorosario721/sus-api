@@ -22,7 +22,7 @@ function sortedCounts(map, limit = 15) {
 // competência (AAAAMM, AAAA-MM, datas). Datas de atualização do cadastro NÃO são
 // usadas: não representam o período de referência do indicador.
 function yearOf(row) {
-  const explicit = valueFor(row, ['nu_ano', 'ano', 'ano_referencia', 'anoaplicacao']);
+  const explicit = valueFor(row, ['nu_ano', 'ano', 'ano_is', 'ano_referencia', 'anoaplicacao']);
   if (explicit !== null) return String(explicit);
   for (const name of ['nu_comp', 'competencia', 'data_competencia', 'comp', 'dt_vacina', 'data_vacina']) {
     const period = parseCompetence(valueFor(row, [name]));
@@ -35,17 +35,17 @@ function yearOf(row) {
 // primeiros dígitos do código municipal (6 ou 7 dígitos).
 function stateOf(row) {
   // Percorre os campos de UF na ordem e usa o primeiro valor reconhecido (um valor inválido não encobre o seguinte).
-  for (const name of ['sg_uf', 'uf', 'codigo_uf', 'uf_estabelecimento', 'uf_paciente', 'sg_uf_estabelecimento', 'sigla_uf_estabelecimento', 'unidade_da_federacao_onde_fica_o_hospital']) {
+  for (const name of ['sg_uf', 'uf', 'uf_lpi', 'codigo_uf', 'uf_estabelecimento', 'uf_paciente', 'sg_uf_estabelecimento', 'sigla_uf_estabelecimento', 'unidade_da_federacao_onde_fica_o_hospital']) {
     const uf = ufAbbreviation(valueFor(row, [name]));
     if (uf) return uf;
   }
-  return ufFromMunicipalityCode(valueFor(row, ['id_municip', 'id_municipio', 'co_ibge', 'codigo_municipio', 'co_municipio_estabelecimento', 'codigo_municipio_estabelecimento', 'codigo_ibge_do_municipio', 'municip']));
+  return ufFromMunicipalityCode(valueFor(row, ['id_municip', 'id_municipio', 'co_ibge', 'codigo_municipio', 'cod_mun_lpi', 'co_municipio_estabelecimento', 'codigo_municipio_estabelecimento', 'codigo_ibge_do_municipio', 'municip']));
 }
 
 // Dimensões que o próprio perfil de privacidade da base não comporta. Só nesses
 // casos a ausência é declarada como "não se aplica"; qualquer outra ausência é
 // tratada como campo não reconhecido ou grupo suprimido.
-const EPIDEMIOLOGICAL_IDS = new Set(['dengue', 'zika', 'chikungunya']);
+const EPIDEMIOLOGICAL_IDS = new Set(['dengue', 'yellowFever', 'zika', 'chikungunya']);
 const vaccinationIds = new Set(['vaccination2025', 'vaccination2026']);
 function dimensionApplies(resourceId, dimension) {
   if (EPIDEMIOLOGICAL_IDS.has(resourceId) && dimension === 'composition') return false;
@@ -94,6 +94,7 @@ export function buildAnalytics(resourceId, rows, totalRecordsReported = null, op
     vaccination2025: 'Doses agregadas na página',
     vaccination2026: 'Doses agregadas na página',
     dengue: 'Registros de notificação na página',
+    yellowFever: 'Notificações suspeitas na página',
     zika: 'Registros de notificação na página',
     chikungunya: 'Registros de notificação na página'
   };
@@ -137,7 +138,7 @@ export function buildAnalytics(resourceId, rows, totalRecordsReported = null, op
       basisSet.add(row.base_territorial || defaultTerritorialBasis);
     }
 
-    const municipality = valueFor(row, ['nome_do_municipio_onde_fica_o_hospital', 'id_municip', 'id_municipio', 'co_ibge', 'codigo_municipio', 'co_municipio_estabelecimento', 'codigo_municipio_estabelecimento', 'codigo_ibge_do_municipio', 'municip', 'municipio', 'nome_municipio', 'no_municipio_estabelecimento', 'nome_municipio_estabelecimento']);
+    const municipality = valueFor(row, ['nome_do_municipio_onde_fica_o_hospital', 'mun_lpi', 'municipio', 'nome_municipio', 'id_municip', 'id_municipio', 'co_ibge', 'codigo_municipio', 'cod_mun_lpi', 'co_municipio_estabelecimento', 'codigo_municipio_estabelecimento', 'codigo_ibge_do_municipio', 'municip', 'no_municipio_estabelecimento', 'nome_municipio_estabelecimento']);
     if (municipality !== null) byMunicipality.set(String(municipality), (byMunicipality.get(String(municipality)) || 0) + weight);
 
     const category = valueFor(row, ['descricao_do_tipo_da_unidade', 'tipo_unidade', 'ds_tipo_unidade', 'descricao_tipo_unidade', 'tp_unidade', 'tipo_leito', 'equipamento']);

@@ -1,7 +1,7 @@
 export const RESOURCE_SECTIONS = {
   map: ['cnesEstablishments', 'ubs', 'hospitalsBeds'],
   network: ['ubs', 'cnesEstablishments', 'hospitalsBeds', 'cnesBeds', 'cnesEquipment'],
-  epidemiology: ['dengue', 'zika', 'chikungunya'],
+  epidemiology: ['yellowFever', 'chikungunya', 'zika'],
   vaccination: ['vaccination2025', 'vaccination2026']
 };
 
@@ -15,6 +15,7 @@ const BASIC_FILTER_ORDER = {
   // O código municipal é um filtro avançado: na consulta inicial, priorizamos
   // uma página mais ampla para evitar suprimir todos os grupos pequenos.
   dengue: [],
+  yellowFever: [],
   zika: ['nu_ano'],
   chikungunya: ['nu_ano'],
   vaccination2025: ['uf_estabelecimento', 'uf_paciente'],

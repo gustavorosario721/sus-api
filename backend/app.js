@@ -54,7 +54,7 @@ app.use(rateLimit({
 
 const queryRecordSchema = z.record(z.string(), z.string());
 const publicResourceIds = new Set(Object.keys(RESOURCES));
-const epidemiologyIds = new Set(['dengue', 'zika', 'chikungunya']);
+const epidemiologyIds = new Set(['yellowFever', 'zika', 'chikungunya']);
 const vaccinationIds = new Set(['vaccination2025', 'vaccination2026']);
 
 function getQuery(req) {
@@ -165,8 +165,8 @@ app.get('/api/indicadores/dengue', async (req, res, next) => {
 
 app.get('/api/indicadores/epidemiologia', async (req, res, next) => {
   try {
-    const resource = String(req.query.resource || 'dengue');
-    if (!epidemiologyIds.has(resource)) throw Object.assign(new Error('Selecione dengue, Zika ou chikungunya.'), { status: 400 });
+    const resource = String(req.query.resource || 'yellowFever');
+    if (!epidemiologyIds.has(resource)) throw Object.assign(new Error('Selecione febre amarela, Zika ou chikungunya.'), { status: 400 });
     const params = getQuery(req);
     delete params.resource;
     res.json(await fetchResource(resource, params));

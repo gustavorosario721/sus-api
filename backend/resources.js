@@ -43,9 +43,16 @@ export const RESOURCES = {
     path: '/assistencia-a-saude/cnes-equipamentos', description: 'Equipamentos de saúde cadastrados por estabelecimento.'
   },
   dengue: {
-    label: 'Dengue', group: 'Arboviroses', profile: 'arbovirus',
+    label: 'Dengue (legado)', group: 'Arboviroses', profile: 'arbovirus', deprecated: true,
     path: '/arboviroses/dengue', safeQueryFields: ['id_municip'], yearFilterEnabled: false,
-    description: 'Registros de notificação de dengue por município. O endpoint DEMAS não oferece filtro de ano; a contagem da plataforma é da página consultada, não total nacional.'
+    description: 'Fonte mantida para compatibilidade com consultas antigas; não integra mais a seleção principal de doenças.'
+  },
+  yellowFever: {
+    label: 'Febre amarela (humanos e primatas não humanos)', group: 'Arboviroses', profile: 'arbovirus',
+    path: '/arboviroses/febre-amarela-humanos-primatas-nao-humanos', defaultPageSize: 1000,
+    territoryBasis: 'local_provavel_infeccao', safeQueryFields: [],
+    description: 'Notificações de casos suspeitos de febre amarela em humanos e primatas não humanos, conforme o conjunto combinado publicado pela DEMAS.',
+    dataReference: 'A DEMAS documenta somente limit, offset e pagina para este endpoint. Não há filtros documentados por ano, UF ou município. A base territorial é o município do local provável de infecção. Os registros humanos e de primatas não humanos permanecem combinados; a contagem representa apenas as páginas consultadas, não um total nacional.'
   },
   zika: {
     label: 'Zika', group: 'Arboviroses', profile: 'arbovirus',
@@ -75,7 +82,6 @@ export const RESOURCES = {
  * Permanecem visíveis no catálogo de fontes para transparência.
  */
 export const RESTRICTED_RESOURCES = [
-  { id: 'yellowFever', label: 'Febre amarela', group: 'Arboviroses', path: '/arboviroses/febre-amarela-humanos-primatas-nao-humanos', status: 'review_required', reason: 'Revisão dos campos de notificação necessária antes de liberar consulta e exportação.' },
   { id: 'esavi', label: 'ESAVI', group: 'Vacinação', path: '/vacinacao/esavi', status: 'review_required', reason: 'O Swagger não define um esquema de resposta suficiente para excluir dados pessoais/clínicos.' },
   { id: 'sim', label: 'Sistema de Informação sobre Mortalidade (SIM)', group: 'Vigilância', path: '/vigilancia-e-meio-ambiente/sistema-de-informacao-sobre-mortalidade', status: 'review_required', reason: 'Base de registros individuais; requer análise dos campos e de agregação segura.' },
   { id: 'sinasc', label: 'Sistema de Informação sobre Nascidos Vivos (SINASC)', group: 'Vigilância', path: '/vigilancia-e-meio-ambiente/sistema-de-informacao-sobre-nascidos-vivos', status: 'review_required', reason: 'Base de registros de nascimento; requer análise de campos e risco de reidentificação.' },

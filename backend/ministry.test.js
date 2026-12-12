@@ -89,6 +89,24 @@ test('arbovirus notifications are aggregated and small groups suppressed', () =>
   assert.equal('cpf' in result.records[0], false);
 });
 
+test('yellow fever combined endpoint is aggregated by symptom year and probable infection territory without exposing individual fields', () => {
+  const rows = Array.from({ length: 6 }, () => ({
+    ano_is: 2025, cod_mun_lpi: 2927408, mun_lpi: 'Salvador', uf_lpi: 'BA',
+    sexo: 'F', idade: 34, dt_is: '2025-03-12', dt_obito: '2025-03-20', obito: 'Sim'
+  }));
+  const result = sanitizePublicPayload(RESOURCES.yellowFever, { febre_amarela_humanos_primatas: rows }, extract);
+  assert.equal(result.records.length, 1);
+  assert.equal(result.records[0].nu_ano, '2025');
+  assert.equal(result.records[0].id_municip, '2927408');
+  assert.equal(result.records[0].municipio, 'Salvador');
+  assert.equal(result.records[0].sg_uf, 'BA');
+  assert.equal(result.records[0].base_territorial, 'local_provavel_infeccao');
+  assert.equal(result.records[0].registros_na_pagina, 6);
+  for (const field of ['sexo', 'idade', 'dt_is', 'dt_obito', 'obito']) assert.equal(field in result.records[0], false);
+  assert.equal(result.privacy.minimumGroupSize, 5);
+  assert.equal(result.privacy.aggregated, true);
+});
+
 test('vaccination output aggregates recognized doses and never exposes unapproved fields', () => {
   const payload = { records: Array.from({ length: 6 }, (_, index) => ({
     nu_ano: 2025, nu_mes: 3, sg_uf: 'BA', imunobiologico: 'Vacina X', dose: 'D1',

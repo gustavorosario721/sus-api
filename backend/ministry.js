@@ -28,9 +28,9 @@ const querySchema = z.record(z.string(), z.string()).superRefine((value, ctx) =>
 });
 const DEFAULT_SWAGGER = 'https://apidadosabertos.saude.gov.br/static/swagger.json';
 const DEFAULT_BASE = 'https://apidadosabertos.saude.gov.br';
-const CACHE_VERSION = 'v4-analytics-integrity';
+const CACHE_VERSION = 'v5-yellow-fever';
 const SOURCE_HEALTH_RESOURCE_IDS = [
-  'tiposUnidade', 'dengue', 'chikungunya', 'zika',
+  'tiposUnidade', 'yellowFever', 'chikungunya', 'zika',
   'vaccination2025', 'vaccination2026', 'hospitalsBeds', 'cnesBeds', 'cnesEquipment'
 ];
 let swaggerPromise;
@@ -667,7 +667,7 @@ export async function getSourceStatus() {
   };
 }
 export function getResourceCatalog() {
-  const active = Object.entries(RESOURCES).map(([id, item]) => ({ id, ...item, status: 'configured' }));
+  const active = Object.entries(RESOURCES).filter(([, item]) => !item.deprecated).map(([id, item]) => ({ id, ...item, status: 'configured' }));
   return {
     resources: active,
     restricted: RESTRICTED_RESOURCES.map(item => ({ ...item })),

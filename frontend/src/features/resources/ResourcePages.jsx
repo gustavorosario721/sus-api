@@ -11,5 +11,5 @@ export function NetworkPage({ user, onOpenAuth }) {
   return <><PageHeading eyebrow="ESTRUTURA ASSISTENCIAL" title="Rede de saúde" description="Pesquise UBS, hospitais, estabelecimentos e informações cadastrais do CNES." /><ResourceExplorer initialResource="ubs" allowedResources={RESOURCE_SECTIONS.network} user={user} onOpenAuth={onOpenAuth} title="Estabelecimentos e serviços" /></>;
 }
 export function EpidemiologyPage({ user, onOpenAuth }) {
-  return <><PageHeading eyebrow="VIGILÂNCIA EM SAÚDE" title="Epidemiologia" description="Explore as bases de arboviroses e vigilância disponíveis no catálogo do Ministério da Saúde. Resultados municipais não representam a localização de pacientes." /><ResourceExplorer initialResource="dengue" allowedResources={RESOURCE_SECTIONS.epidemiology} user={user} onOpenAuth={onOpenAuth} withMap title="Indicadores epidemiológicos" /></>;
+  return <><PageHeading eyebrow="VIGILÂNCIA EM SAÚDE" title="Epidemiologia" description="Explore as bases de arboviroses do Ministério da Saúde. Na febre amarela, o conjunto reúne notificações suspeitas de humanos e primatas não humanos e utiliza o município do local provável de infecção." /><ResourceExplorer initialResource="yellowFever" allowedResources={RESOURCE_SECTIONS.epidemiology} user={user} onOpenAuth={onOpenAuth} withMap title="Indicadores epidemiológicos" /></>;
 }

@@ -32,7 +32,7 @@ const FIELD_PROFILES = {
     'quantidade_existente', 'quantidade_em_uso'
   ]),
   unitTypes: profile(['codigo', 'codigo_tipo_unidade', 'descricao', 'descricao_tipo_unidade', 'nome', 'tipo_unidade']),
-  arbovirus: profile(['nu_ano', 'ano', 'id_municip', 'id_municipio', 'co_ibge', 'codigo_municipio', 'municipio', 'nome_municipio', 'sg_uf', 'uf']),
+  arbovirus: profile(['nu_ano', 'ano', 'ano_is', 'id_municip', 'id_municipio', 'co_ibge', 'codigo_municipio', 'cod_mun_lpi', 'municipio', 'nome_municipio', 'mun_lpi', 'sg_uf', 'uf', 'uf_lpi']),
   vaccination: profile([
     // Esquema agregado histórico do SI-PNI (até 2019).
     'nu_ano', 'ano', 'anomes', 'nu_comp', 'competencia', 'nu_mes', 'mes', 'municip', 'imuno', 'uf',
@@ -202,20 +202,26 @@ function suppressedMarginalGroups(groups) {
   return [...groups.values()].filter(group => group.count < MIN_AGGREGATE_COUNT).length;
 }
 
-function aggregateArbovirus(rows) {
+function aggregateArbovirus(rows, resource = {}) {
   const groups = new Map();
   const yearGroups = new Map();
   const stateGroups = new Map();
+  const territoryBasis = resource.territoryBasis || 'municipio_informado';
 
   for (const row of rows) {
-    const year = valueFor(row, ['nu_ano', 'ano']);
-    const municipality = valueFor(row, ['id_municip', 'id_municipio', 'co_ibge', 'codigo_municipio']);
-    const state = ufAbbreviation(valueFor(row, ['sg_uf', 'uf'])) ?? ufFromMunicipalityCode(municipality);
+    const year = valueFor(row, ['nu_ano', 'ano', 'ano_is']);
+    const municipality = valueFor(row, ['id_municip', 'id_municipio', 'co_ibge', 'codigo_municipio', 'cod_mun_lpi']);
+    const municipalityName = valueFor(row, ['mun_lpi', 'municipio', 'nome_municipio']);
+    const state = ufAbbreviation(valueFor(row, ['sg_uf', 'uf', 'uf_lpi'])) ?? ufFromMunicipalityCode(municipality);
 
-    // A tabela permanece protegida por município. Os gráficos recebem marginais
-    // independentes, suprimidos somente depois de agrupar na dimensão publicada.
-    const key = [year || 'não informado', municipality || 'território não informado', state || ''].join('|');
-    const group = groups.get(key) || { nu_ano: year, id_municip: municipality, sg_uf: state, base_territorial: 'municipio_informado', registros_na_pagina: 0 };
+    // A tabela publica somente grupos agregados; idade, sexo e datas individuais nunca são expostos.
+    // O endpoint de febre amarela usa o município do local provável de infecção.
+    const territoryKey = municipality || municipalityName || 'território não informado';
+    const key = [year || 'não informado', territoryKey, state || ''].join('|');
+    const group = groups.get(key) || {
+      nu_ano: year, id_municip: municipality, municipio: municipalityName, sg_uf: state,
+      base_territorial: territoryBasis, registros_na_pagina: 0
+    };
     group.registros_na_pagina += 1;
     groups.set(key, group);
 
@@ -232,7 +238,7 @@ function aggregateArbovirus(rows) {
     byImmunobiological: [],
     totalMeasureInPage: rows.length,
     measureLabel: 'Registros de notificação no recorte',
-    territoryBasis: stateGroups.size ? 'municipio_informado' : null,
+    territoryBasis: stateGroups.size ? territoryBasis : null,
     suppressedGroups: {
       territory: suppressedMarginalGroups(stateGroups),
       time: suppressedMarginalGroups(yearGroups),
@@ -248,7 +254,7 @@ function aggregateArbovirus(rows) {
       aggregated: true,
       minimumGroupSize: MIN_AGGREGATE_COUNT,
       suppressedGroups: grouped.length - visible.length,
-      note: 'A tabela agrega notificações por ano e município. As distribuições por UF e ano são calculadas separadamente a partir das linhas recebidas, aplicando o mesmo limite mínimo de cinco registros em cada dimensão. A contagem não representa incidência nem total de casos.'
+      note: resource.privacyNote || 'A tabela agrega notificações por ano e município. As distribuições por UF e ano são calculadas separadamente a partir das linhas recebidas, aplicando o mesmo limite mínimo de cinco registros em cada dimensão. A contagem não representa incidência nem total de casos.'
     },
     totalRecordsReported: null,
     sourceRecordCount: rows.length
@@ -374,7 +380,7 @@ export function sanitizePublicPayload(resource, payload, extractRecords) {
 // A agregação e o limiar de grupos mínimos são aplicados sobre o conjunto recebido.
 export function sanitizeRawRows(resource, sourceRecords, totalFromSource = null) {
   if (resource.profile === 'arbovirus') {
-    const aggregated = aggregateArbovirus(sourceRecords);
+    const aggregated = aggregateArbovirus(sourceRecords, resource);
     return { data: { records: aggregated.records, total_registros: aggregated.totalRecordsReported }, ...aggregated };
   }
   if (resource.profile === 'vaccination') {
