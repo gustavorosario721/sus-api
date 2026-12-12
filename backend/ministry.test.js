@@ -112,7 +112,7 @@ test('febre maculosa SINAN records are aggregated safely with separate residence
   assert.equal(result.records[0].sg_uf, null, 'residence UF must not be joined to notification municipality');
   assert.equal(result.records[0].sg_uf_residencia, 'BA', 'residence UF is preserved as a separate map dimension');
   assert.equal(result.records[0].registros_na_pagina, 6);
-  assert.deepEqual(result.analytics.byState, [{ name: 'BA', value: 6 }]);
+  assert.deepEqual(result.analyticsAggregates.byState, [{ name: 'BA', value: 6 }]);
   for (const field of ['cs_sexo', 'nu_idade_n', 'dt_notific', 'dt_obito', 'classi_fin', 'criterio', 'evolucao']) {
     assert.equal(field in result.records[0], false);
   }
