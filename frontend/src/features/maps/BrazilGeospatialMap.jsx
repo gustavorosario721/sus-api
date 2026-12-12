@@ -663,6 +663,31 @@ export default function BrazilGeospatialMap({
 
   useEffect(() => {
     const map = mapRef.current;
+    const maplibre = maplibreRef.current;
+    if (!map || !ready || !maplibre || !hasEpidemiology) return;
+    const affected = stateFeatures.features.filter(feature => feature.properties?.hasData);
+    if (!affected.length) return;
+    const bounds = new maplibre.LngLatBounds();
+    for (const feature of affected) {
+      const extent = geometryBounds(feature.geometry);
+      if (extent) {
+        bounds.extend(extent[0]);
+        bounds.extend(extent[1]);
+      }
+    }
+    if (!bounds.isEmpty()) {
+      map.fitBounds(bounds, {
+        padding: { top: 88, bottom: 72, left: 64, right: 64 },
+        maxZoom: affected.length === 1 ? 5.8 : 4.8,
+        duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 760
+      });
+    }
+  }, [stateFeatures, ready, hasEpidemiology]);
+
+
+
+  useEffect(() => {
+    const map = mapRef.current;
     if (!map || !ready) return;
     if (map.getSource('br-municipalities')) map.getSource('br-municipalities').setData(municipalityFeatures);
   }, [municipalityFeatures, ready]);
