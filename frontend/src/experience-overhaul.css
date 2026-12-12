@@ -327,7 +327,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .geospatial-map-actions,
 .geospatial-layer-panel,
 .geospatial-selection,
-.geospatial-analysis-note,
+.geospatial-analysis-note, .geospatial-heat-legend,
 .geospatial-map-status,
 .geospatial-map-provenance,
 .geospatial-loading,
@@ -343,7 +343,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 :root[data-theme="dark"] .geospatial-map-actions,
 :root[data-theme="dark"] .geospatial-layer-panel,
 :root[data-theme="dark"] .geospatial-selection,
-:root[data-theme="dark"] .geospatial-analysis-note,
+:root[data-theme="dark"] .geospatial-analysis-note, :root[data-theme="dark"] .geospatial-heat-legend,
 :root[data-theme="dark"] .geospatial-map-status,
 :root[data-theme="dark"] .geospatial-map-provenance,
 :root[data-theme="dark"] .geospatial-loading,
@@ -414,7 +414,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .explorer-results, .data-query-card, .methodology-card, .source-status-banner,
   .info-card, .epidemiology-map-card, .assistant-launcher, .assistant-dock,
   .geospatial-map-actions, .geospatial-layer-panel, .geospatial-selection,
-  .geospatial-analysis-note, .geospatial-map-status, .geospatial-map-provenance {
+  .geospatial-analysis-note, .geospatial-heat-legend, .geospatial-map-status, .geospatial-map-provenance {
     background: rgba(242,250,253,.9) !important;
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
@@ -435,7 +435,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .topbar, .glass-panel, .metric-card, .chart-card, .filter-panel,
   .explorer-results, .data-query-card, .methodology-card, .assistant-launcher,
   .assistant-dock, .geospatial-map-actions, .geospatial-layer-panel,
-  .geospatial-selection, .geospatial-analysis-note, .geospatial-map-status,
+  .geospatial-selection, .geospatial-analysis-note, .geospatial-heat-legend, .geospatial-map-status,
   .geospatial-map-provenance { background: var(--glass-fallback) !important; }
 }
 

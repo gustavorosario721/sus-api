@@ -6,6 +6,7 @@ import { formatNumber } from '../../lib/data.js';
 import { UF_CODE_BY_SIGLA, municipalityCodeFromFeature, stateCodeFromFeature, ufByCode } from '../../geo3d/territories.js';
 import { facilityPointCollection, geometryBounds, municipalityMapCollection, stateMapCollection, touristPointCollection } from './mapGeoData.js';
 import { TOURIST_ATTRACTIONS } from './touristAttractions.js';
+import { HEATMAP_LEGEND, heatmapLegendGradient, heatmapColorExpression } from './heatmapScale.js';
 import { CHRIST_REDEEMER_ID, touristModelCollection } from './tourist3d.js';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './BrazilGeospatialMap.css';
@@ -194,7 +195,7 @@ function addLayers(map) {
       'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 3, 0.7, 9, 1.8],
       'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 3, 18, 9, 32],
       'heatmap-opacity': 0.72,
-      'heatmap-color': ['interpolate', ['linear'], ['heatmap-density'], 0, 'rgba(23,142,165,0)', 0.25, '#53c0bd', 0.55, '#e2d878', 0.82, '#df8845', 1, '#b4444b']
+      'heatmap-color': heatmapColorExpression()
     }
   }, true);
   addLayer(map, {
@@ -282,6 +283,20 @@ function addLayers(map) {
     }
   });
   addLayer(map, {
+    id: 'tourism-municipality-label', type: 'symbol', source: 'tourism-points', minzoom: 3.6, maxzoom: 5.4,
+    filter: ['!=', ['get', 'id'], CHRIST_REDEEMER_ID],
+    layout: {
+      'text-field': ['coalesce', ['get', 'municipality'], ''], 'text-size': 10.5,
+      'text-font': ['Noto Sans Regular'], 'text-offset': [0, 1.25],
+      'text-anchor': 'top', 'text-allow-overlap': false, 'text-max-width': 8
+    },
+    paint: {
+      'text-color': isDarkTheme() ? '#f4f8fb' : '#18394c',
+      'text-halo-color': isDarkTheme() ? '#102332' : '#ffffff',
+      'text-halo-width': 1.4
+    }
+  });
+  addLayer(map, {
     id: 'tourism-label', type: 'symbol', source: 'tourism-points', minzoom: 5.4,
     filter: ['!=', ['get', 'id'], CHRIST_REDEEMER_ID],
     layout: {
@@ -350,6 +365,7 @@ function syncLayers(map, { mode, layers, selectedState, municipalitiesLoaded, ha
   setLayerVisibility(map, 'epi-municipality-2d', municipalEpidemiologyOn && epiOn && !threeD);
   setLayerVisibility(map, 'epi-municipality-3d', municipalEpidemiologyOn && epiOn && threeD);
   setLayerVisibility(map, 'health-density', layers.facilityDensity);
+  if (map.getLayer('health-density')) map.setPaintProperty('health-density', 'heatmap-opacity', threeD ? 0.5 : 0.72);
   setLayerVisibility(map, 'health-clusters', layers.healthFacilities);
   setLayerVisibility(map, 'health-cluster-count', layers.healthFacilities);
   setLayerVisibility(map, 'health-point', layers.healthFacilities);
@@ -361,6 +377,7 @@ function syncLayers(map, { mode, layers, selectedState, municipalitiesLoaded, ha
   setLayerVisibility(map, 'christ-redentor-point', layers.christRedeemer && !threeD);
   setLayerVisibility(map, 'christ-redentor-label', layers.christRedeemer);
   setLayerVisibility(map, 'tourism-label', layers.tourism);
+  setLayerVisibility(map, 'tourism-municipality-label', layers.tourism);
   setLayerVisibility(map, 'state-labels', layers.cities && national);
   setLayerVisibility(map, 'municipality-labels', layers.cities && Boolean(selectedState) && municipalitiesLoaded);
 }
@@ -879,7 +896,7 @@ export default function BrazilGeospatialMap({
     ['healthFacilities', 'Rede de saúde', facilities.length > 0],
     ['facilityDensity', 'Concentração da rede', facilities.length > 0],
     ['christRedeemer', 'Cristo Redentor · modelo 3D', true],
-    ['tourism', 'Atrativos turísticos 3D · 1 por UF', true],
+    ['tourism', 'Atrativos turísticos · 1 por UF', true],
     ['stateBoundaries', 'Limites estaduais', true],
     ['municipalBoundaries', 'Limites municipais', true],
     ['cities', 'Rótulos de UFs e municípios', true],
@@ -918,6 +935,12 @@ export default function BrazilGeospatialMap({
           </label>)}
         </div>
       </details>}
+      {layers.facilityDensity && facilities.length > 0 && <div className="geospatial-heat-legend" role="group" aria-label="Legenda do mapa de calor">
+        <b>{HEATMAP_LEGEND.title}</b>
+        <span className="geospatial-heat-scale" style={{ background: heatmapLegendGradient() }} aria-hidden="true" />
+        <div className="geospatial-heat-scale-labels"><span>{HEATMAP_LEGEND.low}</span><span>{HEATMAP_LEGEND.high}</span></div>
+        <small>{HEATMAP_LEGEND.note}</small>
+      </div>}
       {epidemiologyData && <div className="geospatial-analysis-note" role="note">
         <b>Visualização: concentração de registros</b>
         <span>Contagens desta página, sem denominador populacional; não representam taxa nem risco.</span>
