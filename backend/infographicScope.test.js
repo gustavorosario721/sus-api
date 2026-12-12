@@ -6,13 +6,24 @@ import { buildScopedAnalytics } from './scopedAnalytics.js';
 import { RESOURCES } from './resources.js';
 
 // Offline: the transport is a fake. No DEMAS endpoint is contacted. The Swagger fixture
-// covers only the dengue operation used here (offset-based pagination).
+// covers the legacy dengue pagination fixture and the active febre maculosa SINAN operation.
 const SWAGGER = {
   info: { version: 'test-fixture' },
   paths: {
     '/arboviroses/dengue': {
       get: {
         parameters: [
+          { name: 'limit', in: 'query', type: 'integer', default: 100, description: 'Quantidade. Deve ser menor ou igual a 1000.' },
+          { name: 'offset', in: 'query', type: 'integer', description: 'Índice da página iniciado em zero.' }
+        ]
+      }
+    },
+    '/vigilancia-e-meio-ambiente/sinan-febre-maculosa': {
+      get: {
+        parameters: [
+          { name: 'nu_ano', in: 'query', type: 'string', description: 'Ano da notificação' },
+          { name: 'sg_uf', in: 'query', type: 'string', description: 'UF de residência' },
+          { name: 'id_municip', in: 'query', type: 'string', description: 'Município de notificação' },
           { name: 'limit', in: 'query', type: 'integer', default: 100, description: 'Quantidade. Deve ser menor ou igual a 1000.' },
           { name: 'offset', in: 'query', type: 'integer', description: 'Índice da página iniciado em zero.' }
         ]
@@ -202,7 +213,7 @@ test('source health checks report each dataset and never return global online fo
         }
         if (path.endsWith('/cnes/tipounidades')) return { status: 200, data: [{ codigo: 1 }] };
         if (path.endsWith('/vacinacao/doses-aplicadas-pni-2026')) return { status: 200, data: [] };
-        if (path.endsWith('/arboviroses/febre-amarela-humanos-primatas-nao-humanos') || path.endsWith('/arboviroses/zikavirus')) {
+        if (path.endsWith('/vigilancia-e-meio-ambiente/sinan-febre-maculosa') || path.endsWith('/arboviroses/zikavirus')) {
           return { status: 200, data: [{ nu_ano: 2025, id_municip: '2927408' }] };
         }
         if (path.endsWith('/assistencia-a-saude/cnes-leitos')
