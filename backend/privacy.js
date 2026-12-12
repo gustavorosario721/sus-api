@@ -32,7 +32,7 @@ const FIELD_PROFILES = {
     'quantidade_existente', 'quantidade_em_uso'
   ]),
   unitTypes: profile(['codigo', 'codigo_tipo_unidade', 'descricao', 'descricao_tipo_unidade', 'nome', 'tipo_unidade']),
-  arbovirus: profile(['nu_ano', 'ano', 'ano_is', 'id_municip', 'id_municipio', 'co_ibge', 'codigo_municipio', 'cod_mun_lpi', 'municipio', 'nome_municipio', 'mun_lpi', 'sg_uf', 'uf', 'uf_lpi']),
+  arbovirus: profile(['nu_ano', 'ano', 'ano_is', 'id_municip', 'id_municipio', 'co_ibge', 'codigo_municipio', 'cod_mun_lpi', 'municipio', 'nome_municipio', 'mun_lpi', 'sg_uf', 'uf', 'uf_lpi', 'sg_uf_residencia']),
   vaccination: profile([
     // Esquema agregado histórico do SI-PNI (até 2019).
     'nu_ano', 'ano', 'anomes', 'nu_comp', 'competencia', 'nu_mes', 'mes', 'municip', 'imuno', 'uf',
@@ -212,14 +212,16 @@ function aggregateArbovirus(rows, resource = {}) {
     const year = valueFor(row, ['nu_ano', 'ano', 'ano_is']);
     const municipality = valueFor(row, ['id_municip', 'id_municipio', 'co_ibge', 'codigo_municipio', 'cod_mun_lpi']);
     const municipalityName = valueFor(row, ['mun_lpi', 'municipio', 'nome_municipio']);
-    const state = ufAbbreviation(valueFor(row, ['sg_uf', 'uf', 'uf_lpi'])) ?? ufFromMunicipalityCode(municipality);
+    const state = ufAbbreviation(valueFor(row, ['sg_uf', 'uf', 'uf_lpi'])) ?? (resource.separateTerritorialDimensions ? null : ufFromMunicipalityCode(municipality));
 
     // A tabela publica somente grupos agregados; idade, sexo e datas individuais nunca são expostos.
     // O endpoint de febre amarela usa o município do local provável de infecção.
     const territoryKey = municipality || municipalityName || 'território não informado';
-    const key = [year || 'não informado', territoryKey, resource.separateTerritorialDimensions ? '' : (state || '')].join('|');
+    const key = [year || 'não informado', territoryKey, state || ''].join('|');
     const group = groups.get(key) || {
-      nu_ano: year, id_municip: municipality, municipio: municipalityName, sg_uf: resource.separateTerritorialDimensions ? null : state,
+      nu_ano: year, id_municip: municipality, municipio: municipalityName,
+      sg_uf: resource.separateTerritorialDimensions ? null : state,
+      ...(resource.separateTerritorialDimensions ? { sg_uf_residencia: state } : {}),
       base_territorial: territoryBasis, registros_na_pagina: 0
     };
     group.registros_na_pagina += 1;
