@@ -2,6 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { normalizeVaccinationChartData } from './vaccinationChartData.js';
 
+test('keeps the overview empty before the first query', () => {
+  const result = normalizeVaccinationChartData(null);
+  assert.equal(result.payload, null);
+  assert.deepEqual(result.records, []);
+  assert.deepEqual(result.years, []);
+  assert.deepEqual(result.states, []);
+});
+
 test('normalizes the direct PNI API response', () => {
   const result = normalizeVaccinationChartData({
     payload: {
