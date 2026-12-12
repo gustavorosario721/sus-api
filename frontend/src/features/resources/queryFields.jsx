@@ -15,7 +15,7 @@ const BASIC_FILTER_ORDER = {
   // O código municipal é um filtro avançado: na consulta inicial, priorizamos
   // uma página mais ampla para evitar suprimir todos os grupos pequenos.
   dengue: [],
-  febreMaculosa: ['nu_ano'],
+  febreMaculosa: ['nu_ano', 'sg_uf'],
   zika: ['nu_ano'],
   chikungunya: ['nu_ano'],
   vaccination2025: ['uf_estabelecimento', 'uf_paciente'],
@@ -29,7 +29,7 @@ export const PARAMETER_LABELS = {
   estabelecimento_possui_centro_obstetrico: 'Possui centro obstétrico?',
   data_atualizacao: 'Atualizado a partir de', uf: 'Estado',
   uf_estabelecimento: 'UF do estabelecimento', uf_paciente: 'UF do paciente',
-  nu_ano: 'Ano da notificação', id_municip: 'Código IBGE do município',
+  nu_ano: 'Ano da notificação', sg_uf: 'UF de residência', id_municip: 'Código IBGE do município',
   co_ibge: 'Código IBGE do município', nu_comp: 'Competência (AAAA-MM)',
   co_cnes: 'Código CNES do estabelecimento'
 };
