@@ -3,6 +3,7 @@ import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Too
 import { formatNumber } from '../../lib/data.js';
 import { stateDisplayName } from '../resources/queryFields.jsx';
 import VaccinationMascot from './VaccinationMascot.jsx';
+import { normalizeVaccinationChartData } from './vaccinationChartData.js';
 
 const AVAILABLE_DATASETS = [
   { id: 'vaccination2025', title: 'PNI · 2025', text: 'Doses aplicadas e recortes de UF disponibilizados pela fonte.' },
@@ -14,14 +15,15 @@ function ChartEmpty({ text }) {
 }
 
 export default function VaccinationOverview({ result }) {
-  const payload = result?.payload;
-  const analytics = payload?.analytics;
-  const rows = Array.isArray(payload?.records) ? payload.records : [];
-  const states = (Array.isArray(analytics?.byState) ? analytics.byState : []).map(item => ({
+  const chartData = normalizeVaccinationChartData(result);
+  const payload = chartData.payload;
+  const analytics = payload?.analytics ?? payload?.data?.analytics ?? result?.analytics ?? {};
+  const rows = chartData.records;
+  const states = chartData.states.map(item => ({
     ...item,
     name: stateDisplayName(item.name)
   }));
-  const years = Array.isArray(analytics?.byYear) ? analytics.byYear : [];
+  const years = chartData.years;
   const hasMeasure = analytics?.totalMeasureInPage !== null && analytics?.totalMeasureInPage !== undefined;
 
   return <div className="vaccination-experience">
@@ -48,10 +50,10 @@ export default function VaccinationOverview({ result }) {
         <article><small>Referências temporais</small><b>{formatNumber(years.length)}</b><span>{years.length ? 'Períodos encontrados nos dados retornados.' : analytics?.dimensions?.time?.reason || 'A resposta não trouxe uma dimensão temporal.'}</span></article>
       </div>
       {payload.privacy?.note && <div className="vaccination-method-note"><ShieldCheck size={15} /><span>{payload.privacy.note}</span></div>}
-      <div className="vaccination-chart-grid">
-        <article className="vaccination-chart-card"><div><span className="eyebrow">SÉRIE TEMPORAL</span><h3>Doses ou registros por período</h3></div>{years.length ? <ResponsiveContainer width="100%" height={235}><LineChart data={years} accessibilityLayer><CartesianGrid strokeDasharray="3 3" vertical={false} /><XAxis dataKey="name" /><YAxis tickFormatter={formatNumber} /><Tooltip formatter={value => [formatNumber(value), analytics.measureLabel || 'Valor retornado']} /><Line type="monotone" dataKey="value" name={analytics.measureLabel || 'Valor retornado'} stroke="#167e9c" strokeWidth={2.5} activeDot={{ r: 5 }} /></LineChart></ResponsiveContainer> : <ChartEmpty text={analytics?.dimensions?.time?.reason || 'Não há série temporal nesta resposta.'} />}<small>Períodos e valores são exibidos conforme a resposta; lacunas não são preenchidas como zero.</small></article>
-        <article className="vaccination-chart-card"><div><span className="eyebrow">COMPARAÇÃO TERRITORIAL</span><h3>Distribuição por UF</h3></div>{states.length ? <ResponsiveContainer width="100%" height={235}><BarChart data={states} margin={{ left: 0, right: 10, bottom: 8 }} accessibilityLayer><CartesianGrid strokeDasharray="3 3" vertical={false} /><XAxis dataKey="name" angle={-28} textAnchor="end" interval={0} height={55} tick={{ fontSize: 9 }} /><YAxis tickFormatter={formatNumber} /><Tooltip formatter={value => [formatNumber(value), analytics.measureLabel || 'Valor retornado']} /><Bar dataKey="value" name={analytics.measureLabel || 'Valor retornado'} fill="#239b88" radius={[4, 4, 0, 0]} /></BarChart></ResponsiveContainer> : <ChartEmpty text={analytics?.dimensions?.territory?.reason || 'Não há dimensão territorial nesta resposta.'} />}<small>Sem denominador populacional, esta comparação não é uma taxa de cobertura.</small></article>
-      </div>
+      {(years.length > 0 || states.length > 0) ? <div className="vaccination-chart-grid">
+        {years.length > 0 && <article className="vaccination-chart-card"><div><span className="eyebrow">SÉRIE TEMPORAL</span><h3>Doses ou registros por período</h3></div><ResponsiveContainer width="100%" height={235}><LineChart data={years} accessibilityLayer><CartesianGrid strokeDasharray="3 3" vertical={false} /><XAxis dataKey="name" /><YAxis tickFormatter={formatNumber} /><Tooltip formatter={value => [formatNumber(value), analytics.measureLabel || 'Valor retornado']} /><Line type="monotone" dataKey="value" name={analytics.measureLabel || 'Valor retornado'} stroke="#167e9c" strokeWidth={2.5} activeDot={{ r: 5 }} /></LineChart></ResponsiveContainer><small>Períodos e valores são exibidos conforme a resposta; lacunas não são preenchidas como zero.</small></article>}
+        {states.length > 0 && <article className="vaccination-chart-card"><div><span className="eyebrow">COMPARAÇÃO TERRITORIAL</span><h3>Distribuição por UF</h3></div><ResponsiveContainer width="100%" height={235}><BarChart data={states} margin={{ left: 0, right: 10, bottom: 8 }} accessibilityLayer><CartesianGrid strokeDasharray="3 3" vertical={false} /><XAxis dataKey="name" angle={-28} textAnchor="end" interval={0} height={55} tick={{ fontSize: 9 }} /><YAxis tickFormatter={formatNumber} /><Tooltip formatter={value => [formatNumber(value), analytics.measureLabel || 'Valor retornado']} /><Bar dataKey="value" name={analytics.measureLabel || 'Valor retornado'} fill="#239b88" radius={[4, 4, 0, 0]} /></BarChart></ResponsiveContainer><small>Sem denominador populacional, esta comparação não é uma taxa de cobertura.</small></article>}
+      </div> : <div className="vaccination-method-note"><Activity size={15} /><span>A consulta foi carregada, mas a resposta não trouxe séries temporais ou grupos territoriais válidos. Os gráficos são ocultados para evitar painéis vazios; nenhum valor foi estimado a partir de microdados sanitizados.</span></div>}
       <p className="vaccination-scope-note">Escopo: {rows.length} registros carregados na página {payload.pagination?.page ?? 'atual'}; origem e referência acima. Ausência de registro não significa zero. Consulte os filtros e a tabela na área de busca.</p>
     </section> : <section className="vaccination-empty-panel"><div className="vaccination-empty-icon"><Syringe size={22} /></div><div><b>Os indicadores aparecem após uma consulta</b><p>Escolha uma base oficial e consulte os registros. Nenhuma estatística de demonstração é apresentada como resultado do SUS.</p></div></section>}
   </div>;
