@@ -31,6 +31,7 @@ import { classifyUpstreamError, normalizeResourceParameters, resolveResourceQuer
 import { sanitizePublicPayload, normalizeFieldName } from './privacy.js';
 import { buildAnalytics, toGeoPoints } from './analytics.js';
 import { RESOURCES } from './resources.js';
+import { aggregateTerritorialTotals } from '../frontend/src/geo3d/territorialData.js';
 
 const extract = extractRecords;
 
@@ -109,7 +110,9 @@ test('febre maculosa SINAN records are aggregated safely with separate residence
   assert.equal(result.records[0].nu_ano, '2025');
   assert.equal(result.records[0].id_municip, '2927408');
   assert.equal(result.records[0].sg_uf, null, 'residence UF must not be joined to notification municipality');
+  assert.equal(result.records[0].sg_uf_residencia, 'BA', 'residence UF is preserved as a separate map dimension');
   assert.equal(result.records[0].registros_na_pagina, 6);
+  assert.deepEqual(result.analytics.byState, [{ name: 'BA', value: 6 }]);
   for (const field of ['cs_sexo', 'nu_idade_n', 'dt_notific', 'dt_obito', 'classi_fin', 'criterio', 'evolucao']) {
     assert.equal(field in result.records[0], false);
   }
@@ -414,3 +417,16 @@ test('Hospitais e Leitos analytics reads UF abbreviations, municipality names an
   assert.deepEqual(analytics.byMunicipality, [{ name: 'São Paulo', value: 80 }, { name: 'Cabo de Santo Agostinho', value: 67 }]);
 });
 
+
+test('febre maculosa aceita filtro por sg_uf mesmo quando o Swagger não o declara', () => {
+  assert.equal(resolveResourceQueryParameter(RESOURCES.febreMaculosa, [], 'sg_uf')?.name, 'sg_uf');
+  assert.deepEqual(RESOURCES.febreMaculosa.safeQueryFields, ['sg_uf', 'id_municip']);
+});
+
+test('mapa epidemiológico usa UF de residência separadamente do município de notificação', () => {
+  const totals = aggregateTerritorialTotals([
+    { id_municip: '2927408', sg_uf: null, sg_uf_residencia: 'BA', registros_na_pagina: 6 }
+  ]);
+  assert.deepEqual([...totals.byUf], [['29', 6]]);
+  assert.deepEqual([...totals.byMunicipality], [['2927408', 6]]);
+});
