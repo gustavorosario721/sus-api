@@ -49,7 +49,7 @@ export const RESOURCES = {
   },
   febreMaculosa: {
     label: 'Febre maculosa e outras riquetsioses', group: 'Vigilância epidemiológica', profile: 'arbovirus',
-    path: '/vigilancia-e-meio-ambiente/sinan-febre-maculosa',
+    path: '/vigilancia-e-meio-ambiente/sinan-febre-maculosa', safeQueryFields: ['sg_uf', 'id_municip'],
     territoryBasis: 'municipio_notificacao', stateTerritoryBasis: 'residencia',
     separateTerritorialDimensions: true,
     description: 'Microdados do SINAN sobre notificações e investigações de casos suspeitos de febre maculosa e outras riquetsioses.',
