@@ -10,10 +10,6 @@ const AVAILABLE_DATASETS = [
   { id: 'vaccination2026', title: 'PNI · 2026', text: 'Registros publicados para o período disponível na fonte.' }
 ];
 
-function ChartEmpty({ text }) {
-  return <div className="vaccination-chart-empty"><Activity size={19} /><span>{text}</span></div>;
-}
-
 export default function VaccinationOverview({ result }) {
   const chartData = normalizeVaccinationChartData(result);
   const payload = chartData.payload;
