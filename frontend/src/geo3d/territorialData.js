@@ -18,7 +18,7 @@ export function getField(row, candidates) {
 
 const VALUE_FIELDS = ['registros_na_pagina', 'doses_aplicadas'];
 const MUNICIPALITY_FIELDS = ['id_municip', 'id_municipio', 'co_ibge', 'codigo_municipio'];
-const UF_FIELDS = ['sg_uf', 'uf'];
+const UF_FIELDS = ['sg_uf_residencia', 'sg_uf', 'uf'];
 const YEAR_FIELDS = ['nu_ano', 'ano', 'ano_aplicacao'];
 
 // Mesma regra de contagem usada desde a versão anterior: linhas sem valor
