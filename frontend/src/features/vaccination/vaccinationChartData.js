@@ -10,7 +10,13 @@ function firstAvailableSeries(candidates) {
 }
 
 export function normalizeVaccinationChartData(result) {
-  const payload = result?.payload ?? result?.data?.payload ?? result?.data ?? result ?? {};
+  // A página chama este normalizador também no estado inicial, antes de qualquer consulta.
+  // Preservar null impede que a interface confunda "sem consulta" com um resultado vazio.
+  if (result == null) {
+    return { payload: null, records: [], years: [], states: [] };
+  }
+
+  const payload = result?.payload ?? result?.data?.payload ?? result?.data ?? result;
   const analytics = payload?.analytics ?? payload?.data?.analytics ?? result?.analytics ?? {};
   const aggregates = payload?.analyticsAggregates ?? payload?.data?.analyticsAggregates ?? {};
   return {
