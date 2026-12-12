@@ -272,6 +272,9 @@ export function resolveResourceQueryParameter(resource, parameters, name) {
   if (name === 'id_municip') {
     return { name, in: 'query', type: 'integer', minimum: 1000000, maximum: 9999999, description: 'Código IBGE do município (7 dígitos)' };
   }
+  if (name === 'sg_uf') {
+    return { name, in: 'query', type: 'string', minLength: 2, maxLength: 2, description: 'Sigla da UF de residência (ex.: BA)' };
+  }
   return null;
 }
 
