@@ -202,7 +202,7 @@ test('source health checks report each dataset and never return global online fo
         }
         if (path.endsWith('/cnes/tipounidades')) return { status: 200, data: [{ codigo: 1 }] };
         if (path.endsWith('/vacinacao/doses-aplicadas-pni-2026')) return { status: 200, data: [] };
-        if (path.endsWith('/arboviroses/dengue') || path.endsWith('/arboviroses/zikavirus')) {
+        if (path.endsWith('/arboviroses/febre-amarela-humanos-primatas-nao-humanos') || path.endsWith('/arboviroses/zikavirus')) {
           return { status: 200, data: [{ nu_ano: 2025, id_municip: '2927408' }] };
         }
         if (path.endsWith('/assistencia-a-saude/cnes-leitos')
@@ -218,7 +218,8 @@ test('source health checks report each dataset and never return global online fo
     assert.equal(result.application, 'online');
     assert.equal(result.swagger, 'online');
     assert.equal(result.api, 'degraded');
-    assert.equal(byId.get('dengue').status, 'online');
+    assert.equal(byId.get('yellowFever').status, 'online');
+    assert.equal(byId.has('dengue'), false);
     assert.equal(byId.get('chikungunya').status, 'timeout');
     assert.equal(byId.get('vaccination2025').status, 'invalid_response');
     assert.equal(byId.get('vaccination2026').status, 'online');
