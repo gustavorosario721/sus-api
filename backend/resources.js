@@ -47,12 +47,13 @@ export const RESOURCES = {
     path: '/arboviroses/dengue', safeQueryFields: ['id_municip'], yearFilterEnabled: false,
     description: 'Fonte mantida para compatibilidade com consultas antigas; não integra mais a seleção principal de doenças.'
   },
-  yellowFever: {
-    label: 'Febre amarela (humanos e primatas não humanos)', group: 'Arboviroses', profile: 'arbovirus',
-    path: '/arboviroses/febre-amarela-humanos-primatas-nao-humanos', defaultPageSize: 1000,
-    territoryBasis: 'local_provavel_infeccao', safeQueryFields: [],
-    description: 'Notificações de casos suspeitos de febre amarela em humanos e primatas não humanos, conforme o conjunto combinado publicado pela DEMAS.',
-    dataReference: 'A DEMAS documenta somente limit, offset e pagina para este endpoint. Não há filtros documentados por ano, UF ou município. A base territorial é o município do local provável de infecção. Os registros humanos e de primatas não humanos permanecem combinados; a contagem representa apenas as páginas consultadas, não um total nacional.'
+  febreMaculosa: {
+    label: 'Febre maculosa e outras riquetsioses', group: 'Vigilância epidemiológica', profile: 'arbovirus',
+    path: '/vigilancia-e-meio-ambiente/sinan-febre-maculosa',
+    territoryBasis: 'municipio_notificacao', stateTerritoryBasis: 'residencia',
+    separateTerritorialDimensions: true,
+    description: 'Microdados do SINAN sobre notificações e investigações de casos suspeitos de febre maculosa e outras riquetsioses.',
+    dataReference: 'Ano da notificação (nu_ano). sg_uf representa UF de residência; id_municip representa município de notificação. As dimensões territoriais são agregadas separadamente.'
   },
   zika: {
     label: 'Zika', group: 'Arboviroses', profile: 'arbovirus',

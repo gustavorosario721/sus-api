@@ -217,9 +217,9 @@ function aggregateArbovirus(rows, resource = {}) {
     // A tabela publica somente grupos agregados; idade, sexo e datas individuais nunca são expostos.
     // O endpoint de febre amarela usa o município do local provável de infecção.
     const territoryKey = municipality || municipalityName || 'território não informado';
-    const key = [year || 'não informado', territoryKey, state || ''].join('|');
+    const key = [year || 'não informado', territoryKey, resource.separateTerritorialDimensions ? '' : (state || '')].join('|');
     const group = groups.get(key) || {
-      nu_ano: year, id_municip: municipality, municipio: municipalityName, sg_uf: state,
+      nu_ano: year, id_municip: municipality, municipio: municipalityName, sg_uf: resource.separateTerritorialDimensions ? null : state,
       base_territorial: territoryBasis, registros_na_pagina: 0
     };
     group.registros_na_pagina += 1;
@@ -238,7 +238,7 @@ function aggregateArbovirus(rows, resource = {}) {
     byImmunobiological: [],
     totalMeasureInPage: rows.length,
     measureLabel: 'Registros de notificação no recorte',
-    territoryBasis: stateGroups.size ? territoryBasis : null,
+    territoryBasis: stateGroups.size ? (resource.stateTerritoryBasis || territoryBasis) : null,
     suppressedGroups: {
       territory: suppressedMarginalGroups(stateGroups),
       time: suppressedMarginalGroups(yearGroups),
@@ -254,7 +254,7 @@ function aggregateArbovirus(rows, resource = {}) {
       aggregated: true,
       minimumGroupSize: MIN_AGGREGATE_COUNT,
       suppressedGroups: grouped.length - visible.length,
-      note: resource.privacyNote || 'A tabela agrega notificações por ano e município. As distribuições por UF e ano são calculadas separadamente a partir das linhas recebidas, aplicando o mesmo limite mínimo de cinco registros em cada dimensão. A contagem não representa incidência nem total de casos.'
+      note: resource.privacyNote || (resource.separateTerritorialDimensions ? 'A tabela agrega notificações por ano e município de notificação. A distribuição por UF usa separadamente a UF de residência informada pelo SINAN. Cada dimensão respeita o mínimo de cinco registros; a contagem não representa incidência nem total nacional.' : 'A tabela agrega notificações por ano e município. As distribuições por UF e ano são calculadas separadamente a partir das linhas recebidas, aplicando o mesmo limite mínimo de cinco registros em cada dimensão. A contagem não representa incidência nem total de casos.')
     },
     totalRecordsReported: null,
     sourceRecordCount: rows.length

@@ -89,24 +89,25 @@ test('arbovirus notifications are aggregated and small groups suppressed', () =>
   assert.equal('cpf' in result.records[0], false);
 });
 
-test('yellow fever combined endpoint is aggregated by symptom year and probable infection territory without exposing individual fields', () => {
+test('febre maculosa SINAN records are aggregated safely with separate residence and notification territories', () => {
   const rows = Array.from({ length: 6 }, () => ({
-    ano_is: 2025, cod_mun_lpi: 2927408, mun_lpi: 'Salvador', uf_lpi: 'BA',
-    sexo: 'F', idade: 34, dt_is: '2025-03-12', dt_obito: '2025-03-20', obito: 'Sim'
+    nu_ano: 2025, id_municip: '2927408', sg_uf: 'BA',
+    cs_sexo: 'F', nu_idade_n: 34, dt_notific: '2025-03-12', dt_obito: '2025-03-20',
+    classi_fin: 'CONFIRMADO', criterio: 'LABORATORIAL', evolucao: 'CURA'
   }));
-  const result = sanitizePublicPayload(RESOURCES.yellowFever, { febre_amarela_humanos_primatas: rows }, extract);
+  const result = sanitizePublicPayload(RESOURCES.febreMaculosa, { sinan_febre_maculosa: rows }, extract);
   assert.equal(result.records.length, 1);
   assert.equal(result.records[0].nu_ano, '2025');
   assert.equal(result.records[0].id_municip, '2927408');
-  assert.equal(result.records[0].municipio, 'Salvador');
-  assert.equal(result.records[0].sg_uf, 'BA');
-  assert.equal(result.records[0].base_territorial, 'local_provavel_infeccao');
+  assert.equal(result.records[0].sg_uf, null, 'residence UF must not be joined to notification municipality');
   assert.equal(result.records[0].registros_na_pagina, 6);
-  for (const field of ['sexo', 'idade', 'dt_is', 'dt_obito', 'obito']) assert.equal(field in result.records[0], false);
+  for (const field of ['cs_sexo', 'nu_idade_n', 'dt_notific', 'dt_obito', 'classi_fin', 'criterio', 'evolucao']) {
+    assert.equal(field in result.records[0], false);
+  }
   assert.equal(result.privacy.minimumGroupSize, 5);
   assert.equal(result.privacy.aggregated, true);
+  assert.match(result.privacy.note, /UF de residência/);
 });
-
 test('vaccination output aggregates recognized doses and never exposes unapproved fields', () => {
   const payload = { records: Array.from({ length: 6 }, (_, index) => ({
     nu_ano: 2025, nu_mes: 3, sg_uf: 'BA', imunobiologico: 'Vacina X', dose: 'D1',

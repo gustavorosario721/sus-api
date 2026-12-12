@@ -150,7 +150,7 @@ export function ResourceExplorer({ initialResource, allowedResources, user, onOp
   const { basic: basicFields, advanced: advancedFields } = splitQueryFields(resource, schema);
   const pagination = result?.pagination;
   const source = result?.source;
-  const isEpidemiological = ['dengue', 'yellowFever', 'zika', 'chikungunya'].includes(resource);
+  const isEpidemiological = ['dengue', 'febreMaculosa', 'zika', 'chikungunya'].includes(resource);
   const appliedFilterEntries = Object.entries(resultFilters).filter(([name, value]) =>
     String(value ?? '').trim() !== '' && name !== 'limit' && name !== pagination?.pageParameter && name !== pagination?.offsetParameter
   );
@@ -231,8 +231,8 @@ export function ResourceExplorer({ initialResource, allowedResources, user, onOp
         </div> : <div className="no-filters query-no-filters">
           <Search size={17} /><span>{resource.startsWith('vaccination')
             ? 'Esta base de vacinação não exige filtros. Clique em consultar para buscar os registros publicados pelo PNI.'
-            : resource === 'yellowFever'
-              ? 'A DEMAS não documenta filtros por ano, UF ou município para este conjunto. A consulta reúne notificações suspeitas de humanos e primatas não humanos; use a paginação para navegar.'
+            : resource === 'febreMaculosa'
+              ? 'A fonte permite filtrar pelo ano da notificação, pela UF de residência e pelo município de notificação. As dimensões territoriais são apresentadas separadamente.'
               : 'Esta fonte não exige filtros para iniciar. A primeira página será carregada automaticamente.'}</span>
         </div>}
         {advancedFields.length > 0 && <details className="advanced-filters">

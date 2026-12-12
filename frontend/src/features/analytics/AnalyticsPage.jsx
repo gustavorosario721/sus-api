@@ -14,7 +14,7 @@ import { DataTable, ErrorPanel, Loading, PageHeading } from '../../components/ui
 import InfographicCharts from './InfographicCharts.jsx';
 import { useAssistantPageContext } from '../assistant/AssistantContext.jsx';
 export function AnalyticsPage() {
-  const [resource, setResource] = useState('dengue');
+  const [resource, setResource] = useState('febreMaculosa');
   const [schema, setSchema] = useState(null);
   const [params, setParams] = useState({});
   const [result, setResult] = useState(null);
@@ -117,7 +117,7 @@ export function AnalyticsPage() {
     leadingGroup: leadingState
   });
   const resourceOptions = [
-    ['dengue', 'Dengue'], ['zika', 'Zika'], ['chikungunya', 'Chikungunya'],
+    ['febreMaculosa', 'Febre maculosa'], ['zika', 'Zika'], ['chikungunya', 'Chikungunya'],
     ['vaccination2025', 'Vacinação · 2025'], ['vaccination2026', 'Vacinação · 2026'],
     ['hospitalsBeds', 'Hospitais e leitos']
   ];

@@ -218,7 +218,7 @@ test('source health checks report each dataset and never return global online fo
     assert.equal(result.application, 'online');
     assert.equal(result.swagger, 'online');
     assert.equal(result.api, 'degraded');
-    assert.equal(byId.get('yellowFever').status, 'online');
+    assert.equal(byId.get('febreMaculosa').status, 'online');
     assert.equal(byId.has('dengue'), false);
     assert.equal(byId.get('chikungunya').status, 'timeout');
     assert.equal(byId.get('vaccination2025').status, 'invalid_response');
