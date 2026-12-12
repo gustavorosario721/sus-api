@@ -1,6 +1,6 @@
 const RECORD_KEYS = [
   'data', 'dados', 'results', 'resultados', 'items', 'records', 'content', 'rows',
-  'estabelecimentos', 'hospitais_leitos', 'lista', 'srag_2019_2026', 'hits'
+  'estabelecimentos', 'hospitais_leitos', 'sinan_febre_maculosa', 'lista', 'srag_2019_2026', 'hits'
 ];
 
 const unwrap = item => item?._source || item;
