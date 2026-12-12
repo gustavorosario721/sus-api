@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { extractRecords } from './dataShape.js';
+import { inspectRecordPayload } from './responseValidation.js';
 
 test('extractRecords reads array payload', () => {
   assert.deepEqual(extractRecords([{ a: 1 }]), [{ a: 1 }]);
@@ -10,6 +11,14 @@ test('extractRecords reads common object result wrappers', () => {
   assert.deepEqual(extractRecords({ data: [{ cnes: '1' }] }), [{ cnes: '1' }]);
   assert.deepEqual(extractRecords({ result: [{ value: 2 }] }), [{ value: 2 }]);
   assert.deepEqual(extractRecords({ hits: { hits: [{ _source: { cnes: '2' } }] } }), [{ cnes: '2' }]);
+});
+
+test('extractRecords recognizes the official SINAN febre maculosa container', () => {
+  const payload = { sinan_febre_maculosa: [{ nu_ano: 2025, id_municip: '2927408' }] };
+  assert.deepEqual(extractRecords(payload), payload.sinan_febre_maculosa);
+  assert.deepEqual(inspectRecordPayload(payload, 'arbovirus'), {
+    ok: true, empty: false, records: payload.sinan_febre_maculosa, reason: null
+  });
 });
 
 test('extractRecords does not fabricate records', () => {
