@@ -553,3 +553,113 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   border-color: var(--glass-edge) !important;
   background: var(--glass-sheen), var(--glass-fill) !important;
 }
+
+/* Painel global de acessibilidade: preferências reais, persistentes e reversíveis. */
+html { font-size: calc(100% * var(--a11y-font-scale, 1)); }
+.accessibility-control { position: relative; display: inline-flex; align-items: center; }
+.accessibility-trigger { color: var(--text); }
+.accessibility-panel {
+  position: fixed; z-index: 1200; top: 78px; right: 18px; width: min(410px, calc(100vw - 28px));
+  max-height: min(78vh, 720px); overflow: auto; padding: 18px;
+  border: 1px solid var(--glass-edge); border-radius: 22px; color: var(--text);
+  background: var(--glass-fill-strong); box-shadow: 0 24px 70px rgba(5, 31, 49, .28);
+  -webkit-backdrop-filter: blur(30px) saturate(170%); backdrop-filter: blur(30px) saturate(170%);
+}
+.accessibility-panel-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
+.accessibility-panel-eyebrow { display: block; color: var(--accent); font-size: 10px; font-weight: 800; letter-spacing: .13em; }
+.accessibility-panel-header h2 { margin: 4px 0 0; color: var(--text); font-size: 22px; letter-spacing: -.03em; }
+.accessibility-close, .accessibility-reset, .accessibility-done {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 9px 12px;
+  border: 1px solid var(--glass-edge); border-radius: 12px; color: var(--text); background: var(--glass-surface-strong); cursor: pointer;
+}
+.accessibility-close { width: 44px; padding: 0; }
+.accessibility-font-control { display: grid; grid-template-columns: 1fr 160px; gap: 8px 12px; align-items: center; padding: 13px 0 16px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.accessibility-font-control label { font-size: 13px; font-weight: 750; }
+.accessibility-font-control select { min-height: 44px; min-width: 0; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: 10px; color: var(--text); background: var(--glass-surface-strong); }
+.accessibility-font-control small { grid-column: 1 / -1; color: var(--muted); font-size: 11px; line-height: 1.5; }
+.accessibility-switches { display: grid; }
+.accessibility-switch-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 13px 0; border-bottom: 1px solid var(--line); }
+.accessibility-switch-row > div { display: grid; gap: 3px; min-width: 0; }
+.accessibility-switch-row strong { color: var(--text); font-size: 13px; }
+.accessibility-switch-row small { color: var(--muted); font-size: 11px; line-height: 1.45; }
+.accessibility-switch { flex: 0 0 52px; width: 52px; height: 32px; min-height: 32px; padding: 3px; border: 1px solid var(--line-strong); border-radius: 999px; background: rgba(95, 116, 130, .25); cursor: pointer; transition: background .18s ease; }
+.accessibility-switch span { display: block; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.25); transition: transform .18s ease; }
+.accessibility-switch.is-on { background: #087e9f; border-color: #087e9f; }
+.accessibility-switch.is-on span { transform: translateX(20px); }
+.accessibility-panel-footer { display: flex; justify-content: space-between; gap: 10px; padding-top: 15px; }
+.accessibility-done { border-color: #087e9f; color: #fff; background: #087e9f; font-weight: 750; }
+.accessibility-guidance { margin: 13px 0 0; color: var(--muted); font-size: 10.5px; line-height: 1.55; }
+.geospatial-terrain-fallback {
+  position: absolute; z-index: 5; top: 64px; left: 50%; transform: translateX(-50%); display: grid; gap: 3px;
+  width: min(390px, calc(100% - 28px)); padding: 10px 13px; border: 1px solid #a96d22; border-radius: 13px;
+  color: #53340e; background: rgba(255, 246, 222, .97); box-shadow: 0 8px 24px rgba(40,30,10,.14); font-size: 11px; line-height: 1.45;
+}
+.geospatial-terrain-fallback span { color: #684a20; }
+.geospatial-text-alternative {
+  position: relative; z-index: 6; margin: 10px 0 0; padding: 10px 13px; border: 1px solid var(--line);
+  border-radius: 14px; color: var(--text); background: var(--glass-surface-strong);
+}
+.geospatial-text-alternative summary { min-height: 36px; display: flex; align-items: center; font-size: 12px; font-weight: 750; cursor: pointer; }
+.geospatial-text-alternative p { margin: 7px 0; color: var(--muted); font-size: 11px; line-height: 1.55; }
+.geospatial-text-alternative label { display: block; margin-bottom: 5px; font-size: 11px; font-weight: 750; }
+.geospatial-text-alternative select { width: min(100%, 420px); min-height: 44px; padding: 8px 11px; border: 1px solid var(--line-strong); border-radius: 10px; color: var(--text); background: var(--glass-surface-strong); }
+.geospatial-text-selection { color: var(--text) !important; }
+
+:root[data-a11y-contrast="true"] {
+  --text: #07131a; --muted: #273a45; --line: #52636b; --line-strong: #253a44;
+  --glass-surface: #ffffff; --glass-surface-strong: #ffffff; --glass-fill: #ffffff; --glass-fill-strong: #ffffff;
+  --glass-edge: #263d48; --glass-highlight: #ffffff; --glass-sheen: none;
+}
+:root[data-theme="dark"][data-a11y-contrast="true"] {
+  --bg: #000000; --text: #ffffff; --muted: #f0f0f0; --line: #ffffff; --line-strong: #ffffff;
+  --glass-surface: #080808; --glass-surface-strong: #101010; --glass-fill: #080808; --glass-fill-strong: #101010;
+  --glass-edge: #ffffff; --glass-highlight: #222222; --glass-sheen: none;
+}
+:root[data-a11y-contrast="true"] body { background: var(--bg) !important; }
+:root[data-a11y-contrast="true"] a,
+:root[data-a11y-contrast="true"] button,
+:root[data-a11y-contrast="true"] input,
+:root[data-a11y-contrast="true"] select,
+:root[data-a11y-contrast="true"] textarea { outline-offset: 3px; }
+:root[data-a11y-simple="true"] body { line-height: 1.75; }
+:root[data-a11y-simple="true"] .ambient-backdrop { opacity: .12; }
+:root[data-a11y-simple="true"] p,
+:root[data-a11y-simple="true"] li,
+:root[data-a11y-simple="true"] label { line-height: 1.75 !important; }
+:root[data-a11y-simple="true"] .page-content p { max-width: 78ch; }
+:root[data-a11y-simple="true"] .assistant-dock { box-shadow: none; }
+:root[data-a11y-large-targets="true"] button,
+:root[data-a11y-large-targets="true"] input,
+:root[data-a11y-large-targets="true"] select,
+:root[data-a11y-large-targets="true"] textarea,
+:root[data-a11y-large-targets="true"] .nav-link-item,
+:root[data-a11y-large-targets="true"] .profile-button,
+:root[data-a11y-large-targets="true"] .icon-button,
+:root[data-a11y-large-targets="true"] .maplibregl-ctrl-group button { min-height: 44px; }
+:root[data-a11y-large-targets="true"] .icon-button { min-width: 44px; }
+:root[data-a11y-large-targets="true"] .maplibregl-ctrl-group button { width: 44px; }
+:root[data-a11y-large-targets="true"] { --touch-target: 44px; }
+:root[data-reduce-motion="true"] *,
+:root[data-reduce-motion="true"] *::before,
+:root[data-reduce-motion="true"] *::after {
+  scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important;
+  transition-duration: .01ms !important; caret-color: auto !important;
+}
+:root[data-reduce-motion="true"] .ambient-backdrop { display: none !important; }
+@media (max-width: 680px) {
+  .accessibility-panel { top: 70px; right: 10px; max-height: calc(100dvh - 84px); }
+  .accessibility-font-control { grid-template-columns: 1fr 145px; }
+  .geospatial-terrain-fallback { top: 112px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto !important; }
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+.auth-accessibility-shell { position: relative; min-height: 100vh; }
+.auth-accessibility-shell > .accessibility-control,
+.auth-gate-screen > .accessibility-control { position: fixed; z-index: 1300; top: 16px; right: 16px; }
+:root[data-a11y-contrast="true"] :focus-visible { outline: 3px solid currentColor !important; outline-offset: 3px !important; }
+:root[data-a11y-contrast="true"] button,
+:root[data-a11y-contrast="true"] input,
+:root[data-a11y-contrast="true"] select,
+:root[data-a11y-contrast="true"] textarea { border-width: 2px; }

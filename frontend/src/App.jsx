@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, Route, Routes, useLocation } from 'react-router-dom';
 import { ArrowRight, ChevronDown, CircleHelp, ExternalLink, Menu, Moon, Sun, Users, X } from 'lucide-react';
+import AccessibilityPanel from './components/AccessibilityPanel.jsx';
 import RenderErrorBoundary from './components/RenderErrorBoundary.jsx';
 import { AuthDialog, AuthGateMessage, AuthLoadingScreen } from './components/AuthDialog.jsx';
 import { PrimaryNavigation } from './components/navigation/PrimaryNavigation.jsx';
@@ -87,9 +88,9 @@ function App() {
   }, [mobileNav]);
 
   const toggleTheme = () => setTheme(value => value === 'light' ? 'dark' : 'light');
-  if (!authReady) return <AuthGateMessage />;
-  if (authLoading) return <AuthLoadingScreen />;
-  if (!user) return <div className="auth-gate-screen"><AuthDialog user={null} required onClose={() => {}} /></div>;
+  if (!authReady) return <div className="auth-accessibility-shell"><AccessibilityPanel /><AuthGateMessage /></div>;
+  if (authLoading) return <div className="auth-accessibility-shell"><AccessibilityPanel /><AuthLoadingScreen /></div>;
+  if (!user) return <div className="auth-gate-screen"><AccessibilityPanel /><AuthDialog user={null} required onClose={() => {}} /></div>;
   return (
     <div className="app-shell">
       <div className="ambient-backdrop" aria-hidden="true"><i /><i /><i /></div>
@@ -127,6 +128,7 @@ function App() {
               <button className="icon-button" type="button" onClick={toggleTheme} title={theme === 'light' ? 'Ativar modo escuro' : 'Ativar modo claro'} aria-label="Alternar tema">
                 {theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
               </button>
+              <AccessibilityPanel />
               <button className="profile-button" type="button" onClick={() => setAuthOpen(true)}>
                 <span className="profile-avatar">{user?.email?.slice(0, 1).toUpperCase() || <Users size={16} />}</span>
                 <span className="profile-label">{user ? user.email.split('@')[0] : 'Acessar conta'}</span>

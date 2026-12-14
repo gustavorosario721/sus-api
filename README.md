@@ -17,6 +17,13 @@ Esta versão inclui um refinamento de interface e navegação sobre a aplicaçã
 
 A atualização não altera contratos da API do SUS, rotas do backend, tabelas do Supabase ou dependências declaradas. Antes de produção, instale as dependências com `npm ci` e execute `npm run build`; este pacote de trabalho não contém `node_modules`.
 
+## Continuidade de acessibilidade e navegação territorial — 14/12/2026
+
+- **Painel global de acessibilidade:** escala de texto, alto contraste, leitura simplificada, alvos maiores e redução de movimento, com preferências persistidas no navegador e painel disponível também nas telas de autenticação.
+- **Mapa acessível:** navegação textual por Unidade da Federação e município, rótulos com os nomes completos das 27 UFs, atribuição OpenStreetMap nos cartões turísticos e aviso de fallback quando os tiles de elevação falham. A preferência por movimento reduzido interrompe órbitas e tours automáticos.
+- **Limites conhecidos:** a fonte de relevo continua sendo Terrarium/AWS (não Mapterhorn); os atrativos usam modelos procedurais simbólicos; Gotinha continua determinística; não foi adicionada integração Libras sem solução validada. Acessibilidade WCAG, 200%/400% de zoom e funcionamento visual precisam de auditoria e testes em navegador antes de declarar conformidade.
+- **Relatório da rodada:** `docs/RELATORIO-ENTREGA-14-12-2026.md`.
+
 ## Correção do endpoint CNES no Swagger 1.8.32
 
 O Swagger atual não declara `host` nem `basePath` e lista o diretório como `/cnes/estabelecimentos`. Portanto, não acrescente `/v1` à URL-base. A operação CNES atual utiliza `codigo_municipio`, e não `co_ibge`; a resposta traz campos como `codigo_cnes`, `nome_fantasia`, `codigo_municipio`, `latitude_estabelecimento_decimo_grau` e `longitude_estabelecimento_decimo_grau`. O catálogo, a allowlist e o conversor de pontos foram alinhados a esses nomes. O limite documentado desta operação é 20 registros por página.

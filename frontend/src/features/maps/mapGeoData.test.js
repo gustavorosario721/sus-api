@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { facilityPointCollection, geometryBounds, municipalityMapCollection, stateMapCollection } from './mapGeoData.js';
 import { TOURIST_ATTRACTIONS, validateTouristAttractions } from './touristAttractions.js';
 import { aggregateTerritorialTotals } from '../../geo3d/territorialData.js';
+import { UF_TABLE } from '../../geo3d/territories.js';
 
 const polygon = {
   type: 'Polygon',
@@ -19,6 +20,20 @@ test('mapa estadual conserva os códigos IBGE e distingue território sem regist
   assert.equal(collection.features[0].properties.abbreviation, 'SP');
   assert.equal(collection.features[0].properties.records, 0);
   assert.equal(collection.features[0].properties.hasData, true);
+});
+
+
+test('alternativa textual do mapa recebe os nomes completos das 27 Unidades da Federação', () => {
+  const collection = stateMapCollection({ type: 'FeatureCollection', features: UF_TABLE.map(uf => ({
+    type: 'Feature', id: uf.code, properties: { codarea: uf.code }, geometry: polygon
+  })) });
+  assert.equal(collection.features.length, 27);
+  assert.deepEqual(
+    collection.features.map(feature => feature.properties.name).sort(),
+    UF_TABLE.map(uf => uf.nome).sort()
+  );
+  assert.ok(collection.features.some(feature => feature.properties.name === 'Distrito Federal'));
+  assert.ok(collection.features.some(feature => feature.properties.name === 'Rio Grande do Norte'));
 });
 
 test('malha municipal mantém somente códigos IBGE válidos e agrega dados da consulta atual', () => {

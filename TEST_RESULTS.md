@@ -136,3 +136,16 @@ The suite therefore detects regressions in the behavior it claims to cover.
 - `npm run check`: **aprovado** (exit 0).
 - `npm test`: 186 testes descobertos, 182 aprovados e 4 não executados porque faltam dependências: `express` em `backend/app.query.test.js` e `zod` em `backend/infographicScope.test.js`, `backend/ministry.pipeline.test.js` e `backend/ministry.test.js`.
 - `npm run build`/Vite e a inspeção visual em navegador não foram executados; o parser JSX ainda precisa ser validado com as dependências instaladas.
+
+## Validação da continuidade — 14/12/2026
+
+- `npm run check`: **aprovado** (exit code 0).
+- Testes direcionados: **27/27 aprovados** (mapGeoData, immersive, tourist3d, heatmapScale e assistantService).
+- Suíte integral `node --test`: **202 aprovados; 4 não iniciaram** por dependências ausentes: `express` em `backend/app.query.test.js`; `zod` em `backend/infographicScope.test.js`, `backend/ministry.pipeline.test.js` e `backend/ministry.test.js`.
+- Parser TypeScript: 26 arquivos JSX/TSX analisados, 0 diagnósticos de sintaxe.
+- PostCSS: `experience-overhaul.css` e `BrazilGeospatialMap.css` analisados sem erro.
+- `npm ci`: tentativa nesta sessão excedeu o limite de execução; o modo offline não encontrou todos os pacotes no cache.
+- `npm run build`: interrompido após a etapa de testes, antes do `vite build`; não é possível declarar build aprovado.
+- Inspeção visual e integração com serviços externos: não executadas.
+
+A lista de pendências e o procedimento de instalação constam em `docs/RELATORIO-ENTREGA-14-12-2026.md`.

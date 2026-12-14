@@ -94,3 +94,15 @@ All paths are repository-relative. Every file is new or modified; none is delete
 | `frontend/src/features/maps/BrazilGeospatialMap.jsx` | modified | Ativa por padrão a camada dos 26 atrativos estaduais + DF e atualiza o rótulo e a atribuição cartográfica para 27 referências. Mantém o Cristo Redentor em camada independente. |
 | `docs/MARCADORES-TURISTICOS-3D.md` | modified | Documenta a geometria do Elevador Lacerda, a cobertura de 27 UFs e a camada turística ativada por padrão. |
 | `docs/INTEGRACAO-MAPA-3D-CLAUDE.md` | modified | Atualiza o resumo da integração com o modelo próprio do Elevador Lacerda e a visibilidade nacional. |
+
+## Continuidade — acessibilidade e mapa — 14/12/2026
+
+| Path | Status | Main change |
+|---|---|---|
+| `frontend/src/App.jsx` | modified | Expõe o painel de acessibilidade no cabeçalho e em telas de autenticação/carregamento. |
+| `frontend/src/components/AccessibilityPanel.jsx` | new | Preferências locais de escala tipográfica, contraste, leitura simplificada, alvos maiores e movimento reduzido. |
+| `frontend/src/experience-overhaul.css` | modified | Estilo do painel e regras visuais das preferências de acessibilidade. |
+| `frontend/src/features/maps/BrazilGeospatialMap.jsx` | modified | Rótulos completos das UFs, seleção textual de UF/município, atribuição dos atrativos, fallback de DEM e respeito a movimento reduzido durante tours. |
+| `frontend/src/features/maps/BrazilGeospatialMap.css` | modified | Estilos da navegação textual e mensagens de fallback. |
+| `frontend/src/features/maps/mapGeoData.test.js` | modified | Teste de cobertura dos nomes completos das 27 UFs. |
+| `docs/RELATORIO-ENTREGA-14-12-2026.md` | new | Relatório de escopo, validação, limitações e instalação. |

@@ -431,12 +431,15 @@ const MODEL_NAMES = {
   'DF-way-66379902': 'Catedral de estrutura radial'
 };
 
+// 7 casas decimais (~1 cm) reduzem o JSON enviado ao worker sem perda visível.
+const round7 = value => Math.round(value * 1e7) / 1e7;
+
 function ringForPart(lon, lat, part, metersPerPixel) {
   const longitudeMeters = 111320 * Math.max(.01, Math.cos(lat * Math.PI / 180));
   const latitudeMeters = 111320;
   const coordinates = part.points.map(([x, y]) => [
-    lon + (x * metersPerPixel) / longitudeMeters,
-    lat + (y * metersPerPixel) / latitudeMeters
+    round7(lon + (x * metersPerPixel) / longitudeMeters),
+    round7(lat + (y * metersPerPixel) / latitudeMeters)
   ]);
   if (coordinates.length < 3) return null;
   const first = coordinates[0];
@@ -476,14 +479,9 @@ export function touristModelCollection(points = [], { zoom = 4, colors = {}, gro
       return [{
         type: 'Feature',
         geometry: { type: 'Polygon', coordinates: [coordinates] },
+        // Propriedades enxutas: nome, município e fonte são obtidos pelo id no cadastro.
         properties: {
           id: point.id,
-          name: point.name,
-          municipality: point.municipality,
-          uf: point.uf,
-          category: point.category,
-          source: point.source,
-          sourceUrl: point.sourceUrl,
           lon,
           lat,
           modelId,

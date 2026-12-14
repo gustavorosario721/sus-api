@@ -121,3 +121,13 @@ Não houve mudanças intencionais nos contratos da API, rotas de backend, esquem
 - Validação desta atualização: `node --test frontend/src/features/maps/tourist3d.test.js` — 5/5 testes aprovados; `npm run check` — aprovado.
 - `npm test`: 186 testes descobertos, 182 aprovados e 4 não executados por dependências ausentes (`express` e `zod`): `backend/app.query.test.js`, `backend/infographicScope.test.js`, `backend/ministry.pipeline.test.js` e `backend/ministry.test.js`.
 - O build Vite e a inspeção visual no navegador não foram executados nesta atualização.
+
+---
+
+# Continuidade de implementação — 14/12/2026
+
+Esta rodada adicionou o painel global de acessibilidade e preferências persistentes, escala tipográfica, alto contraste, leitura simplificada, alvos maiores e redução de movimento. O painel também é exibido nas telas de entrada/autenticação.
+
+No mapa, os nomes completos das 27 UFs passam a ser usados nos rótulos. Foi acrescentada uma alternativa textual de seleção de UF e município, com uso da API territorial existente. Os popups turísticos exibem a fonte OSM, link validado e atribuição ODbL. Falhas nos tiles DEM/hillshade agora desativam o relevo externo e mantêm a visualização territorial, com aviso claro; a preferência por movimento reduzido interrompe tours e órbitas.
+
+O relatório detalhado, com arquivos, funcionalidades, validação, fontes e limitações ainda abertas, está em `docs/RELATORIO-ENTREGA-14-12-2026.md`. Esta atualização não altera contratos do backend, API, Supabase ou autenticação.
