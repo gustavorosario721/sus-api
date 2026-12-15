@@ -54,6 +54,7 @@ export function AnalyticsPage() {
   const compositionNotApplicable = dimensions.composition?.status === 'not_applicable';
   const basisLabels = {
     uf_informada: 'UF informada pela fonte',
+    uf_notificacao: 'UF do município de notificação',
     estabelecimento: 'UF do estabelecimento de aplicação',
     paciente: 'UF de residência do paciente',
     municipio_informado: 'UF derivada do município informado',
@@ -70,7 +71,7 @@ export function AnalyticsPage() {
   const byMunicipality = (Array.isArray(analytics?.byMunicipality) ? analytics.byMunicipality : []).map(item => ({
     ...item,
     _key: String(item.name),
-    name: /^\d{6,7}$/.test(String(item.name)) ? `Código ${item.name}` : String(item.name)
+    name: /^\d{6,7}$/.test(String(item.name)) ? `Código IBGE ${item.name}` : String(item.name)
   }));
   const byYear = Array.isArray(analytics?.byYear) ? analytics.byYear : [];
   const byCategory = Array.isArray(analytics?.byCategory) && analytics.byCategory.length
