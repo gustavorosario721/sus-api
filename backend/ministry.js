@@ -114,17 +114,31 @@ function normalizedParameter(parameter) {
 }
 
 function normalizeYearFilterParameter(resource, parameter = null, currentYear = new Date().getFullYear()) {
-  const requestedMinimum = parameter?.minimum == null ? resource.yearFilterMinimum : Number(parameter.minimum);
+  const configuredMinimum = Number.isInteger(resource.yearFilterMinimum) ? resource.yearFilterMinimum : null;
+  const configuredMaximum = Number.isInteger(resource.yearFilterMaximum) ? resource.yearFilterMaximum : currentYear;
+  const requestedMinimum = parameter?.minimum == null ? configuredMinimum : Number(parameter.minimum);
   const requestedMaximum = parameter?.maximum == null ? currentYear : Number(parameter.maximum);
+  const minimum = Math.max(
+    configuredMinimum ?? (Number.isFinite(requestedMinimum) ? requestedMinimum : currentYear),
+    Number.isFinite(requestedMinimum) ? requestedMinimum : (configuredMinimum ?? currentYear)
+  );
+  const maximum = Math.min(
+    currentYear,
+    configuredMaximum,
+    Number.isFinite(requestedMaximum) ? requestedMaximum : currentYear
+  );
+  const description = minimum === maximum
+    ? `Filtro de ano limitado a ${minimum}.`
+    : `Ano de referência. Série disponível entre ${minimum} e ${maximum}.`;
   return {
     ...(parameter || {}),
     name: 'nu_ano',
     in: 'query',
     required: false,
     type: 'integer',
-    minimum: Math.max(resource.yearFilterMinimum, Number.isFinite(requestedMinimum) ? requestedMinimum : resource.yearFilterMinimum),
-    maximum: Math.min(currentYear, Number.isFinite(requestedMaximum) ? requestedMaximum : currentYear),
-    description: `Ano de referência. Série disponível a partir de ${resource.yearFilterMinimum}.`
+    minimum,
+    maximum,
+    description
   };
 }
 
@@ -134,7 +148,7 @@ export function normalizeResourceParameters(resource, parameters, currentYear = 
   for (const parameter of parameters) {
     if (parameter.in === 'query' && parameter.name === 'nu_ano') {
       if (resource.yearFilterEnabled === false) continue;
-      if (Number.isInteger(resource.yearFilterMinimum)) {
+      if (Number.isInteger(resource.yearFilterMinimum) || Number.isInteger(resource.yearFilterMaximum)) {
         normalized.push(normalizeYearFilterParameter(resource, parameter, currentYear));
         hasYearParameter = true;
         continue;
@@ -142,7 +156,7 @@ export function normalizeResourceParameters(resource, parameters, currentYear = 
     }
     normalized.push(parameter);
   }
-  if (resource.yearFilterEnabled !== false && Number.isInteger(resource.yearFilterMinimum) && !hasYearParameter) {
+  if (resource.yearFilterEnabled !== false && (Number.isInteger(resource.yearFilterMinimum) || Number.isInteger(resource.yearFilterMaximum)) && !hasYearParameter) {
     normalized.push(normalizeYearFilterParameter(resource));
   }
   return normalized;
@@ -271,7 +285,7 @@ export function resolveResourceQueryParameter(resource, parameters, name) {
   if (name === 'nu_ano' && resource?.yearFilterEnabled === false) return null;
   const documented = parameters.find(parameter => parameter.in === 'query' && parameter.name === name);
   if (documented) {
-    return name === 'nu_ano' && Number.isInteger(resource?.yearFilterMinimum)
+    return name === 'nu_ano' && (Number.isInteger(resource?.yearFilterMinimum) || Number.isInteger(resource?.yearFilterMaximum))
       ? normalizeYearFilterParameter(resource, documented)
       : documented;
   }
@@ -281,7 +295,7 @@ export function resolveResourceQueryParameter(resource, parameters, name) {
   // nenhum outro parâmetro deixa de passar pela validação documental.
   if (resource?.profile !== 'arbovirus' || !resource.safeQueryFields?.includes(name)) return null;
 
-  if (name === 'nu_ano' && Number.isInteger(resource?.yearFilterMinimum)) {
+  if (name === 'nu_ano' && (Number.isInteger(resource?.yearFilterMinimum) || Number.isInteger(resource?.yearFilterMaximum))) {
     return normalizeYearFilterParameter(resource);
   }
   if (name === 'id_municip') {
