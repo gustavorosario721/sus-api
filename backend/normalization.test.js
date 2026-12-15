@@ -167,7 +167,7 @@ test('the year series keeps every year of a page instead of truncating to the to
 test('arbovirus composition is reported as not applicable, not as a processing failure', () => {
   const analytics = analyse('dengue', Array.from({ length: 6 }, () => ({ nu_ano: 2025, id_municip: '2927408', sg_uf: 'BA' })));
   assert.equal(analytics.dimensions.composition.status, 'not_applicable');
-  assert.match(analytics.dimensions.composition.reason, /não possui dimensão de composição/);
+  assert.match(analytics.dimensions.composition.reason, /não disponibiliza uma variável de categoria/);
   assert.equal(analytics.dimensions.territory.status, 'available');
   assert.equal(analytics.dimensions.time.status, 'available');
 });
