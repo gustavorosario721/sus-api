@@ -11,7 +11,6 @@ import { getInfographicData, getResourceSchema } from '../../api.js';
 import { downloadCsv, formatDate, formatNumber, recordsFrom } from '../../lib/data.js';
 import { PARAMETER_LABELS, QueryField, splitQueryFields, stateDisplayName, stripUnsupportedYearFilter, validateVisibleFilters } from '../resources/queryFields.jsx';
 import { DataTable, ErrorPanel, Loading, PageHeading } from '../../components/ui.jsx';
-import InfographicCharts from './InfographicCharts.jsx';
 import { useAssistantPageContext } from '../assistant/AssistantContext.jsx';
 export function AnalyticsPage() {
   const [resource, setResource] = useState('dengue');
@@ -68,24 +67,12 @@ export function AnalyticsPage() {
       ? `${stateDisplayName(item.name)} · ${basisLabels[item.basis] || item.basis}`
       : stateDisplayName(item.name)
   }));
-  const byMunicipality = (Array.isArray(analytics?.byMunicipality) ? analytics.byMunicipality : []).map(item => ({
-    ...item,
-    _key: String(item.name),
-    name: /^\d{6,7}$/.test(String(item.name)) ? `Código IBGE ${item.name}` : String(item.name)
-  }));
-  const byYear = Array.isArray(analytics?.byYear) ? analytics.byYear : [];
   const byCategory = Array.isArray(analytics?.byCategory) && analytics.byCategory.length
     ? analytics.byCategory
     : Array.isArray(analytics?.byImmunobiological) ? analytics.byImmunobiological : [];
   const rows = recordsFrom(result);
   const sourceRowsInScope = result?.scope?.rowsRead ?? result?.sourceRecordCount ?? rows.length;
   const seriesLabel = analytics?.measureLabel || 'Registros na página';
-  const aggregateRows = [
-    ...byYear.map(item => ({ dimensão: 'Período', grupo: item.name, medida: seriesLabel, valor: item.value })),
-    ...byState.map(item => ({ dimensão: 'UF', grupo: item.name, base_territorial: item.basis || '', medida: seriesLabel, valor: item.value })),
-    ...byMunicipality.map(item => ({ dimensão: 'Município', grupo: item.name, medida: seriesLabel, valor: item.value })),
-    ...byCategory.map(item => ({ dimensão: 'Categoria', grupo: item.name, medida: seriesLabel, valor: item.value }))
-  ];
   const sumByState = byState.reduce((sum, item) => sum + (Number(item.value) || 0), 0);
   const leadingState = byState[0];
   const leadingCategory = byCategory[0];
@@ -124,7 +111,7 @@ export function AnalyticsPage() {
   ];
   const printReport = () => window.print();
   return <div className="infographic-page">
-    <PageHeading eyebrow="INTELIGÊNCIA ANALÍTICA · DADOS OFICIAIS" title="Infográfico de saúde pública" description="Transforme uma consulta real em uma leitura visual clara. Escolha a base, aplique filtros e explore os resultados por território, período ou composição." right={<button className="btn-outline-custom" type="button" onClick={printReport} disabled={!result}><Download size={14} /> Imprimir relatório</button>} />
+    <PageHeading eyebrow="INTELIGÊNCIA ANALÍTICA · DADOS OFICIAIS" title="Infográfico de saúde pública" description="Transforme uma consulta real em uma leitura clara. Escolha a base, aplique filtros e consulte os indicadores e registros retornados pela fonte." right={<button className="btn-outline-custom" type="button" onClick={printReport} disabled={!result}><Download size={14} /> Imprimir relatório</button>} />
     <section className="infographic-query-panel">
       <div className="infographic-query-title"><span className="infographic-query-icon"><SlidersHorizontal size={18} /></span><div><b>Monte seu recorte</b><small>Todos os filtros são opcionais. O painel só apresenta dados depois de consultar a fonte.</small></div></div>
       <div className="infographic-query-controls">
@@ -165,8 +152,7 @@ export function AnalyticsPage() {
         <article className="infographic-story-card infographic-story-secondary"><span className="eyebrow">COMPOSIÇÃO EM DESTAQUE</span><div className="infographic-story-value">{leadingCategory?.name || '—'}</div><p>{leadingCategory ? `Categoria com maior valor no conjunto exibido: ${formatNumber(leadingCategory.value)}. A leitura se limita à página consultada.` : (dimensions.composition?.reason || 'Nenhuma categoria foi reconhecida na resposta atual.')}</p></article>
         <article className="infographic-method-card"><ShieldCheck size={19} /><div><b>Como ler estes números</b><p>Este infográfico descreve somente o recorte devolvido pela fonte. Não representa automaticamente totais nacionais, incidência, cobertura vacinal ou risco populacional.</p></div></article>
       </section>
-      <InfographicCharts byYear={byYear} byState={byState} byMunicipality={byMunicipality} byCategory={byCategory} dimensions={dimensions} compositionNotApplicable={compositionNotApplicable} measureLabel={analytics?.measureLabel || 'Medida retornada'} sourceLabel={result.source?.label || resource} referencePeriod={result.source?.competence} />
-      <div className="infographic-actions"><button type="button" className="btn-outline-custom" onClick={() => setShowTable(value => !value)}><ClipboardList size={14} /> {showTable ? 'Ocultar tabela de dados' : 'Ver tabela de dados'}</button><button type="button" className="btn-outline-custom" onClick={() => downloadCsv(rows, 'acolhesus-registros-da-pagina.csv', { 'Fonte': result.source?.label, 'Referência': result.source?.competence, 'Filtros aplicados': activeFilterEntries.map(([name, value]) => `${PARAMETER_LABELS[name] || name}: ${value}`).join(' · ') || 'Nenhum', 'Página exportada': result.pagination?.page, 'Linhas exportadas': rows.length, 'Total informado pela fonte': result.totalRecordsReported, 'Consultado em': result.fetchedAt, 'Nota': analytics?.note })} disabled={!rows.length}><Download size={14} /> Exportar registros desta página</button><button type="button" className="btn-outline-custom" onClick={() => downloadCsv(aggregateRows, 'acolhesus-infografico-agregados.csv', { 'Fonte': result.source?.label, 'Referência': result.source?.competence, 'Filtros aplicados': activeFilterEntries.map(([name, value]) => `${PARAMETER_LABELS[name] || name}: ${value}`).join(' · ') || 'Nenhum', 'Páginas analisadas': result.scope ? `${result.scope.pagesRead}/${result.scope.requestedPages}` : 'Não informadas', 'Linhas analisadas': result.scope?.rowsRead ?? result.sourceRecordCount, 'Medida': seriesLabel, 'Nota': analytics?.note })} disabled={!aggregateRows.length}><Download size={14} /> Exportar agregados dos gráficos</button><button type="button" className="btn-primary-custom" onClick={printReport}><Download size={14} /> Imprimir / salvar PDF</button></div>
+      <div className="infographic-actions"><button type="button" className="btn-outline-custom" onClick={() => setShowTable(value => !value)}><ClipboardList size={14} /> {showTable ? 'Ocultar tabela de dados' : 'Ver tabela de dados'}</button><button type="button" className="btn-outline-custom" onClick={() => downloadCsv(rows, 'acolhesus-registros-da-pagina.csv', { 'Fonte': result.source?.label, 'Referência': result.source?.competence, 'Filtros aplicados': activeFilterEntries.map(([name, value]) => `${PARAMETER_LABELS[name] || name}: ${value}`).join(' · ') || 'Nenhum', 'Página exportada': result.pagination?.page, 'Linhas exportadas': rows.length, 'Total informado pela fonte': result.totalRecordsReported, 'Consultado em': result.fetchedAt, 'Nota': analytics?.note })} disabled={!rows.length}><Download size={14} /> Exportar registros desta página</button><button type="button" className="btn-primary-custom" onClick={printReport}><Download size={14} /> Imprimir / salvar PDF</button></div>
       {showTable && <section className="infographic-table-panel"><div className="table-heading"><b>Registros que originaram as visualizações</b><span>{formatNumber(rows.length)} linhas nesta página</span></div>{rows.length ? <DataTable rows={rows.slice(0, 100)} /> : <div className="infographic-chart-empty">A fonte não retornou linhas para exibição.</div>}</section>}
       {result.privacy?.suppressedGroups > 0 && <div className="methodology-warning"><ShieldCheck size={16} /><span>{formatNumber(result.privacy.suppressedGroups)} grupos foram omitidos por regra de privacidade. Nenhum valor foi reconstruído ou estimado.</span></div>}
     </>}
