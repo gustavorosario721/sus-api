@@ -430,3 +430,42 @@ test('mapa epidemiológico usa UF de residência separadamente do município de 
   assert.deepEqual([...totals.byUf], [['29', 6]]);
   assert.deepEqual([...totals.byMunicipality], [['2927408', 6]]);
 });
+
+test('arbovirus territory uses the notification UF instead of the patient residence UF', () => {
+  const rows = Array.from({ length: 6 }, () => ({
+    nu_ano: 2025,
+    id_municip: '2927408',
+    sg_uf_not: 'BA',
+    sg_uf: 'SP',
+    cs_sexo: 'F',
+    classi_fin: 'CONFIRMADO'
+  }));
+  const sanitized = sanitizePublicPayload(RESOURCES.zika, { records: rows }, extract);
+  assert.deepEqual(sanitized.analyticsAggregates.byState, [{ name: 'BA', value: 6 }]);
+  assert.equal(sanitized.analyticsAggregates.territoryBasis, 'uf_notificacao');
+  assert.equal(sanitized.records[0].sg_uf, 'BA');
+  assert.equal(sanitized.records[0].sg_uf_residencia, 'SP');
+  assert.equal('cs_sexo' in sanitized.records[0], false);
+  assert.equal('classi_fin' in sanitized.records[0], false);
+});
+
+test('arbovirus does not publish malformed municipal identifiers as IBGE municipalities', () => {
+  const rows = Array.from({ length: 6 }, () => ({
+    nu_ano: 2025,
+    id_municip: '0150300450',
+    sg_uf: 'SP'
+  }));
+  const sanitized = sanitizePublicPayload(RESOURCES.zika, { records: rows }, extract);
+  assert.equal(sanitized.records.length, 1);
+  assert.equal(sanitized.records[0].id_municip, null);
+  assert.equal(sanitized.records[0].municipio, null);
+  assert.equal(sanitized.records[0].base_territorial, 'paciente');
+  assert.deepEqual(sanitized.analyticsAggregates.byState, [{ name: 'SP', value: 6 }]);
+  const analytics = buildAnalytics('zika', sanitized.records, null, {
+    sourceRecordCount: sanitized.sourceRecordCount,
+    analyticsAggregates: sanitized.analyticsAggregates
+  });
+  assert.deepEqual(analytics.byMunicipality, []);
+  assert.equal(analytics.dimensions.composition.status, 'not_applicable');
+  assert.match(analytics.dimensions.composition.reason, /não disponibiliza uma variável de categoria/);
+});
