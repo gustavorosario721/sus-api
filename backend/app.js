@@ -54,7 +54,7 @@ app.use(rateLimit({
 
 const queryRecordSchema = z.record(z.string(), z.string());
 const publicResourceIds = new Set(Object.keys(RESOURCES));
-const epidemiologyIds = new Set(['febreMaculosa', 'zika', 'chikungunya']);
+const epidemiologyIds = new Set(['dengue', 'zika', 'chikungunya']);
 const vaccinationIds = new Set(['vaccination2025', 'vaccination2026']);
 
 function getQuery(req) {
