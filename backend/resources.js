@@ -46,7 +46,7 @@ export const RESOURCES = {
     label: 'Dengue', group: 'Arboviroses', profile: 'arbovirus',
     path: '/arboviroses/dengue', safeQueryFields: ['id_municip'], yearFilterEnabled: false,
     description: 'Registros de notificação de dengue agregados por ano e município da unidade notificadora. O endpoint DEMAS não oferece filtro anual nesta integração.',
-    dataReference: 'A série temporal usa o ano informado pela fonte (nu_ano), quando presente. O endpoint não recebe filtro nu_ano; id_municip identifica o município da unidade notificadora, não o município de residência.'
+    dataReference: 'A série temporal usa o ano informado pela fonte (NU_ANO), quando presente; o endpoint não recebe filtro nu_ano. O território usa ID_MUNICIP (município de notificação) e, quando disponível, SG_UF_NOT. SG_UF identifica a residência do paciente e não deve ser misturada à UF de notificação.'
   },
   zika: {
     label: 'Zika', group: 'Arboviroses', profile: 'arbovirus',
