@@ -8,6 +8,7 @@ import { formatNumber } from '../../lib/data.js';
 const PALETTE = ['#177b94', '#3fb6c8', '#1f9a8f', '#8d86d6', '#7fd8b9', '#0d4b6e'];
 const basisNames = {
   uf_informada: 'UF informada pela fonte',
+  uf_notificacao: 'UF do município de notificação',
   estabelecimento: 'UF do estabelecimento',
   paciente: 'UF de residência do paciente',
   municipio_informado: 'UF derivada do município informado',
@@ -131,7 +132,7 @@ export default function InfographicCharts({
     <article className="infographic-chart-card">
       <div className="chart-title infographic-chart-heading">
         <div><span className="eyebrow">COMPARAÇÃO TERRITORIAL</span><h3>{territoryTitle}</h3></div>
-        {territoryOptions.length > 1 && <label className="infographic-chart-select">Agrupar por
+        {territoryOptions.length > 1 && <label className="infographic-chart-select"><span>Agrupar por</span>
           <select value={activeTerritory?.id || 'state'} onChange={onTerritoryLevelChange} aria-label="Agrupar comparação territorial por">
             {territoryOptions.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
           </select>
@@ -152,7 +153,7 @@ export default function InfographicCharts({
     </article>
 
     <article className="infographic-chart-card infographic-chart-card-composition">
-      <div className="chart-title"><div><span className="eyebrow">COMPOSIÇÃO</span><h3>Distribuição por categoria</h3></div></div>
+      <div className="chart-title"><div><span className="eyebrow">COMPOSIÇÃO</span><h3>{compositionNotApplicable ? 'Composição não fornecida pela fonte' : 'Distribuição por categoria'}</h3></div></div>
       <ChartNote measureLabel={measureLabel} sourceLabel={sourceLabel} referencePeriod={referencePeriod} />
       {byCategory.length && !compositionNotApplicable ? <ResponsiveContainer width="100%" height={300}>
         <PieChart accessibilityLayer>
