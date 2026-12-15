@@ -230,7 +230,7 @@ async function writeSyncLog(resourceId, status, details = {}) {
   } catch { /* Logs nunca devem derrubar a consulta. */ }
 }
 
-function sourceCompetence(resource, params, payload) {
+export function sourceCompetence(resource, params, payload) {
   if (params.nu_ano) return `Ano de notificação: ${params.nu_ano}`;
   for (const key of ['nu_comp', 'ano', 'ano_referencia', 'anomes', 'ano_mes']) {
     if (params[key]) return `${key}=${params[key]}`;
@@ -242,7 +242,7 @@ function sourceCompetence(resource, params, payload) {
     const values = new Map(Object.entries(row).map(([key, value]) => [normalizeFieldName(key), value]));
     for (const name of ['nu_ano', 'ano', 'ano_is', 'ano_referencia']) {
       const value = values.get(normalizeFieldName(name));
-      if (value !== null && value !== undefined && /^\\d{4}$/.test(String(value).trim())) {
+      if (value !== null && value !== undefined && /^\d{4}$/.test(String(value).trim())) {
         years.add(Number(String(value).trim()));
         break;
       }
