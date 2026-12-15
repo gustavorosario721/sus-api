@@ -210,7 +210,7 @@ function aggregateArbovirus(rows, resource = {}) {
 
   for (const row of rows) {
     const rawYear = valueFor(row, ['nu_ano', 'ano', 'ano_is']);
-    const year = rawYear && /^\\d{4}$/.test(rawYear.trim()) ? rawYear.trim() : null;
+    const year = rawYear && /^\d{4}$/.test(rawYear.trim()) ? rawYear.trim() : null;
     const rawMunicipality = valueFor(row, ['id_municip', 'id_municipio', 'co_ibge', 'codigo_municipio', 'cod_mun_lpi', 'municipio']);
     // ID_MUNICIP é um código municipal IBGE de seis dígitos na documentação
     // SINAN (algumas integrações o retornam com sete). Outros comprimentos,
