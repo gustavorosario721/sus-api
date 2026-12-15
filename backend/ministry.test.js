@@ -478,3 +478,23 @@ test('infographic reference shows notification years, not the source description
   ] }), 'Anos de notificação: 2015–2020');
   assert.match(sourceCompetence(RESOURCES.zika, {}, { records: [] }), /Período não identificado/);
 });
+test('arbovirus time series is chronological and ignores malformed year values', () => {
+  const rows = [
+    ...Array.from({ length: 10 }, () => ({ nu_ano: '2015', id_municip: '2927408', sg_uf_not: 'BA' })),
+    ...Array.from({ length: 9 }, () => ({ nu_ano: '2016', id_municip: '2927408', sg_uf_not: 'BA' })),
+    ...Array.from({ length: 8 }, () => ({ nu_ano: '2017', id_municip: '2927408', sg_uf_not: 'BA' }))
+  ];
+  const result = sanitizePublicPayload(RESOURCES.zika, { records: rows }, extract);
+  assert.deepEqual(result.analyticsAggregates.byYear, [
+    { name: '2015', value: 10 },
+    { name: '2016', value: 9 },
+    { name: '2017', value: 8 }
+  ]);
+
+  const malformed = sanitizePublicPayload(RESOURCES.zika, {
+    records: Array.from({ length: 6 }, () => ({
+      nu_ano: '20150150300450600', id_municip: '2927408', sg_uf_not: 'BA'
+    }))
+  }, extract);
+  assert.deepEqual(malformed.analyticsAggregates.byYear, []);
+});
