@@ -94,7 +94,6 @@ export function buildAnalytics(resourceId, rows, totalRecordsReported = null, op
     vaccination2025: 'Doses agregadas na página',
     vaccination2026: 'Doses agregadas na página',
     dengue: 'Registros de notificação na página',
-    febreMaculosa: 'Notificações suspeitas na página',
     zika: 'Registros de notificação na página',
     chikungunya: 'Registros de notificação na página'
   };
