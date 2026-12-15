@@ -211,28 +211,33 @@ function aggregateArbovirus(rows, resource = {}) {
   for (const row of rows) {
     const year = valueFor(row, ['nu_ano', 'ano', 'ano_is']);
     const rawMunicipality = valueFor(row, ['id_municip', 'id_municipio', 'co_ibge', 'codigo_municipio', 'cod_mun_lpi']);
-    // ID_MUNICIP é um código municipal IBGE de 6 ou 7 dígitos. Valores fora
-    // desse formato não são publicados como se fossem municípios.
+    // ID_MUNICIP é um código municipal IBGE de seis dígitos na documentação
+    // SINAN (algumas integrações o retornam com sete). Outros comprimentos,
+    // como "0150300450", não são códigos municipais publicáveis.
     const derivedNotificationState = ufFromMunicipalityCode(rawMunicipality);
     const municipality = derivedNotificationState ? rawMunicipality : null;
-    const municipalityName = valueFor(row, ['mun_lpi', 'municipio', 'nome_municipio']);
+    const rawMunicipalityName = valueFor(row, ['mun_lpi', 'municipio', 'nome_municipio']);
+    // Algumas respostas repetem o código inválido no campo "municipio".
+    // Não o reutilizar como se fosse o nome de uma cidade.
+    const municipalityName = rawMunicipalityName && /^\d+$/.test(rawMunicipalityName.trim())
+      ? null
+      : rawMunicipalityName;
 
-    // SG_UF_NOT identifica a UF do município que notificou. SG_UF, por sua
-    // vez, é a UF de residência do paciente e não pode ser misturada à
-    // distribuição por município de notificação.
+    // SG_UF_NOT identifica a UF do município que notificou. SG_UF é a UF
+    // de residência do paciente e nunca substitui a UF de notificação.
     const explicitNotificationState = ufAbbreviation(valueFor(row, ['sg_uf_not', 'sg_uf_notificacao']));
     const residenceState = ufAbbreviation(valueFor(row, ['sg_uf', 'sg_uf_residencia']));
     const notificationState = explicitNotificationState || derivedNotificationState;
     const state = resource.separateTerritorialDimensions
       ? residenceState
-      : notificationState || residenceState;
+      : notificationState;
     const basis = resource.separateTerritorialDimensions
       ? (residenceState ? 'paciente' : null)
       : explicitNotificationState
         ? 'uf_notificacao'
         : derivedNotificationState
           ? 'municipio_informado'
-          : residenceState ? 'paciente' : null;
+          : null;
 
     // A tabela pública contém somente agregados. Campos clínicos, demográficos
     // e datas individuais não são liberados. Sem código municipal válido, o
