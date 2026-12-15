@@ -932,7 +932,8 @@ export default function BrazilGeospatialMap({
     : '';
   const contextPeriod = safeText(context.period || context.referencePeriod || context.competence);
 
-  return <section className={`brazil-geospatial-map ${compact ? 'brazil-geospatial-map-compact' : ''} ${threeD ? 'is-immersive' : ''}`} aria-label="Exploração geográfica do Brasil">
+  return <>
+    <section className={`brazil-geospatial-map ${compact ? 'brazil-geospatial-map-compact' : ''} ${threeD ? 'is-immersive' : ''}`} aria-label="Exploração geográfica do Brasil">
     <div ref={containerRef} className="brazil-geospatial-canvas" role="application" tabIndex={0}
       aria-roledescription="mapa interativo" aria-label={`Mapa ${threeD ? '3D imersivo' : '2D'} do Brasil. Use também a lista textual de Unidades da Federação disponível abaixo do mapa. Arraste para girar, role para aproximar e use as setas para mover o mapa.`} />
     {!ready && !loadError && <div className="geospatial-loading" role="status"><LoaderCircle size={17} className="geospatial-spinner" /> Carregando mapa, relevo e malhas oficiais…</div>}
@@ -1021,6 +1022,9 @@ export default function BrazilGeospatialMap({
       </aside>}
     </>}
     {municipalityStatus.loading && ready && <div className="geospatial-map-status" role="status"><LoaderCircle size={14} className="geospatial-spinner" /> Carregando limites do IBGE…</div>}
+
+    <div className="geospatial-map-provenance">Malhas: IBGE · Base: OpenFreeMap / OpenMapTiles / OSM · Relevo: Terrarium (AWS) · 27 atrativos turísticos (26 estados + DF; OSM/ODbL), modelos 3D simbólicos; não é inventário completo nem dado do SUS.</div>
+    </section>
     <details className="geospatial-text-alternative">
       <summary>Explorar o mapa por lista textual</summary>
       <p>Use esta alternativa para selecionar uma Unidade da Federação sem depender de gestos no mapa. Os municípios serão consultados na fonte territorial conectada, quando disponíveis.</p>
@@ -1056,6 +1060,5 @@ export default function BrazilGeospatialMap({
       </>}
       {selectedTerritory && <p className="geospatial-text-selection" aria-live="polite">Área selecionada: <strong>{selectedTerritory.name}</strong>. {selectedValue}</p>}
     </details>
-    <div className="geospatial-map-provenance">Malhas: IBGE · Base: OpenFreeMap / OpenMapTiles / OSM · Relevo: Terrarium (AWS) · 27 atrativos turísticos (26 estados + DF; OSM/ODbL), modelos 3D simbólicos; não é inventário completo nem dado do SUS.</div>
-  </section>;
+  </>;
 }
