@@ -15,7 +15,6 @@ const BASIC_FILTER_ORDER = {
   // O código municipal é um filtro avançado: na consulta inicial, priorizamos
   // uma página mais ampla para evitar suprimir todos os grupos pequenos.
   dengue: [],
-  febreMaculosa: ['nu_ano', 'sg_uf'],
   zika: ['nu_ano'],
   chikungunya: ['nu_ano'],
   vaccination2025: ['uf_estabelecimento', 'uf_paciente'],
