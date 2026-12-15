@@ -16,7 +16,7 @@ test('ignora o token interno de compartilhamento Vercel sem relaxar a validaçã
     const body = await response.json();
 
     assert.equal(response.status, 400);
-    assert.match(body.error, /Selecione febre maculosa, Zika ou chikungunya/);
+    assert.match(body.error, /Selecione Dengue, Zika ou chikungunya/);
     assert.doesNotMatch(body.error, /_vercel_share/);
   } finally {
     await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
