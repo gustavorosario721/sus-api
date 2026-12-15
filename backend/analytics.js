@@ -45,7 +45,7 @@ function stateOf(row) {
 // Dimensões que o próprio perfil de privacidade da base não comporta. Só nesses
 // casos a ausência é declarada como "não se aplica"; qualquer outra ausência é
 // tratada como campo não reconhecido ou grupo suprimido.
-const EPIDEMIOLOGICAL_IDS = new Set(['dengue', 'febreMaculosa', 'zika', 'chikungunya']);
+const EPIDEMIOLOGICAL_IDS = new Set(['dengue', 'zika', 'chikungunya']);
 const vaccinationIds = new Set(['vaccination2025', 'vaccination2026']);
 function dimensionApplies(resourceId, dimension) {
   if (EPIDEMIOLOGICAL_IDS.has(resourceId) && dimension === 'composition') return false;
