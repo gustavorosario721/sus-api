@@ -209,8 +209,9 @@ function aggregateArbovirus(rows, resource = {}) {
   const territoryBases = new Set();
 
   for (const row of rows) {
-    const year = valueFor(row, ['nu_ano', 'ano', 'ano_is']);
-    const rawMunicipality = valueFor(row, ['id_municip', 'id_municipio', 'co_ibge', 'codigo_municipio', 'cod_mun_lpi']);
+    const rawYear = valueFor(row, ['nu_ano', 'ano', 'ano_is']);
+    const year = rawYear && /^\\d{4}$/.test(rawYear.trim()) ? rawYear.trim() : null;
+    const rawMunicipality = valueFor(row, ['id_municip', 'id_municipio', 'co_ibge', 'codigo_municipio', 'cod_mun_lpi', 'municipio']);
     // ID_MUNICIP é um código municipal IBGE de seis dígitos na documentação
     // SINAN (algumas integrações o retornam com sete). Outros comprimentos,
     // como "0150300450", não são códigos municipais publicáveis.
@@ -270,7 +271,7 @@ function aggregateArbovirus(rows, resource = {}) {
     ? null
     : territoryBases.size === 1 ? [...territoryBases][0] : 'mista';
   const analyticsAggregates = {
-    byYear: marginalSeries(yearGroups, { limit: 100 }),
+    byYear: marginalSeries(yearGroups, { limit: 100 }).sort((left, right) => Number(left.name) - Number(right.name)),
     byState: marginalSeries(stateGroups, { limit: 27, includeBasis: territoryBases.size > 1 }),
     byCategory: [],
     byImmunobiological: [],
