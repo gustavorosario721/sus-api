@@ -50,13 +50,13 @@ export const RESOURCES = {
   },
   zika: {
     label: 'Zika', group: 'Arboviroses', profile: 'arbovirus',
-    path: '/arboviroses/zikavirus', safeQueryFields: ['nu_ano', 'id_municip'], yearFilterMinimum: 2015,
+    path: '/arboviroses/zikavirus', safeQueryFields: ['nu_ano', 'id_municip'], yearFilterMinimum: 2015, yearFilterMaximum: 2015,
     description: 'Registros de notificação de Zika por ano e município, com série disponível a partir de 2015.',
     dataReference: 'Série histórica por ano de notificação (NU_ANO), com início em 2015. O território principal é o município de notificação (ID_MUNICIP) e sua UF (SG_UF_NOT); SG_UF identifica a residência do paciente e não deve ser misturada à UF de notificação.'
   },
   chikungunya: {
     label: 'Chikungunya', group: 'Arboviroses', profile: 'arbovirus',
-    path: '/arboviroses/chikungunya', safeQueryFields: ['nu_ano', 'id_municip'], yearFilterMinimum: 2014,
+    path: '/arboviroses/chikungunya', safeQueryFields: ['nu_ano', 'id_municip'], yearFilterMinimum: 2014, yearFilterMaximum: 2014,
     description: 'Registros de notificação de chikungunya por ano e município, com série disponível a partir de 2014.',
     dataReference: 'Série histórica por ano de notificação (NU_ANO), com início em 2014. O território principal é o município de notificação (ID_MUNICIP) e sua UF (SG_UF_NOT); SG_UF identifica a residência do paciente e não deve ser misturada à UF de notificação.'
   },
