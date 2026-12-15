@@ -4,7 +4,7 @@ import { RESOURCES, RESTRICTED_RESOURCES, getPublicResource } from './resources.
 import { cacheGet, cacheSet } from './cache.js';
 import { getServiceSupabase } from './supabase.js';
 import { extractRecords } from './dataShape.js';
-import { sanitizePublicPayload, sanitizeRawRows, findTotal } from './privacy.js';
+import { sanitizePublicPayload, sanitizeRawRows, findTotal, normalizeFieldName } from './privacy.js';
 import { buildAnalytics } from './analytics.js';
 import { describedMaximum, buildPageMetadata } from './pagination.js';
 import { classifyApiHttpStatus } from './status.js';
@@ -28,7 +28,7 @@ const querySchema = z.record(z.string(), z.string()).superRefine((value, ctx) =>
 });
 const DEFAULT_SWAGGER = 'https://apidadosabertos.saude.gov.br/static/swagger.json';
 const DEFAULT_BASE = 'https://apidadosabertos.saude.gov.br';
-const CACHE_VERSION = 'v7-arboviroses';
+const CACHE_VERSION = 'v8-arbovirus-series-geography';
 const SOURCE_HEALTH_RESOURCE_IDS = [
   'tiposUnidade', 'dengue', 'chikungunya', 'zika',
   'vaccination2025', 'vaccination2026', 'hospitalsBeds', 'cnesBeds', 'cnesEquipment'
@@ -231,13 +231,28 @@ async function writeSyncLog(resourceId, status, details = {}) {
 }
 
 function sourceCompetence(resource, params, payload) {
-  for (const key of ['nu_comp', 'nu_ano', 'ano', 'ano_referencia', 'anomes', 'ano_mes']) {
+  if (params.nu_ano) return `Ano de notificação: ${params.nu_ano}`;
+  for (const key of ['nu_comp', 'ano', 'ano_referencia', 'anomes', 'ano_mes']) {
     if (params[key]) return `${key}=${params[key]}`;
   }
-  for (const key of ['competencia', 'nu_comp', 'data_referencia', 'ano_referencia']) {
-    if (payload && typeof payload === 'object' && payload[key] !== undefined) return String(payload[key]);
+
+  const years = new Set();
+  for (const row of extractRecords(payload)) {
+    if (!row || typeof row !== 'object') continue;
+    const values = new Map(Object.entries(row).map(([key, value]) => [normalizeFieldName(key), value]));
+    for (const name of ['nu_ano', 'ano', 'ano_is', 'ano_referencia']) {
+      const value = values.get(normalizeFieldName(name));
+      if (value !== null && value !== undefined && /^\\d{4}$/.test(String(value).trim())) {
+        years.add(Number(String(value).trim()));
+        break;
+      }
+    }
   }
-  return resource.dataReference || 'Não informada pela fonte para esta consulta';
+
+  const orderedYears = [...years].sort((left, right) => left - right);
+  if (orderedYears.length === 1) return `Ano de notificação: ${orderedYears[0]}`;
+  if (orderedYears.length > 1) return `Anos de notificação: ${orderedYears[0]}–${orderedYears.at(-1)}`;
+  return 'Período não identificado nos registros retornados pela fonte';
 }
 
 function withoutTrailingSlashes(value) {
@@ -388,7 +403,7 @@ async function fetchScopedAnalytics({ resource, resourceId, schema, queryParams,
   const pageView = sanitizeRawRows(resource, firstRows, total);
   const pageParamsForMeta = new URLSearchParams(queryParams);
   const payload = {
-    source: { id: resourceId, label: resource.label, endpoint: resource.path, competence: sourceCompetence(resource, Object.fromEntries(queryParams), firstPageData), fetchedAt: new Date().toISOString(), referenceNote: resource.dataReference || null },
+    source: { id: resourceId, label: resource.label, endpoint: resource.path, competence: sourceCompetence(resource, Object.fromEntries(queryParams), { records: pageRows.flat() }), fetchedAt: new Date().toISOString(), referenceNote: resource.dataReference || null },
     fetchedAt: new Date().toISOString(),
     records: pageView.records,
     sourceRecordCount: pageView.sourceRecordCount ?? pageView.records.length,
