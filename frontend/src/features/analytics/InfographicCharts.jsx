@@ -11,7 +11,7 @@ const basisNames = {
   uf_notificacao: 'UF do município de notificação',
   estabelecimento: 'UF do estabelecimento',
   paciente: 'UF de residência do paciente',
-  municipio_informado: 'UF derivada do município informado',
+  municipio_informado: 'UF derivada do município de notificação',
   endereco_estabelecimento: 'UF do endereço do estabelecimento',
   mista: 'bases territoriais mistas'
 };
@@ -43,9 +43,8 @@ export default function InfographicCharts({
   const [selectedPeriods, setSelectedPeriods] = useState([]);
   const timeReason = dimensions?.time?.reason || 'A fonte não trouxe um campo temporal reconhecido.';
   const territoryReason = dimensions?.territory?.reason || 'A fonte não trouxe um campo territorial reconhecido.';
-  const categoryReason = compositionNotApplicable
-    ? 'Esta composição não se aplica à base selecionada.'
-    : dimensions?.composition?.reason || 'A fonte não trouxe categorias reconhecidas.';
+  const categoryReason = dimensions?.composition?.reason
+    || (compositionNotApplicable ? 'Esta composição não se aplica à base selecionada.' : 'A fonte não trouxe categorias reconhecidas.');
   const territoryOptions = [
     ...(byState.length ? [{ id: 'state', label: 'UF', items: byState }] : []),
     ...(byMunicipality.length ? [{ id: 'municipality', label: 'Município', items: byMunicipality }] : [])
