@@ -108,12 +108,14 @@ export function validateVisibleFilters(params, schema, resource) {
   if (['zika', 'chikungunya'].includes(resource) && params.nu_ano) {
     const yearParameter = schema?.parameters?.find(parameter => parameter.name === 'nu_ano');
     const minimum = Number(yearParameter?.minimum);
-    const maximum = Number(yearParameter?.maximum) || new Date().getFullYear();
+    const maximum = Number.isInteger(yearParameter?.maximum) ? Number(yearParameter.maximum) : new Date().getFullYear();
     const year = Number(params.nu_ano);
     if (!/^\d{4}$/.test(String(params.nu_ano)) || !Number.isInteger(year)
       || !Number.isInteger(minimum) || year < minimum || year > maximum) {
       const disease = resource === 'zika' ? 'Zika' : 'Chikungunya';
-      return `Para ${disease}, selecione um ano entre ${minimum} e ${maximum}.`;
+      return minimum === maximum
+        ? `Para ${disease}, o único ano disponível para filtro é ${minimum}.`
+        : `Para ${disease}, selecione um ano entre ${minimum} e ${maximum}.`;
     }
   }
   const dateField = (schema?.parameters || []).find(parameter => isDateParameter(parameter) && params[parameter.name]);
