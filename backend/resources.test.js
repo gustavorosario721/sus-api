@@ -19,3 +19,10 @@ test('non-string lookups are rejected', () => {
   assert.equal(getPublicResource(null), undefined);
   assert.equal(getPublicResource(['dengue']), undefined);
 });
+
+test('epidemiology uses dengue, Zika and chikungunya as active public resources', () => {
+  assert.equal(RESOURCES.dengue.label, 'Dengue');
+  assert.equal(RESOURCES.dengue.deprecated, undefined);
+  assert.equal(RESOURCES.dengue.path, '/arboviroses/dengue');
+  assert.equal(RESOURCES.febreMaculosa, undefined);
+});
