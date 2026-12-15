@@ -1,7 +1,7 @@
 export const RESOURCE_SECTIONS = {
   map: ['cnesEstablishments', 'ubs', 'hospitalsBeds'],
   network: ['ubs', 'cnesEstablishments', 'hospitalsBeds', 'cnesBeds', 'cnesEquipment'],
-  epidemiology: ['febreMaculosa', 'chikungunya', 'zika'],
+  epidemiology: ['dengue', 'chikungunya', 'zika'],
   vaccination: ['vaccination2025', 'vaccination2026']
 };
 
