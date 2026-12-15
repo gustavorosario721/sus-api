@@ -43,17 +43,10 @@ export const RESOURCES = {
     path: '/assistencia-a-saude/cnes-equipamentos', description: 'Equipamentos de saúde cadastrados por estabelecimento.'
   },
   dengue: {
-    label: 'Dengue (legado)', group: 'Arboviroses', profile: 'arbovirus', deprecated: true,
+    label: 'Dengue', group: 'Arboviroses', profile: 'arbovirus',
     path: '/arboviroses/dengue', safeQueryFields: ['id_municip'], yearFilterEnabled: false,
-    description: 'Fonte mantida para compatibilidade com consultas antigas; não integra mais a seleção principal de doenças.'
-  },
-  febreMaculosa: {
-    label: 'Febre maculosa e outras riquetsioses', group: 'Vigilância epidemiológica', profile: 'arbovirus',
-    path: '/vigilancia-e-meio-ambiente/sinan-febre-maculosa', safeQueryFields: ['sg_uf', 'id_municip'],
-    territoryBasis: 'municipio_notificacao', stateTerritoryBasis: 'residencia',
-    separateTerritorialDimensions: true,
-    description: 'Microdados do SINAN sobre notificações e investigações de casos suspeitos de febre maculosa e outras riquetsioses.',
-    dataReference: 'Ano da notificação (nu_ano). sg_uf representa UF de residência; id_municip representa município de notificação. As dimensões territoriais são agregadas separadamente.'
+    description: 'Registros de notificação de dengue agregados por ano e município da unidade notificadora. O endpoint DEMAS não oferece filtro anual nesta integração.',
+    dataReference: 'A série temporal usa o ano informado pela fonte (nu_ano), quando presente. O endpoint não recebe filtro nu_ano; id_municip identifica o município da unidade notificadora, não o município de residência.'
   },
   zika: {
     label: 'Zika', group: 'Arboviroses', profile: 'arbovirus',
