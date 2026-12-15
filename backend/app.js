@@ -165,7 +165,7 @@ app.get('/api/indicadores/dengue', async (req, res, next) => {
 
 app.get('/api/indicadores/epidemiologia', async (req, res, next) => {
   try {
-    const resource = String(req.query.resource || 'febreMaculosa');
+    const resource = String(req.query.resource || 'dengue');
     if (!epidemiologyIds.has(resource)) throw Object.assign(new Error('Selecione febre maculosa, Zika ou chikungunya.'), { status: 400 });
     const params = getQuery(req);
     delete params.resource;
