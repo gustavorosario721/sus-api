@@ -99,18 +99,18 @@ test('arbovirus notifications are aggregated and small groups suppressed', () =>
   assert.equal('cpf' in result.records[0], false);
 });
 
-test('febre maculosa SINAN records are aggregated safely with separate residence and notification territories', () => {
+test('Dengue records are aggregated by notifying municipality without exposing individual fields', () => {
   const rows = Array.from({ length: 6 }, () => ({
     nu_ano: 2025, id_municip: '2927408', sg_uf: 'BA',
     cs_sexo: 'F', nu_idade_n: 34, dt_notific: '2025-03-12', dt_obito: '2025-03-20',
     classi_fin: 'CONFIRMADO', criterio: 'LABORATORIAL', evolucao: 'CURA'
   }));
-  const result = sanitizePublicPayload(RESOURCES.febreMaculosa, { sinan_febre_maculosa: rows }, extract);
+  const result = sanitizePublicPayload(RESOURCES.dengue, { records: rows }, extract);
   assert.equal(result.records.length, 1);
   assert.equal(result.records[0].nu_ano, '2025');
   assert.equal(result.records[0].id_municip, '2927408');
-  assert.equal(result.records[0].sg_uf, null, 'residence UF must not be joined to notification municipality');
-  assert.equal(result.records[0].sg_uf_residencia, 'BA', 'residence UF is preserved as a separate map dimension');
+  assert.equal(result.records[0].sg_uf, 'BA');
+  assert.equal(result.records[0].base_territorial, 'municipio_informado');
   assert.equal(result.records[0].registros_na_pagina, 6);
   assert.deepEqual(result.analyticsAggregates.byState, [{ name: 'BA', value: 6 }]);
   for (const field of ['cs_sexo', 'nu_idade_n', 'dt_notific', 'dt_obito', 'classi_fin', 'criterio', 'evolucao']) {
@@ -118,7 +118,6 @@ test('febre maculosa SINAN records are aggregated safely with separate residence
   }
   assert.equal(result.privacy.minimumGroupSize, 5);
   assert.equal(result.privacy.aggregated, true);
-  assert.match(result.privacy.note, /UF de residência/);
 });
 test('vaccination output aggregates recognized doses and never exposes unapproved fields', () => {
   const payload = { records: Array.from({ length: 6 }, (_, index) => ({
@@ -418,9 +417,10 @@ test('Hospitais e Leitos analytics reads UF abbreviations, municipality names an
 });
 
 
-test('febre maculosa aceita filtro por sg_uf mesmo quando o Swagger não o declara', () => {
-  assert.equal(resolveResourceQueryParameter(RESOURCES.febreMaculosa, [], 'sg_uf')?.name, 'sg_uf');
-  assert.deepEqual(RESOURCES.febreMaculosa.safeQueryFields, ['sg_uf', 'id_municip']);
+test('Dengue allows only the municipality filter when Swagger omits safe fields', () => {
+  assert.equal(resolveResourceQueryParameter(RESOURCES.dengue, [], 'id_municip')?.name, 'id_municip');
+  assert.equal(resolveResourceQueryParameter(RESOURCES.dengue, [], 'sg_uf'), null);
+  assert.deepEqual(RESOURCES.dengue.safeQueryFields, ['id_municip']);
 });
 
 test('mapa epidemiológico usa UF de residência separadamente do município de notificação', () => {
