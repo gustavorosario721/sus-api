@@ -416,3 +416,28 @@
 }
 :root[data-theme="dark"] .geospatial-terrain-fallback { color: #fff4db; background: rgba(65, 43, 13, .97); border-color: #e2ae55; }
 :root[data-theme="dark"] .geospatial-terrain-fallback span { color: #ffe9bf; }
+
+/* O mapa de estabelecimentos usa altura própria; o painel acessível fica no fluxo abaixo. */
+.map-frame-immersive.map-frame-geospatial,
+.map-frame-immersive.map-frame-geospatial.map-frame-full {
+  height: auto;
+  min-height: 0;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.map-frame-geospatial .map-toolbar {
+  position: static;
+  width: fit-content;
+  max-width: 100%;
+  margin: 10px 0 0 auto;
+}
+.map-frame-geospatial .map-save-message,
+.map-frame-geospatial .map-floating-legend {
+  position: static;
+  max-width: 100%;
+  margin: 8px 0 0 auto;
+}
+.map-frame-geospatial .map-floating-legend { width: fit-content; }
