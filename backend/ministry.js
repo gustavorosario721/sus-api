@@ -28,7 +28,7 @@ const querySchema = z.record(z.string(), z.string()).superRefine((value, ctx) =>
 });
 const DEFAULT_SWAGGER = 'https://apidadosabertos.saude.gov.br/static/swagger.json';
 const DEFAULT_BASE = 'https://apidadosabertos.saude.gov.br';
-const CACHE_VERSION = 'v6-febre-maculosa';
+const CACHE_VERSION = 'v7-arboviroses';
 const SOURCE_HEALTH_RESOURCE_IDS = [
   'tiposUnidade', 'febreMaculosa', 'chikungunya', 'zika',
   'vaccination2025', 'vaccination2026', 'hospitalsBeds', 'cnesBeds', 'cnesEquipment'
