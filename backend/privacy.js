@@ -32,7 +32,7 @@ const FIELD_PROFILES = {
     'quantidade_existente', 'quantidade_em_uso'
   ]),
   unitTypes: profile(['codigo', 'codigo_tipo_unidade', 'descricao', 'descricao_tipo_unidade', 'nome', 'tipo_unidade']),
-  arbovirus: profile(['nu_ano', 'ano', 'ano_is', 'id_municip', 'id_municipio', 'co_ibge', 'codigo_municipio', 'cod_mun_lpi', 'municipio', 'nome_municipio', 'mun_lpi', 'sg_uf', 'uf', 'uf_lpi', 'sg_uf_residencia']),
+  arbovirus: profile(['nu_ano', 'ano', 'ano_is', 'id_municip', 'id_municipio', 'co_ibge', 'codigo_municipio', 'cod_mun_lpi', 'municipio', 'nome_municipio', 'mun_lpi', 'sg_uf_not', 'sg_uf_notificacao', 'sg_uf', 'uf', 'uf_lpi', 'sg_uf_residencia']),
   vaccination: profile([
     // Esquema agregado histórico do SI-PNI (até 2019).
     'nu_ano', 'ano', 'anomes', 'nu_comp', 'competencia', 'nu_mes', 'mes', 'municip', 'imuno', 'uf',
@@ -206,41 +206,72 @@ function aggregateArbovirus(rows, resource = {}) {
   const groups = new Map();
   const yearGroups = new Map();
   const stateGroups = new Map();
-  const territoryBasis = resource.territoryBasis || 'municipio_informado';
+  const territoryBases = new Set();
 
   for (const row of rows) {
     const year = valueFor(row, ['nu_ano', 'ano', 'ano_is']);
-    const municipality = valueFor(row, ['id_municip', 'id_municipio', 'co_ibge', 'codigo_municipio', 'cod_mun_lpi']);
+    const rawMunicipality = valueFor(row, ['id_municip', 'id_municipio', 'co_ibge', 'codigo_municipio', 'cod_mun_lpi']);
+    // ID_MUNICIP é um código municipal IBGE de 6 ou 7 dígitos. Valores fora
+    // desse formato não são publicados como se fossem municípios.
+    const derivedNotificationState = ufFromMunicipalityCode(rawMunicipality);
+    const municipality = derivedNotificationState ? rawMunicipality : null;
     const municipalityName = valueFor(row, ['mun_lpi', 'municipio', 'nome_municipio']);
-    const state = ufAbbreviation(valueFor(row, ['sg_uf', 'uf', 'uf_lpi'])) ?? (resource.separateTerritorialDimensions ? null : ufFromMunicipalityCode(municipality));
 
-    // A tabela publica somente grupos agregados; idade, sexo e datas individuais nunca são expostos.
-    // O endpoint de febre amarela usa o município do local provável de infecção.
-    const territoryKey = municipality || municipalityName || 'território não informado';
-    const key = [year || 'não informado', territoryKey, state || ''].join('|');
+    // SG_UF_NOT identifica a UF do município que notificou. SG_UF, por sua
+    // vez, é a UF de residência do paciente e não pode ser misturada à
+    // distribuição por município de notificação.
+    const explicitNotificationState = ufAbbreviation(valueFor(row, ['sg_uf_not', 'sg_uf_notificacao']));
+    const residenceState = ufAbbreviation(valueFor(row, ['sg_uf', 'sg_uf_residencia']));
+    const notificationState = explicitNotificationState || derivedNotificationState;
+    const state = resource.separateTerritorialDimensions
+      ? residenceState
+      : notificationState || residenceState;
+    const basis = resource.separateTerritorialDimensions
+      ? (residenceState ? 'paciente' : null)
+      : explicitNotificationState
+        ? 'uf_notificacao'
+        : derivedNotificationState
+          ? 'municipio_informado'
+          : residenceState ? 'paciente' : null;
+
+    // A tabela pública contém somente agregados. Campos clínicos, demográficos
+    // e datas individuais não são liberados. Sem código municipal válido, o
+    // agrupamento permanece no nível da UF quando esta estiver disponível.
+    const territoryKey = municipality || municipalityName || (state ? `UF:${state}` : 'território não informado');
+    const key = [year || 'não informado', territoryKey, state || '', basis || ''].join('|');
     const group = groups.get(key) || {
-      nu_ano: year, id_municip: municipality, municipio: municipalityName,
+      nu_ano: year,
+      id_municip: municipality,
+      municipio: municipalityName,
       sg_uf: resource.separateTerritorialDimensions ? null : state,
-      ...(resource.separateTerritorialDimensions ? { sg_uf_residencia: state } : {}),
-      base_territorial: territoryBasis, registros_na_pagina: 0
+      ...(residenceState ? { sg_uf_residencia: residenceState } : {}),
+      ...(resource.separateTerritorialDimensions && state ? { sg_uf_residencia: state } : {}),
+      base_territorial: basis,
+      registros_na_pagina: 0
     };
     group.registros_na_pagina += 1;
     groups.set(key, group);
 
     if (year) addMarginalGroup(yearGroups, year, year);
-    if (state) addMarginalGroup(stateGroups, state, state);
+    if (state) {
+      territoryBases.add(basis);
+      addMarginalGroup(stateGroups, JSON.stringify([state, basis]), state, null, basis);
+    }
   }
 
   const grouped = [...groups.values()];
   const visible = grouped.filter(row => row.registros_na_pagina >= MIN_AGGREGATE_COUNT);
+  const territoryBasis = territoryBases.size === 0
+    ? null
+    : territoryBases.size === 1 ? [...territoryBases][0] : 'mista';
   const analyticsAggregates = {
     byYear: marginalSeries(yearGroups, { limit: 100 }),
-    byState: marginalSeries(stateGroups, { limit: 27 }),
+    byState: marginalSeries(stateGroups, { limit: 27, includeBasis: territoryBases.size > 1 }),
     byCategory: [],
     byImmunobiological: [],
     totalMeasureInPage: rows.length,
     measureLabel: 'Registros de notificação no recorte',
-    territoryBasis: stateGroups.size ? (resource.stateTerritoryBasis || territoryBasis) : null,
+    territoryBasis,
     suppressedGroups: {
       territory: suppressedMarginalGroups(stateGroups),
       time: suppressedMarginalGroups(yearGroups),
@@ -256,7 +287,7 @@ function aggregateArbovirus(rows, resource = {}) {
       aggregated: true,
       minimumGroupSize: MIN_AGGREGATE_COUNT,
       suppressedGroups: grouped.length - visible.length,
-      note: resource.privacyNote || (resource.separateTerritorialDimensions ? 'A tabela agrega notificações por ano e município de notificação. A distribuição por UF usa separadamente a UF de residência informada pelo SINAN. Cada dimensão respeita o mínimo de cinco registros; a contagem não representa incidência nem total nacional.' : 'A tabela agrega notificações por ano e município. As distribuições por UF e ano são calculadas separadamente a partir das linhas recebidas, aplicando o mesmo limite mínimo de cinco registros em cada dimensão. A contagem não representa incidência nem total de casos.')
+      note: resource.privacyNote || 'Os registros são agregados por ano e município de notificação. A distribuição por UF prioriza SG_UF_NOT (UF de notificação) ou deriva a UF de um código IBGE municipal válido; SG_UF é residência e só é usada quando não há território de notificação reconhecível. Cada dimensão respeita o mínimo de cinco registros; a contagem não representa incidência nem total nacional.'
     },
     totalRecordsReported: null,
     sourceRecordCount: rows.length
