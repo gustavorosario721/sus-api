@@ -30,7 +30,7 @@ const DEFAULT_SWAGGER = 'https://apidadosabertos.saude.gov.br/static/swagger.jso
 const DEFAULT_BASE = 'https://apidadosabertos.saude.gov.br';
 const CACHE_VERSION = 'v7-arboviroses';
 const SOURCE_HEALTH_RESOURCE_IDS = [
-  'tiposUnidade', 'febreMaculosa', 'chikungunya', 'zika',
+  'tiposUnidade', 'dengue', 'chikungunya', 'zika',
   'vaccination2025', 'vaccination2026', 'hospitalsBeds', 'cnesBeds', 'cnesEquipment'
 ];
 let swaggerPromise;
