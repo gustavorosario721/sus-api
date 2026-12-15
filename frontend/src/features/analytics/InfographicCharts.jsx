@@ -23,7 +23,7 @@ function EmptyChart({ reason }) {
 function ChartNote({ measureLabel, sourceLabel, referencePeriod, geography }) {
   return <p className="infographic-chart-meta">
     Medida: {measureLabel}. Unidade conforme a fonte.{geography ? ` Território: ${geography}.` : ''}
-    {' '}Fonte: {sourceLabel || 'não informada'}. Referência: {referencePeriod || 'não informada'}.
+    {' '}Fonte: {sourceLabel || 'não informada'}. Período: {referencePeriod || 'não identificado nos registros retornados'}.
   </p>;
 }
 
@@ -123,7 +123,7 @@ export default function InfographicCharts({
           <XAxis dataKey="name" />
           <YAxis tickFormatter={formatNumber} />
           <Tooltip formatter={value => [formatNumber(value), measureLabel]} />
-          <Area type="monotone" dataKey="value" name={measureLabel} stroke="#177b94" strokeWidth={2.5} fill="url(#infographicTimeFill)" activeDot={{ r: 6, cursor: 'pointer' }} />
+          <Area type="monotone" dataKey="value" name={measureLabel} stroke="#177b94" strokeWidth={2.5} fill="url(#infographicTimeFill)" dot={{ r: 5, strokeWidth: 1.5, fill: "#177b94" }} activeDot={{ r: 7, cursor: 'pointer' }} />
         </AreaChart>
       </ResponsiveContainer> : <EmptyChart reason={timeReason} />}
     </article>
@@ -131,7 +131,7 @@ export default function InfographicCharts({
     <article className="infographic-chart-card">
       <div className="chart-title infographic-chart-heading">
         <div><span className="eyebrow">COMPARAÇÃO TERRITORIAL</span><h3>{territoryTitle}</h3></div>
-        {territoryOptions.length > 1 && <label className="infographic-chart-select"><span>Agrupar por</span>
+        {territoryOptions.length > 1 && <label className="infographic-chart-select"><span>Agrupar por:</span>
           <select value={activeTerritory?.id || 'state'} onChange={onTerritoryLevelChange} aria-label="Agrupar comparação territorial por">
             {territoryOptions.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
           </select>
