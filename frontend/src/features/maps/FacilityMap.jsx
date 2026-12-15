@@ -241,7 +241,7 @@ export default function FacilityMap({ rows, full = false, user, onOpenAuth, filt
         <span><b>{formatNumber(missingCoordinates)}</b><small>sem coordenadas</small></span>
       </div>
     </div>
-    <div ref={frameRef} className={`map-frame map-frame-immersive ${full ? 'map-frame-full' : ''}`}>
+    <div ref={frameRef} className={`map-frame map-frame-immersive ${!mapFailed ? 'map-frame-geospatial' : '' } ${full ? 'map-frame-full' : ''}`}>
       {!mapFailed
         ? <BrazilGeospatialMap
             statesGeojson={statesGeojson}
