@@ -48,7 +48,7 @@ O Swagger indica respostas JSON e/ou CSV conforme cada operação. O sistema uti
 
 ## Privacidade e agregação
 
-- As operações DEMAS de arboviroses são tratadas como fontes de notificação em nível de registro. O backend filtra por ano e id_municip, agrega e suprime grupos com menos de cinco registros. id_municip representa o município da unidade notificadora, não o município de residência do paciente. A UF derivada desse código também representa a unidade notificadora. Esses resultados não podem ser rotulados como distribuição por residência nem usados para incidência residencial. Se a consulta retornar somente grupos suprimidos, a interface informa isso e oferece refazer sem o filtro municipal.
+- As operações DEMAS de arboviroses são tratadas como fontes de notificação em nível de registro. O backend filtra por id_municip (quando informado), agrega e suprime grupos com menos de cinco registros. Para Dengue, o filtro anual está desativado; o ano só é usado na série temporal se vier no payload da fonte. id_municip representa o município da unidade notificadora, não o município de residência do paciente. A UF derivada desse código também representa a unidade notificadora. Esses resultados não podem ser rotulados como distribuição por residência nem usados para incidência residencial. Se a consulta retornar somente grupos suprimidos, a interface informa isso e oferece refazer sem o filtro municipal.
 - Não é devolvida contagem nacional exata a partir de microdados suprimidos.
 - Dados de vacinação passam por allowlist e agregação; o valor de doses só é emitido quando existe uma coluna quantitativa reconhecida no payload.
 - CSV usa apenas os registros sanitizados que já foram retornados à interface.
