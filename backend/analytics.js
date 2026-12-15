@@ -35,7 +35,7 @@ function yearOf(row) {
 // primeiros dígitos do código municipal (6 ou 7 dígitos).
 function stateOf(row) {
   // Percorre os campos de UF na ordem e usa o primeiro valor reconhecido (um valor inválido não encobre o seguinte).
-  for (const name of ['sg_uf', 'uf', 'uf_lpi', 'codigo_uf', 'uf_estabelecimento', 'uf_paciente', 'sg_uf_estabelecimento', 'sigla_uf_estabelecimento', 'unidade_da_federacao_onde_fica_o_hospital']) {
+  for (const name of ['sg_uf_not', 'sg_uf_notificacao', 'sg_uf', 'uf', 'uf_lpi', 'codigo_uf', 'uf_estabelecimento', 'uf_paciente', 'sg_uf_estabelecimento', 'sigla_uf_estabelecimento', 'unidade_da_federacao_onde_fica_o_hospital']) {
     const uf = ufAbbreviation(valueFor(row, [name]));
     if (uf) return uf;
   }
@@ -62,7 +62,7 @@ function dimensionStatus(resourceId, dimension, { hasValues, rowCount, sourceRec
   if (!dimensionApplies(resourceId, dimension)) {
     return {
       status: 'not_applicable',
-      reason: 'Esta base não possui dimensão de composição no perfil de privacidade deste painel. O recorte é apresentado por território e série temporal.'
+      reason: 'O endpoint público desta base entrega a série por ano e município de notificação, mas não disponibiliza uma variável de categoria neste recorte. A composição não é calculada para evitar inferir dados que a fonte não fornece.'
     };
   }
   if (hasValues) return { status: 'available', reason: null };
