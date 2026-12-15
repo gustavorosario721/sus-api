@@ -31,6 +31,7 @@ import { classifyUpstreamError, normalizeResourceParameters, resolveResourceQuer
 import { sanitizePublicPayload, normalizeFieldName } from './privacy.js';
 import { buildAnalytics, toGeoPoints } from './analytics.js';
 import { RESOURCES } from './resources.js';
+import { validateParameter } from './validation.js';
 import { aggregateTerritorialTotals } from '../frontend/src/geo3d/territorialData.js';
 
 const extract = extractRecords;
@@ -310,14 +311,21 @@ test('Dengue omits nu_ano even when Swagger publishes the filter', () => {
   assert.equal(resolveResourceQueryParameter(RESOURCES.dengue, normalized, 'campo_arbitrario'), null);
 });
 
-test('Zika and Chikungunya schemas enforce their historical start years', () => {
+test('Zika and Chikungunya schemas enforce their historical year ranges and reject recent years', () => {
   const documentedYear = { name: 'nu_ano', in: 'query', type: 'string', minimum: 1900, maximum: 9999 };
-  const zika = normalizeResourceParameters(RESOURCES.zika, [documentedYear], 2026);
-  const chikungunya = normalizeResourceParameters(RESOURCES.chikungunya, [], 2026);
-  assert.equal(zika.find(parameter => parameter.name === 'nu_ano').minimum, 2015);
-  assert.equal(zika.find(parameter => parameter.name === 'nu_ano').maximum, 2026);
-  assert.equal(chikungunya.find(parameter => parameter.name === 'nu_ano').minimum, 2014);
-  assert.equal(chikungunya.find(parameter => parameter.name === 'nu_ano').maximum, 2026);
+  const zika = normalizeResourceParameters(RESOURCES.zika, [documentedYear], 2026)
+    .find(parameter => parameter.name === 'nu_ano');
+  const chikungunya = normalizeResourceParameters(RESOURCES.chikungunya, [], 2026)
+    .find(parameter => parameter.name === 'nu_ano');
+
+  assert.equal(zika.minimum, 2015);
+  assert.equal(zika.maximum, 2015);
+  assert.equal(chikungunya.minimum, 2014);
+  assert.equal(chikungunya.maximum, 2014);
+  assert.equal(validateParameter('2015', zika), '2015');
+  assert.equal(validateParameter('2014', chikungunya), '2014');
+  assert.throws(() => validateParameter('2020', zika), /igual ou menor que 2015/);
+  assert.throws(() => validateParameter('2025', chikungunya), /igual ou menor que 2014/);
 });
 
 test('SI-PNI microdata is grouped by vaccination date and facility territory without exposing patient data', () => {
