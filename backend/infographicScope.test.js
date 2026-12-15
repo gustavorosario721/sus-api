@@ -6,7 +6,7 @@ import { buildScopedAnalytics } from './scopedAnalytics.js';
 import { RESOURCES } from './resources.js';
 
 // Offline: the transport is a fake. No DEMAS endpoint is contacted. The Swagger fixture
-// covers the legacy dengue pagination fixture and the active febre maculosa SINAN operation.
+// covers the active dengue and Zika arbovirus operations.
 const SWAGGER = {
   info: { version: 'test-fixture' },
   paths: {
@@ -213,7 +213,7 @@ test('source health checks report each dataset and never return global online fo
         }
         if (path.endsWith('/cnes/tipounidades')) return { status: 200, data: [{ codigo: 1 }] };
         if (path.endsWith('/vacinacao/doses-aplicadas-pni-2026')) return { status: 200, data: [] };
-        if (path.endsWith('/vigilancia-e-meio-ambiente/sinan-febre-maculosa') || path.endsWith('/arboviroses/zikavirus')) {
+        if (path.endsWith('/arboviroses/dengue') || path.endsWith('/arboviroses/zikavirus')) {
           return { status: 200, data: [{ nu_ano: 2025, id_municip: '2927408' }] };
         }
         if (path.endsWith('/assistencia-a-saude/cnes-leitos')
@@ -229,8 +229,8 @@ test('source health checks report each dataset and never return global online fo
     assert.equal(result.application, 'online');
     assert.equal(result.swagger, 'online');
     assert.equal(result.api, 'degraded');
-    assert.equal(byId.get('febreMaculosa').status, 'online');
-    assert.equal(byId.has('dengue'), false);
+    assert.equal(byId.get('dengue').status, 'online');
+    assert.equal(byId.has('febreMaculosa'), false);
     assert.equal(byId.get('chikungunya').status, 'timeout');
     assert.equal(byId.get('vaccination2025').status, 'invalid_response');
     assert.equal(byId.get('vaccination2026').status, 'online');
