@@ -57,7 +57,7 @@ export function AnalyticsPage() {
     uf_notificacao: 'UF do município de notificação',
     estabelecimento: 'UF do estabelecimento de aplicação',
     paciente: 'UF de residência do paciente',
-    municipio_informado: 'UF derivada do município informado',
+    municipio_informado: 'UF derivada do município de notificação (ID_MUNICIP)',
     endereco_estabelecimento: 'UF do endereço do estabelecimento',
     mista: 'Bases territoriais mistas (ver tabela)'
   };
