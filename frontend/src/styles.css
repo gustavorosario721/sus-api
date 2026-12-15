@@ -868,7 +868,8 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 .infographic-result-context>p { margin: 0; color: #a86419; font-size: 9px; line-height: 1.5; }
 .infographic-chart-meta { margin: 5px 0 9px; color: var(--muted); font-size: 8px; line-height: 1.5; }
 .infographic-chart-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; }
-.infographic-chart-select { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--muted); font-size: 8px; font-weight: 700; white-space: nowrap; }
+.infographic-chart-select { display: flex; align-items: center; gap: 8px; min-width: 0; margin-left: auto; color: var(--muted); font-size: 8px; font-weight: 700; white-space: nowrap; }
+.infographic-chart-select select { width: 128px; min-width: 128px; }
 .infographic-comparison-field { display: grid; gap: 5px; color: var(--muted); font-size: 8px; font-weight: 700; }
 .infographic-chart-select select,.infographic-comparison-field select { min-width: 110px; max-width: 100%; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; color: var(--text); background: var(--glass-surface); font: inherit; }
 .infographic-comparisons { grid-column: 1 / -1; display: grid; gap: 12px; }
