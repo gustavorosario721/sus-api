@@ -311,7 +311,7 @@ test('Dengue omits nu_ano even when Swagger publishes the filter', () => {
   assert.equal(resolveResourceQueryParameter(RESOURCES.dengue, normalized, 'campo_arbitrario'), null);
 });
 
-test('Zika and Chikungunya schemas enforce their historical year ranges and reject recent years', () => {
+test('Zika and Chikungunya keep year filters across their historical series through the current year', () => {
   const documentedYear = { name: 'nu_ano', in: 'query', type: 'string', minimum: 1900, maximum: 9999 };
   const zika = normalizeResourceParameters(RESOURCES.zika, [documentedYear], 2026)
     .find(parameter => parameter.name === 'nu_ano');
@@ -319,13 +319,15 @@ test('Zika and Chikungunya schemas enforce their historical year ranges and reje
     .find(parameter => parameter.name === 'nu_ano');
 
   assert.equal(zika.minimum, 2015);
-  assert.equal(zika.maximum, 2015);
+  assert.equal(zika.maximum, 2026);
   assert.equal(chikungunya.minimum, 2014);
-  assert.equal(chikungunya.maximum, 2014);
+  assert.equal(chikungunya.maximum, 2026);
   assert.equal(validateParameter('2015', zika), '2015');
+  assert.equal(validateParameter('2020', zika), '2020');
   assert.equal(validateParameter('2014', chikungunya), '2014');
-  assert.throws(() => validateParameter('2020', zika), /igual ou menor que 2015/);
-  assert.throws(() => validateParameter('2025', chikungunya), /igual ou menor que 2014/);
+  assert.equal(validateParameter('2025', chikungunya), '2025');
+  assert.throws(() => validateParameter('2014', zika), /igual ou maior que 2015/);
+  assert.throws(() => validateParameter('2013', chikungunya), /igual ou maior que 2014/);
 });
 
 test('SI-PNI microdata is grouped by vaccination date and facility territory without exposing patient data', () => {
