@@ -8,3 +8,5 @@ export {
   IBGE_LOCALITIES_API, IBGE_CROSSWALK_SOURCE, IBGE_CROSSWALK_VERSION
 } from './municipalityCrosswalk.js';
 export { createSupabaseSyncPlan, executeSupabaseSyncPlan } from './collectorContract.js';
+export { getEpidemiologicalWeek, resolveEpidemiologicalPeriod } from './epidemiologicalCalendar.js';
+export { runSinanDryRun, simulateSupabaseSyncPlan, DEFAULT_SINAN_RESOURCES } from './dryRunCollector.js';

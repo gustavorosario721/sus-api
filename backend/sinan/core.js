@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { UF_BY_CODE, ufAbbreviation } from '../../shared/geo.js';
 import { resolveSinanMunicipalityCode } from './municipalityCrosswalk.js';
+import { resolveEpidemiologicalPeriod } from './epidemiologicalCalendar.js';
 
 export const SINAN_MIN_GROUP_SIZE = 5;
 const text = value => value === null || value === undefined ? '' : String(value).trim();
@@ -8,32 +9,6 @@ const text = value => value === null || value === undefined ? '' : String(value)
 function validYear(value) {
   const valueText = text(value);
   return /^\d{4}$/.test(valueText) && Number(valueText) >= 1900 && Number(valueText) <= 2100 ? valueText : null;
-}
-function notificationDateYear(value) {
-  if (value instanceof Date) {
-    return Number.isNaN(value.getTime()) ? null : value.getUTCFullYear();
-  }
-  if (typeof value === 'number' && Number.isFinite(value) && Number.isInteger(value)) {
-    const date = new Date(value * 86400000);
-    return Number.isNaN(date.getTime()) ? null : date.getUTCFullYear();
-  }
-  if (typeof value === 'bigint' && Number.isSafeInteger(Number(value))) {
-    const date = new Date(Number(value) * 86400000);
-    return Number.isNaN(date.getTime()) ? null : date.getUTCFullYear();
-  }
-  if (typeof value === 'string' && /^\\d{4}-\\d{2}-\\d{2}(?:T.*)?$/.test(value)) {
-    const date = new Date(value.length === 10 ? `${value}T00:00:00Z` : value);
-    if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value.slice(0, 10)) return null;
-    return date.getUTCFullYear();
-  }
-  return null;
-}
-
-function validEpiWeek(value, year) {
-  const valueText = text(value);
-  if (!/^\d{6}$/.test(valueText) || valueText.slice(0, 4) !== year) return null;
-  const week = Number(valueText.slice(4, 6));
-  return week >= 1 && week <= 53 ? `${year}-W${String(week).padStart(2, '0')}` : null;
 }
 function eligible(row, config) {
   if (text(row.TP_NOT) !== '2') return 'notification_type';
@@ -69,25 +44,31 @@ export function createSinanAccumulator(config, options = {}) {
   const municipalityResolution = Object.create(null);
   const rejectedClassificationValues = Object.create(null);
   const rejectedCriterionValues = Object.create(null);
+  const classificationBreakdown = { excluded: 0, uninterpreted: 0, missingOrZero: 0 };
+  const criterionBreakdown = { underInvestigation: 0, unknown: 0, missingOrZero: 0 };
+  const missingFieldCounts = Object.create(null);
+  const monitoredFields = ['TP_NOT', 'ID_AGRAVO', 'DT_NOTIFIC', 'NU_ANO', 'SEM_NOT', 'CLASSI_FIN', 'CRITERIO', 'SG_UF', 'ID_MN_RESI'];
   const unresolvedMunicipalityCodes = new Map();
   let rowsSeen = 0;
   let acceptedRows = 0;
   let stateFallbackRows = 0;
   const rowsByTerritoryLevel = { municipality: 0, state: 0 };
 
-  function addGroup({ year, period, territoryLevel, territoryCode, sourceMunicipalityCode, municipalityResolutionStatus }) {
+  function addGroup({ year, period, territoryLevel, territoryCode, sourceMunicipalityCode, municipalityResolutionStatus, sourceSemNot, notificationCivilYear }) {
     const key = [year, period, territoryLevel, territoryCode].join('|');
     const group = groups.get(key) || {
       year, period, territoryLevel, territoryCode, count: 0,
-      sourceMunicipalityCodes: new Set(), unresolvedSourceCodes: new Map()
+      sourceMunicipalityCodes: new Set(), unresolvedSourceCodes: new Map(), notificationCivilYears: new Set(), sourceSemNot
     };
     group.count += 1;
+    if (notificationCivilYear) group.notificationCivilYears.add(notificationCivilYear);
     if (territoryLevel === 'municipality' && sourceMunicipalityCode) {
       group.sourceMunicipalityCodes.add(sourceMunicipalityCode);
     }
-    if (territoryLevel === 'state' && sourceMunicipalityCode
-      && municipalityResolutionStatus !== 'matched' && /^\d{6}$/.test(sourceMunicipalityCode)) {
-      const codeKey = `${municipalityResolutionStatus}:${sourceMunicipalityCode}`;
+    if (territoryLevel === 'state' && municipalityResolutionStatus
+      && municipalityResolutionStatus !== 'matched') {
+      const unresolvedCode = sourceMunicipalityCode || '(missing)';
+      const codeKey = `${municipalityResolutionStatus}:${unresolvedCode}`;
       group.unresolvedSourceCodes.set(codeKey, (group.unresolvedSourceCodes.get(codeKey) || 0) + 1);
     }
     groups.set(key, group);
@@ -95,41 +76,46 @@ export function createSinanAccumulator(config, options = {}) {
 
   function consume(row) {
     rowsSeen += 1;
+    for (const field of monitoredFields) {
+      if (!text(row[field])) missingFieldCounts[field] = (missingFieldCounts[field] || 0) + 1;
+    }
     const reason = eligible(row, config);
     if (reason) {
       rejected[reason] = (rejected[reason] || 0) + 1;
       if (reason === 'classification') {
-        const value = text(row.CLASSI_FIN) || '(blank)';
+        const rawValue = text(row.CLASSI_FIN);
+        const value = rawValue || '(blank)';
         rejectedClassificationValues[value] = (rejectedClassificationValues[value] || 0) + 1;
+        if (!rawValue || rawValue === '0') classificationBreakdown.missingOrZero += 1;
+        else if (config.excludedClassifications?.has(value)) classificationBreakdown.excluded += 1;
+        else classificationBreakdown.uninterpreted += 1;
       }
       if (reason === 'criterion') {
-        const value = text(row.CRITERIO) || '(blank)';
+        const rawValue = text(row.CRITERIO);
+        const value = rawValue || '(blank)';
         rejectedCriterionValues[value] = (rejectedCriterionValues[value] || 0) + 1;
+        if (!rawValue || rawValue === '0') criterionBreakdown.missingOrZero += 1;
+        else if (value === '3') criterionBreakdown.underInvestigation += 1;
+        else criterionBreakdown.unknown += 1;
       }
       return;
     }
-    const year = validYear(row.NU_ANO);
-    const period = year && validEpiWeek(row.SEM_NOT, year);
-    const hasNotificationDate = row.DT_NOTIFIC !== null && row.DT_NOTIFIC !== undefined && text(row.DT_NOTIFIC) !== '';
-    const notificationYear = hasNotificationDate ? notificationDateYear(row.DT_NOTIFIC) : null;
-    if (!hasNotificationDate && !options.allowMissingNotificationDate) {
-      rejected.notification_date = (rejected.notification_date || 0) + 1;
+    const temporal = resolveEpidemiologicalPeriod(
+      row.DT_NOTIFIC, row.NU_ANO, row.SEM_NOT,
+      { allowMissingDate: options.allowMissingNotificationDate === true }
+    );
+    if (!temporal.ok) {
+      rejected[temporal.reason] = (rejected[temporal.reason] || 0) + 1;
       return;
     }
-    if (hasNotificationDate && notificationYear === null) {
-      rejected.notification_date = (rejected.notification_date || 0) + 1;
-      return;
-    }
-    if (!year || !period || (notificationYear !== null && notificationYear !== Number(year))) {
-      rejected.temporal = (rejected.temporal || 0) + 1;
-      return;
-    }
+    const { year, period, sourceSemNot, notificationCivilYear } = temporal;
 
     const territory = normalizedTerritory(row, options.crosswalk);
     municipalityResolution[territory.municipalityResolution] =
       (municipalityResolution[territory.municipalityResolution] || 0) + 1;
-    if (territory.municipalityResolution !== 'matched' && territory.sourceMunicipalityCode) {
-      const key = `${territory.municipalityResolution}:${territory.sourceMunicipalityCode}`;
+    if (territory.municipalityResolution !== 'matched') {
+      const unresolvedCode = territory.sourceMunicipalityCode || '(missing)';
+      const key = `${territory.municipalityResolution}:${unresolvedCode}`;
       unresolvedMunicipalityCodes.set(key, (unresolvedMunicipalityCodes.get(key) || 0) + 1);
     }
     if (!territory.municipality && territory.state) stateFallbackRows += 1;
@@ -143,12 +129,12 @@ export function createSinanAccumulator(config, options = {}) {
     if (territory.state) rowsByTerritoryLevel.state += 1;
     if (territory.municipality) addGroup({
       year, period, territoryLevel: 'municipality', territoryCode: territory.municipality,
-      sourceMunicipalityCode: territory.sourceMunicipalityCode
+      sourceMunicipalityCode: territory.sourceMunicipalityCode, sourceSemNot, notificationCivilYear
     });
     if (territory.state) addGroup({
       year, period, territoryLevel: 'state', territoryCode: territory.state,
       sourceMunicipalityCode: territory.sourceMunicipalityCode,
-      municipalityResolutionStatus: territory.municipalityResolution
+      municipalityResolutionStatus: territory.municipalityResolution, sourceSemNot, notificationCivilYear
     });
   }
 
@@ -193,6 +179,8 @@ export function createSinanAccumulator(config, options = {}) {
           classification_scope: config.classificationScope || 'confirmed_final_classification',
           period_type: 'epidemiological_week',
           period_basis: 'notification',
+          source_sem_not: group.sourceSemNot,
+          notification_civil_years: [...group.notificationCivilYears].sort().join(','),
           territory_code_system: isMunicipality ? 'IBGE_7_DIGIT' : 'IBGE_UF_2_DIGIT'
         },
         measures: { cases: group.count, notifications: group.count },
@@ -233,7 +221,10 @@ export function createSinanAccumulator(config, options = {}) {
       rejectedRecordCount: rowsSeen - acceptedRows,
       rejectedByReason: { ...rejected },
       rejectedClassificationValues: { ...rejectedClassificationValues },
+      classificationBreakdown: { ...classificationBreakdown },
       rejectedCriterionValues: { ...rejectedCriterionValues },
+      criterionBreakdown: { ...criterionBreakdown },
+      missingFieldCounts: { ...missingFieldCounts },
       municipalityResolution: { ...municipalityResolution },
       unresolvedMunicipalityCodes: [...unresolvedMunicipalityCodes.entries()].map(([key, recordCount]) => {
         const separator = key.indexOf(':');

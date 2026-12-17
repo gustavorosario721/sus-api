@@ -3,6 +3,7 @@ import { readParquetZip } from '../parquet.js';
 export const CHIKUNGUNYA_CONFIG = Object.freeze({
   datasetKey: 'chikungunya', agravos: new Set(['A920']),
   classifications: new Set(['13']),
+  excludedClassifications: new Set(['5']),
   criteria: new Set(['1', '2']),
   classificationScope: 'confirmed_final_classification',
   excludeDuplicates: true,

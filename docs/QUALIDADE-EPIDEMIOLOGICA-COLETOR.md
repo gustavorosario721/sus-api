@@ -3,10 +3,10 @@
 ## Estado da revisão
 
 - Repositório: `gustavorosario721/sus-api`, branch `main`.
-- Base auditada: `52a437a9234670c5f837f21dbf94041e686641b5` (implementação principal `90708263dde4d65b8091913051109f96e56fc40a`).
+- Commit-base desta etapa: `7005db8c343c05e5d3aea9d8b82114b8aacbbdc3`.
 - A revisão não ativa chamadas reais ao Supabase e não lê variáveis de ambiente.
 - DEMAS continua como fonte padrão e fallback; `backend/app.js`, interface e gateway não fazem parte desta mudança.
-- A camada de integração é apenas um contrato injetável; nenhum RPC real foi executado.
+- A camada de integração mantém o contrato RPC injetável; nenhum RPC real foi executado. O comando `npm run dry-run:sinan` simula a publicação completa sem credenciais ou escritas.
 
 ## Campos SINAN e semântica epidemiológica
 
@@ -17,13 +17,13 @@
 | Classificação final | `CLASSI_FIN` | Dengue `10/11/12`; Chikungunya `13`; Zika `1` (confirmado na ficha SINAN Net). |
 | Critério | `CRITERIO` | Dengue/Chikungunya: `1` laboratório e `2` clínico-epidemiológico; `3` em investigação e não entra na contagem confirmada. Zika: a ficha de conclusão define `1/2`; outros valores ficam fora. |
 | Duplicidade | `NDUPLIC_N` | `2` é duplicidade e não conta; `1` não é duplicidade e permanece. |
-| Data de notificação | `DT_NOTIFIC` | Deve ser uma data válida; o ano precisa coincidir com `NU_ANO`. |
-| Ano de notificação | `NU_ANO` | Ano derivado pelo SINAN da data de notificação. |
-| Semana de notificação | `SEM_NOT` | Semana epidemiológica da notificação, formato `AAAASS`; deve ter o mesmo ano de `NU_ANO` e semana entre 1 e 53. |
+| Data de notificação | `DT_NOTIFIC` | Deve ser uma data válida; é a referência para conferir o ano civil e a semana epidemiológica. |
+| Ano de notificação | `NU_ANO` | Ano civil derivado pelo SINAN de `DT_NOTIFIC`. |
+| Semana de notificação | `SEM_NOT` | Ano e semana epidemiológicos, formato `AAAASS`; deve corresponder ao calendário oficial de `DT_NOTIFIC` e pode ter ano diferente de `NU_ANO`. |
 | UF de residência | `SG_UF` | Código IBGE de UF; não usar UF de notificação. |
 | Município de residência | `ID_MN_RESI` | Código SINAN de seis dígitos; exige crosswalk exato antes de gerar território municipal. |
 
-O dicionário SINAN Online de Dengue descreve `DT_NOTIFIC` como data de preenchimento da ficha, `SEM_NOT` como semana epidemiológica da notificação preenchida a partir dessa data e `NU_ANO` como ano da notificação. O mesmo dicionário distingue `DT_SIN_PRI` (início dos sintomas) e `DT_ENCERRA` (encerramento). O adaptador lê `DT_NOTIFIC`, rejeita datas ausentes/inválidas e exige que seu ano coincida com `NU_ANO`; também exige que `SEM_NOT` tenha formato válido e o mesmo ano. Não recalcula o número da semana a partir da data porque o algoritmo/calendário epidemiológico oficial específico não foi incorporado. `DT_SIN_PRI` e `DT_ENCERRA` não são lidos nem usados como período de referência.
+O dicionário SINAN Online de Dengue descreve `DT_NOTIFIC` como data de preenchimento da ficha, `SEM_NOT` como semana epidemiológica da notificação preenchida a partir dessa data e `NU_ANO` como ano da notificação. O mesmo dicionário distingue `DT_SIN_PRI` (início dos sintomas) e `DT_ENCERRA` (encerramento). O adaptador lê `DT_NOTIFIC`, rejeita datas ausentes/inválidas e valida se a data pertence ao intervalo oficial domingo–sábado codificado em `SEM_NOT`. `NU_ANO` deve coincidir com o ano civil de `DT_NOTIFIC`; o prefixo de `SEM_NOT` é o ano epidemiológico e pode ser diferente. A regra oficial e os limites de 2024–2026 estão em `docs/CALENDARIO-EPIDEMIOLOGICO-SINAN.md`. O número da semana é conferido contra a convenção do calendário oficial SINAN; não é presumido quando a data ou o ano/semana estiver ausente. `DT_SIN_PRI` e `DT_ENCERRA` não são lidos nem usados como período de referência.
 
 A implementação não calcula a definição ampla de “caso provável”. Dengue e Chikungunya usam classificações finais 10/11/12 e 13, com `CRITERIO=1/2`; `CRITERIO=3` significa “em investigação” e é rejeitado. Zika usa `CLASSI_FIN=1` como confirmado, conforme a Ficha de Notificação/Conclusão vinculada à página oficial de Zika; o código 2 é descartado.
 
@@ -89,3 +89,35 @@ A função `executeSupabaseSyncPlan` recebe um transporte RPC injetado. Os teste
 - `DT_NOTIFIC` é validada e seu ano é comparado com `NU_ANO`; a semana `SEM_NOT` é validada sintaticamente e pelo ano, mas seu número não é recalculado a partir da data. `DT_SIN_PRI` e `DT_ENCERRA` não são lidas.
 - Os dados agregados não devem ser apresentados como incidência nem como série de casos prováveis.
 - A integração com Supabase continua desativada: nenhuma escrita, credencial ou permissão foi alterada.
+
+
+## Coletor em modo dry-run
+
+O módulo `backend/sinan/dryRunCollector.js` executa a extração dos cinco ZIPs oficiais (ou arquivos sintéticos locais nos testes), leitura Parquet, adaptadores, agregação, validação temporal, supressão, criação do plano de lotes e simulação de begin/append/validate/publish. A simulação usa um ledger em memória para provar replay idempotente e incremento de versão por dataset; replay de uma sincronização antiga não regride a versão atual. O ledger não é armazenamento persistente.
+
+Comando: `npm run dry-run:sinan`.
+
+A saída contém contagens e motivos de rejeição, reconciliação e estado simulado, sem linhas individuais ou PII. O resultado declara `supabaseWritesEnabled=false` e `realRpcInvocations=0`. Nenhuma variável de ambiente ou credencial Supabase é lida. A integração RPC real permanece separada e não é chamada pelo dry-run.
+
+
+## Classificações e completude de campos
+
+A saída agora distingue:
+- `classificationBreakdown.excluded`: códigos de descarte documentados (Dengue/Chikungunya: `CLASSI_FIN=5`; Zika: `CLASSI_FIN=2`);
+- `classificationBreakdown.uninterpreted`: códigos não documentados para o agravo/período, incluindo `CLASSI_FIN=8`;
+- `classificationBreakdown.missingOrZero`: classificação ausente ou código zero;
+- `criterionBreakdown.underInvestigation`: `CRITERIO=3`, mantido fora dos agregados confirmados;
+- `criterionBreakdown.missingOrZero` e `unknown`: critério ausente/zero ou não documentado;
+- `missingFieldCounts`: contagem de campos vazios observados em todas as linhas, antes do primeiro motivo de rejeição.
+
+Esses diagnósticos não ampliam os conjuntos de classificações aceitas. A classificação 8 de Zika continua não interpretada: a página específica do agravo direciona ao dicionário geral SINAN Net, mas não apresenta uma regra específica de Zika que atribua significado ao código 8. O dicionário geral enumera códigos 8 como inconclusivos para outros agravos e descreve a atribuição após prazo de investigação; isso não prova que a mesma regra seja válida para Zika. Portanto, o adaptador Zika aceita somente classificação final 1 e não contabiliza 8 como caso confirmado.
+
+Referências oficiais:
+- [Dengue/Chikungunya — Dicionário de dados SINAN Online](https://portalsinan.saude.gov.br/images/documentos/Agravos/Dengue/DIC_DADOS_ONLINE.pdf)
+- [Zika — página oficial e instrumentos de registro](https://portalsinan.saude.gov.br/zika)
+- [SINAN Net — Dicionário de dados, versão 5.0](https://portalsinan.saude.gov.br/images/documentos/Agravos/NINDIV/DIC_DADOS_NET_Not_Individual_rev.pdf)
+- [Ficha de Notificação/Conclusão SINAN](https://portalsinan.saude.gov.br/images/documentos/Agravos/NINDIV/Ficha_conclusao_v5.pdf)
+
+## Limite da evidência dos arquivos oficiais
+
+As contagens por arquivo devem ser produzidas novamente pelo comando `npm run verify:sinan` ou `npm run dry-run:sinan` depois de cada alteração do adaptador. A tabela do relatório da etapa anterior é evidência da execução `e7480eb`, não substitui a nova execução com o calendário corrigido.

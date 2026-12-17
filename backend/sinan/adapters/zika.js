@@ -3,6 +3,7 @@ import { readParquetZip } from '../parquet.js';
 export const ZIKA_CONFIG = Object.freeze({
   datasetKey: 'zika', agravos: new Set(['A928']),
   classifications: new Set(['1']),
+  excludedClassifications: new Set(['2']),
   criteria: new Set(['1', '2']),
   classificationScope: 'confirmed_final_classification',
   excludeDuplicates: true,

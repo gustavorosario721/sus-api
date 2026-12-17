@@ -3,6 +3,7 @@ import { readParquetZip } from '../parquet.js';
 export const DENGUE_CONFIG = Object.freeze({
   datasetKey: 'dengue', agravos: new Set(['A90']),
   classifications: new Set(['10', '11', '12']),
+  excludedClassifications: new Set(['5']),
   criteria: new Set(['1', '2']),
   classificationScope: 'confirmed_final_classification',
   excludeDuplicates: true,
