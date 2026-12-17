@@ -31,6 +31,6 @@ O dicionário SINAN Net descreve `SEM_NOT` como semana epidemiológica preenchid
 - divergência entre a data e a semana informada;
 - valores Parquet `date32[day]` e datas ISO.
 
-O período publicado usa o ano epidemiológico codificado em `SEM_NOT`; `NU_ANO` é preservado apenas como conferência do ano civil de `DT_NOTIFIC`. A regra cobre os anos de 2024 a 2026 necessários aos cinco arquivos suportados e calcula limites adjacentes para validar transições. Novas séries devem ter o calendário oficial correspondente verificado antes de ampliar o conjunto de dados.
+O período publicado usa o ano epidemiológico codificado em `SEM_NOT`; as dimensões agregadas preservam o `SEM_NOT` original e o conjunto dos anos civis `NU_ANO` observados naquela semana. Isso mantém rastreabilidade quando uma mesma semana epidemiológica contém notificações dos dois anos civis. A regra cobre os anos de 2024 a 2026 necessários aos cinco arquivos suportados e calcula limites adjacentes para validar transições. Novas séries devem ter o calendário oficial correspondente verificado antes de ampliar o conjunto de dados.
 
 Validação automatizada desta etapa: `npm run build` e `npm run dry-run:sinan` em runner GitHub Actions; o fluxo de simulação não acessa RPC nem credenciais Supabase.
