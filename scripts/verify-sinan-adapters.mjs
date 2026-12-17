@@ -82,6 +82,8 @@ try {
       unresolvedMunicipalityRecordCount: result.unresolvedMunicipalityRecordCount,
       stateFallbackRecordCount: result.stateFallbackRecordCount,
       suppressedGroups: result.suppressedGroups,
+      suppressedGroupsByYear: result.suppressedGroupsByYear,
+      suppressedCasesByTerritoryLevelByYear: result.suppressedCasesByTerritoryLevelByYear,
       aggregateCountsByTerritoryLevel: result.aggregateCountsByTerritoryLevel,
       rowsByTerritoryLevel: result.rowsByTerritoryLevel,
       aggregateCasesByTerritoryLevel: result.aggregateCasesByTerritoryLevel,
