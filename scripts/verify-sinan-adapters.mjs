@@ -131,8 +131,18 @@ try {
           changedGroupsSameKey: changed,
           onlyInFirst: [...mapA.keys()].filter(key => !mapB.has(key)).length,
           onlyInSecond: [...mapB.keys()].filter(key => !mapA.has(key)).length,
-          firstCases: [...mapA.values()].reduce((sum, record) => sum + Number(record.measures?.cases || 0), 0),
-          secondCases: [...mapB.values()].reduce((sum, record) => sum + Number(record.measures?.cases || 0), 0)
+          firstCasesByTerritoryLevel: {
+            municipality: [...mapA.values()].filter(record => record.territory_level === 'municipality')
+              .reduce((sum, record) => sum + Number(record.measures?.cases || 0), 0),
+            state: [...mapA.values()].filter(record => record.territory_level === 'state')
+              .reduce((sum, record) => sum + Number(record.measures?.cases || 0), 0)
+          },
+          secondCasesByTerritoryLevel: {
+            municipality: [...mapB.values()].filter(record => record.territory_level === 'municipality')
+              .reduce((sum, record) => sum + Number(record.measures?.cases || 0), 0),
+            state: [...mapB.values()].filter(record => record.territory_level === 'state')
+              .reduce((sum, record) => sum + Number(record.measures?.cases || 0), 0)
+          }
         });
       }
     }
