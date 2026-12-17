@@ -82,6 +82,9 @@ export async function runSinanDryRun(options = {}) {
             acceptedRecordCount: adapted.acceptedRecordCount,
             rejectedRecordCount: adapted.rejectedRecordCount,
             rejectedByReason: adapted.rejectedByReason,
+            classificationBreakdown: adapted.classificationBreakdown,
+            criterionBreakdown: adapted.criterionBreakdown,
+            missingFieldCounts: adapted.missingFieldCounts,
             publishedRecordCount: 0,
             batchCount: 0
           });
@@ -98,6 +101,9 @@ export async function runSinanDryRun(options = {}) {
           acceptedRecordCount: adapted.acceptedRecordCount,
           rejectedRecordCount: adapted.rejectedRecordCount,
           rejectedByReason: adapted.rejectedByReason,
+          classificationBreakdown: adapted.classificationBreakdown,
+          criterionBreakdown: adapted.criterionBreakdown,
+          missingFieldCounts: adapted.missingFieldCounts,
           unresolvedMunicipalityRecordCount: adapted.unresolvedMunicipalityRecordCount,
           stateFallbackRecordCount: adapted.stateFallbackRecordCount,
           suppressedGroups: adapted.suppressedGroups,
