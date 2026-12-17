@@ -104,6 +104,13 @@ test('CRITERIO=3 (em investigação) não é publicado como classificação conf
   assert.equal(unknownCriterion.rejectedCriterionValues['9'], 5);
   assert.equal(unknownCriterion.criterionBreakdown.unknown, 5);
 });
+test('classificação e critério em branco são contados como ausentes, não desconhecidos', async () => {
+  const classificationMissing = await adaptDengueRows(Array.from({ length: 5 }, () => sinanRow({ CLASSI_FIN: '' })));
+  assert.deepEqual(classificationMissing.classificationBreakdown, { excluded: 0, uninterpreted: 0, missingOrZero: 5 });
+  const criterionMissing = await adaptDengueRows(Array.from({ length: 5 }, () => sinanRow({ CRITERIO: '' })));
+  assert.deepEqual(criterionMissing.criterionBreakdown, { underInvestigation: 0, unknown: 0, missingOrZero: 5 });
+});
+
 test('supressão de grupos pequenos usa mínimo de cinco', async () => {
   const result = await adaptDengueRows(Array.from({ length: 4 }, () => sinanRow()), { crosswalk });
   assert.equal(result.records.length, 0);
