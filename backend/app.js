@@ -93,7 +93,7 @@ app.get('/api/data/:resource', async (req, res, next) => {
   try { res.json(await fetchResource(req.params.resource, getQuery(req))); } catch (error) { next(error); }
 });
 
-// Infográfico: análise sobre até INFOGRAPHIC_PAGE_LIMIT_DEFAULT páginas (cobertura declarada em `scope`).
+// Infográfico: percorre as páginas disponíveis até o fim da fonte ou o deadline operacional; a cobertura é declarada em `scope`.
 // A tabela continua usando /api/data, cujo contrato não muda.
 app.get('/api/infografico/:resource', async (req, res, next) => {
   try {
