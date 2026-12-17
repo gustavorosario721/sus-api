@@ -181,8 +181,11 @@ def crosswalk():
   code=str(item.get("id",""))
   if re.fullmatch(r"\d{7}",code) and code[:2] in UF: candidates[code[:6]].append((code,code[:2]))
  mapping={k:v[0] for k,v in candidates.items() if len(v)==1}
- if len(mapping)<5000: raise RuntimeError("Cruzamento IBGE incompleto; interrompendo importação.")
- return mapping,{"ibge_municipalities":len(items),"unique_crosswalk_codes":len(mapping),"source":"IBGE Localidades","retrieval_endpoint":endpoint}
+ direct={str(item.get("id","")):(str(item.get("id","")),str(item.get("id",""))[:2])
+         for item in items if re.fullmatch(r"\d{7}",str(item.get("id",""))) and str(item.get("id",""))[:2] in UF}
+ if len(mapping)<5000 or len(direct)<5000: raise RuntimeError("Cruzamento IBGE incompleto; interrompendo importação.")
+ mapping.update(direct)
+ return mapping,{"ibge_municipalities":len(items),"unique_crosswalk_codes":len(direct),"source":"IBGE Localidades","retrieval_endpoint":endpoint}
 def empty(): return {"notification_count":0,"probable_cases":0,"confirmed_cases":0,"discarded_cases":0}
 
 def finish(disease,year,aggregates,report):
@@ -247,8 +250,8 @@ def process_csv(disease,year,path,url,updated,mapping):
   diag["classification_missing_included_as_suspected"]+=int(c.eq("").sum())
   diag["other_or_inconclusive_included_as_suspected"]+=int((c.ne("") & ~c.isin(cfg["discarded"]|cfg["confirmed"])).sum())
   df["_uf"]=df.SG_UF.map(uf_code).fillna("")
-  df["_municipality"]=df.ID_MN_RESI.map(lambda x:mapping.get(clean(x),("",""))[0] if re.fullmatch(r"\d{6}",clean(x)) else "")
-  df["_mapped_uf"]=df.ID_MN_RESI.map(lambda x:mapping.get(clean(x),("",""))[1] if re.fullmatch(r"\d{6}",clean(x)) else "")
+  df["_municipality"]=df.ID_MN_RESI.map(lambda x:mapping.get(clean(x),("",""))[0] if re.fullmatch(r"\d{6}|\d{7}",clean(x)) else "")
+  df["_mapped_uf"]=df.ID_MN_RESI.map(lambda x:mapping.get(clean(x),("",""))[1] if re.fullmatch(r"\d{6}|\d{7}",clean(x)) else "")
   has_code=df.ID_MN_RESI.ne(""); has_municipality=df._municipality.ne("")
   mismatch=has_municipality & df._uf.ne("") & df._uf.ne(df._mapped_uf)
   diag["municipality_uf_mismatch"]+=int(mismatch.sum())
