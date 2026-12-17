@@ -52,6 +52,7 @@ export function createSinanAccumulator(config, options = {}) {
   let rowsSeen = 0;
   let acceptedRows = 0;
   let stateFallbackRows = 0;
+  const referenceYears = new Set();
   const rowsByTerritoryLevel = { municipality: 0, state: 0 };
 
   function addGroup({ year, period, territoryLevel, territoryCode, sourceMunicipalityCode, municipalityResolutionStatus, sourceSemNot, notificationCivilYear }) {
@@ -109,6 +110,7 @@ export function createSinanAccumulator(config, options = {}) {
       return;
     }
     const { year, period, sourceSemNot, notificationCivilYear } = temporal;
+    referenceYears.add(Number(year));
 
     const territory = normalizedTerritory(row, options.crosswalk);
     municipalityResolution[territory.municipalityResolution] =
@@ -141,11 +143,18 @@ export function createSinanAccumulator(config, options = {}) {
   function finish() {
     const records = [];
     let suppressedGroups = 0;
+    const suppressedGroupsByYear = Object.create(null);
+    const suppressedCasesByTerritoryLevelByYear = Object.create(null);
     const suppressedCasesByTerritoryLevel = { municipality: 0, state: 0 };
     for (const group of groups.values()) {
       if (group.count < SINAN_MIN_GROUP_SIZE) {
         suppressedGroups += 1;
+        const yearKey = String(group.year);
+        suppressedGroupsByYear[yearKey] = (suppressedGroupsByYear[yearKey] || 0) + 1;
         suppressedCasesByTerritoryLevel[group.territoryLevel] += group.count;
+        const yearSuppressed = suppressedCasesByTerritoryLevelByYear[yearKey] || { municipality: 0, state: 0 };
+        yearSuppressed[group.territoryLevel] += group.count;
+        suppressedCasesByTerritoryLevelByYear[yearKey] = yearSuppressed;
         continue;
       }
       const identity = [config.datasetKey, group.year, group.period, group.territoryLevel, group.territoryCode].join('|');
@@ -216,6 +225,9 @@ export function createSinanAccumulator(config, options = {}) {
     return {
       datasetKey: config.datasetKey,
       records,
+      referenceYears: [...referenceYears].sort((a, b) => a - b),
+      suppressedGroupsByYear: { ...suppressedGroupsByYear },
+      suppressedCasesByTerritoryLevelByYear: { ...suppressedCasesByTerritoryLevelByYear },
       sourceRecordCount: rowsSeen,
       acceptedRecordCount: acceptedRows,
       rejectedRecordCount: rowsSeen - acceptedRows,
