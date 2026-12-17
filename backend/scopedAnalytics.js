@@ -3,8 +3,8 @@ import { buildAnalytics } from './analytics.js';
 
 // Limite de páginas por análise do infográfico. Mantém a chamada dentro do orçamento
 // do Vercel e a carga sobre a fonte e o gateway limitada.
-export const INFOGRAPHIC_PAGE_LIMIT_DEFAULT = 5;
-export const INFOGRAPHIC_PAGE_LIMIT_MAX = 10;
+export const INFOGRAPHIC_PAGE_LIMIT_DEFAULT = 1000;
+export const INFOGRAPHIC_PAGE_LIMIT_MAX = 1000;
 export const INFOGRAPHIC_ROW_LIMIT = 1000;
 
 // pageRows: uma lista de linhas brutas por página, na ordem em que foram lidas.
@@ -34,6 +34,8 @@ export function buildScopedAnalytics(resource, resourceId, pageRows, options = {
         ? `A fonte repetiu a página ${duplicatePageNumber ?? 'seguinte'}; a leitura foi interrompida para evitar dupla contagem. A análise é parcial.`
         : complete
           ? 'A análise cobre todos os registros retornados pela fonte para os filtros aplicados.'
+          : requestedPages >= INFOGRAPHIC_PAGE_LIMIT_MAX
+          ? `A leitura foi interrompida antes de a fonte confirmar o fim do conjunto (${allRows.length} registros lidos em ${pageRows.length} páginas). O resultado é parcial.`
           : `A análise cobre ${pageRows.length} de ${requestedPages} páginas solicitadas (${allRows.length} registros lidos). Refine os filtros para cobrir o recorte completo.`
     }
   };
