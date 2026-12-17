@@ -26,7 +26,7 @@ Os códigos de seis dígitos originais permanecem preservados nos metadados priv
 
 ## Pendências encontradas na última evidência oficial reprocessada
 
-Os números abaixo são do artefato de processamento de cinco arquivos oficiais gerado no commit `e7480eb`, antes do commit-base atual. O código dos adaptadores permaneceu sem alterações posteriores, e o snapshot IBGE correspondente foi fixado no commit seguinte.
+Os números abaixo são apenas a linha de base histórica do artefato `e7480eb`, anterior à correção do calendário epidemiológico desta entrega. Eles não representam a nova contagem após a validação correta de `NU_ANO` civil e `SEM_NOT` epidemiológico; use o artefato `dry-run` da execução final desta etapa para os totais atualizados.
 
 | Arquivo | Município resolvido | UF divergente | Código desconhecido | Código ausente | Sem UF e sem município (rejeitado) |
 |---|---:|---:|---:|---:|---:|
