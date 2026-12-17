@@ -83,11 +83,11 @@ Detalhes estão em `docs/INTEGRACOES-DEMAS-IBGE.md` e a matriz de aceitação em
 
 ## Fontes de dados
 
-### Arquivos anuais SINAN — integração ainda não implementada
+### Arquivos anuais SINAN — pipeline de agregação 2019–2026
 
-O Portal de Dados Abertos do SUS publica recursos anuais e arquivos históricos para Dengue, Chikungunya e Zika. Há recursos compactados em JSON, CSV e Parquet; a listagem oficial de Dengue apresenta recursos por ano até 2026. Os recursos Parquet são disponibilizados em arquivos ZIP, por exemplo, Dengue 2025: DENGBR25.parquet.zip.
+O repositório contém o pipeline de descoberta, validação e agregação dos arquivos anuais oficiais para Dengue, Chikungunya e Zika, além da migration que disponibiliza a view `public.epidemiological_annual`. A API Render lê essa view e entrega somente agregados por ano e território.
 
-**Estado atual do projeto:** esses arquivos ainda não são importados para o Supabase nem utilizados como fonte alternativa automática pelo frontend. Os filtros por ano da aplicação continuam dependentes dos endpoints DEMAS até que a ingestão anual seja implementada, validada e implantada.
+**Estado operacional:** a existência do pipeline e da migration no Git não comprova, por si só, que a migration foi aplicada e que todos os agregados foram publicados no Supabase remoto. A disponibilidade da consulta depende da view, dos dados carregados e da variável `SUPABASE_SECRET_KEY` configurada no Render. A janela suportada pela API é fixa em 2019–2026; não são solicitados anos futuros.
 
 Antes de uma ingestão:
 - Descobrir recursos por metadados CKAN, sem presumir URLs fixas ou que todos os anos tenham os mesmos formatos.
