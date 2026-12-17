@@ -7,7 +7,7 @@ import { pipeline } from 'node:stream/promises';
 import { adaptDengueZip } from './adapters/dengue.js';
 import { adaptChikungunyaZip } from './adapters/chikungunya.js';
 import { adaptZikaZip } from './adapters/zika.js';
-import { createSupabaseSyncPlan } from './collectorContract.js';
+import { createSupabaseSyncPlan, executeSupabaseSyncPlan } from './collectorContract.js';
 import { consolidateSinanSnapshots, hashArchiveBytes } from './consolidate.js';
 
 export const DEFAULT_SINAN_RESOURCES = Object.freeze([
@@ -82,6 +82,7 @@ export async function runSinanDryRun(options = {}) {
   const directory = await mkdtemp(join(tmpdir(), 'acolhesus-sinan-dry-run-'));
   const archives = [];
   const groups = new Map();
+  const dryRun = typeof options.executePlan !== 'function';
 
   try {
     for (const resource of resources) {
@@ -150,7 +151,7 @@ export async function runSinanDryRun(options = {}) {
         results.push({
           datasetKey,
           status: 'failed',
-          simulated: true,
+          simulated: dryRun,
           errorCode: 'DISEASE_SNAPSHOT_INCOMPLETE',
           failedResources: group.failed,
           note: 'A doença não foi consolidada nem simulada porque ao menos um arquivo esperado falhou.'
@@ -158,6 +159,7 @@ export async function runSinanDryRun(options = {}) {
         continue;
       }
 
+      let syncStarted = false;
       try {
         const consolidated = consolidateSinanSnapshots(datasetKey, group.snapshots);
         if (!consolidated.records.length) {
@@ -180,13 +182,24 @@ export async function runSinanDryRun(options = {}) {
           sourceReference: consolidated.records[0].source_reference,
           sourceUpdatedAt: null
         });
-        const simulation = simulateSupabaseSyncPlan(plan, ledger);
+        syncStarted = !dryRun;
+        const simulation = dryRun
+          ? simulateSupabaseSyncPlan(plan, ledger)
+          : await options.executePlan(plan);
+        const idempotentReplay = simulation.idempotentReplay === true || simulation.skipped === true;
+        const publishedRecordCount = dryRun
+          ? simulation.publishedRecordCount
+          : idempotentReplay ? 0 : Number(simulation.published_record_count ?? plan.aggregateCount);
+        const batchCount = dryRun
+          ? simulation.batchCount
+          : idempotentReplay ? 0 : plan.batches.length;
+        const versionNumber = simulation.versionNumber ?? simulation.version_number ?? null;
         results.push({
           datasetKey,
           status: simulation.status,
-          simulated: true,
-          idempotentReplay: simulation.idempotentReplay,
-          simulatedVersionNumber: simulation.versionNumber,
+          simulated: dryRun,
+          idempotentReplay,
+          ...(dryRun ? { simulatedVersionNumber: versionNumber } : { versionNumber }),
           sourceRecordCount: consolidated.sourceRecordCount,
           acceptedRecordCount: consolidated.acceptedRecordCount,
           rejectedRecordCount: consolidated.rejectedRecordCount,
@@ -195,25 +208,30 @@ export async function runSinanDryRun(options = {}) {
           archiveManifest: consolidated.archiveManifest,
           suppressedGroups: consolidated.suppressedGroups,
           suppressedGroupsByYear: consolidated.suppressedGroupsByYear,
-          publishedRecordCount: simulation.publishedRecordCount,
-          batchCount: simulation.batchCount,
+          publishedRecordCount,
+          batchCount,
           reconciliation: consolidated.reconciliation
         });
-      } catch {
+      } catch (error) {
         results.push({
           datasetKey,
           status: 'failed',
-          simulated: true,
-          errorCode: 'DISEASE_CONSOLIDATION_FAILED',
-          note: 'A doença não foi publicada na simulação; proveniência e conteúdo permaneceram sem alteração.'
+          simulated: dryRun,
+          errorCode: syncStarted
+            ? (error?.permanent === true ? 'SYNC_PERMANENT_FAILURE' : 'SYNC_RETRYABLE_FAILURE')
+            : 'DISEASE_CONSOLIDATION_FAILED',
+          ...(syncStarted ? { phase: error?.phase || 'unknown', retryable: error?.permanent !== true } : {}),
+          note: syncStarted
+            ? 'A tentativa foi encerrada sem publicar dados incompletos; falhas recuperáveis preservam checkpoints.'
+            : 'A doença não foi consolidada; proveniência e conteúdo permaneceram sem alteração.'
         });
       }
     }
 
     return {
-      mode: 'dry-run',
-      supabaseWritesEnabled: false,
-      realRpcInvocations: 0,
+      mode: dryRun ? 'dry-run' : 'sync',
+      supabaseWritesEnabled: !dryRun,
+      realRpcInvocations: options.getRpcInvocationCount?.() ?? 0,
       archives,
       results,
       totals: {
@@ -230,4 +248,19 @@ export async function runSinanDryRun(options = {}) {
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
+}
+
+export async function runSinanCollector(options = {}) {
+  if (typeof options.rpc !== 'function') {
+    throw new TypeError('Transporte PostgreSQL/RPC operacional é obrigatório para sincronização real.');
+  }
+  let realRpcInvocations = 0;
+  return runSinanDryRun({
+    ...options,
+    executePlan: plan => executeSupabaseSyncPlan(plan, async (name, args) => {
+      realRpcInvocations += 1;
+      return options.rpc(name, args);
+    }),
+    getRpcInvocationCount: () => realRpcInvocations
+  });
 }
