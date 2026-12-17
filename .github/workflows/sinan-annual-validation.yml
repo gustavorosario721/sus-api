@@ -35,6 +35,9 @@ jobs:
       - name: Compile importer
         run: python -m py_compile scripts/sinan-annual/import_annual.py
 
+      - name: Run importer unit tests
+        run: python scripts/sinan-annual/test_import_annual.py -v
+
       - name: Process 2019–2026 without publishing
         run: |
           set -o pipefail
