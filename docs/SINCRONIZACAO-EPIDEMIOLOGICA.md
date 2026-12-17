@@ -4,7 +4,7 @@
 
 O núcleo PostgreSQL está implementado e aplicado no Supabase acolhesus. Ele prepara ingestão versionada e publicação de agregados de Dengue, Chikungunya e Zika.
 
-**Ainda não existe um coletor Render ligado a estas funções nem adaptadores SINAN Parquet.** O gateway Render existente continua separado e não recebeu acesso ao Supabase. A API Vercel possui agora leitura opt-in e somente leitura de `public.epidemiological_public` por `fonte=sinan`; o DEMAS permanece como padrão e fallback. A implementação de adaptadores Parquet está bloqueada pela indisponibilidade de download dos arquivos binários neste ambiente. Ver `docs/SINAN-ESQUEMAS.md`.
+**Ainda não existe um coletor Render ligado a estas funções nem escrita Supabase habilitada.** Foram inspecionados cinco arquivos Parquet oficiais e implementados leitores/adaptadores locais independentes de Dengue, Chikungunya e Zika em `backend/sinan`. O gateway Render existente continua separado e não recebeu acesso ao Supabase. A API Vercel possui leitura opt-in e somente leitura de `public.epidemiological_public` por `fonte=sinan`; o DEMAS permanece como padrão e fallback. Ver `docs/SINAN-ESQUEMAS.md`.
 
 O banco não recebe notificações individuais. A entrada aceita somente agregados por ano/período/território e dimensões não identificáveis.
 
@@ -173,3 +173,18 @@ A execução de testes não deixou registros de teste no banco.
 2. Definir normalização e agregação dos arquivos SINAN, inspecionando cada esquema/ano antes da ingestão. Nunca persistir microdados individuais.
 3. Autorizar separadamente a criação de credencial e mecanismo de conexão para a role coletora. Não usar SUPABASE_SECRET_KEY nem service_role como identidade do coletor.
 4. Validar equivalência epidemiológica entre os agregados SINAN e DEMAS antes de considerar qualquer mudança no comportamento padrão da API.
+
+
+## Adaptadores SINAN Parquet — etapa local
+
+Os adaptadores processam ZIPs oficiais em diretório temporário e leem apenas as nove colunas necessárias. A leitura Parquet percorre blocos/row groups; registros individuais não são enviados ao Supabase nem incluídos em logs ou retornos. O acumulador mantém contagens por semana epidemiológica e território e suprime grupos com menos de cinco notificações.
+
+- Dengue: esquema 2025, CID A90, notificação individual e classificações finais 10/11/12.
+- Chikungunya: esquemas 2025/2026, CID A92.0, classificação final 13.
+- Zika: esquemas 2024/2026, CID A92.8, somente classificação final 1 documentada e não descartada; duplicidades marcadas por NDUPLIC_N 1/2 são excluídas.
+- Ano e semana são extraídos de NU_ANO e SEM_NOT, não do nome do arquivo.
+- Município de residência permanece no código SINAN de seis dígitos. A conversão para IBGE de sete dígitos ainda depende de crosswalk validado.
+
+Os esquemas são estritos: versão não inspecionada, coluna extra/ausente ou tipo divergente causa rejeição. Fixtures Parquet sintéticas pequenas são geradas a partir dos esquemas efetivamente inspecionados.
+
+**Limite desta etapa:** os adaptadores produzem agregados em memória/retorno local. Não há coletor, credencial, chamada de escrita, migração ou publicação Supabase. A leitura DEMAS da aplicação permanece inalterada.
