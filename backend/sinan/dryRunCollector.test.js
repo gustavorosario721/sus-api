@@ -4,6 +4,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runSinanDryRun } from './dryRunCollector.js';
 import { adaptDengueZip } from './adapters/dengue.js';
+import { simulateSupabaseSyncPlan } from './dryRunCollector.js';
 
 const fixtureDirectory = join(dirname(fileURLToPath(import.meta.url)), 'fixtures');
 const resource = {
@@ -22,6 +23,7 @@ test('dry-run processa fixture completa e não invoca RPC real', async () => {
   assert.equal(result.realRpcInvocations, 0);
   assert.equal(result.results[0].status, 'published');
   assert.equal(result.results[0].simulated, true);
+  assert.equal(result.results[0].simulatedVersionNumber, 1);
   assert.ok(result.results[0].batchCount >= 1);
   assert.equal(result.results[0].reconciliation.sourceRowsBalanced, true);
 });
@@ -34,7 +36,8 @@ test('reexecução idêntica não duplica lotes nem publicação simulada', asyn
   assert.equal(second.results[0].idempotentReplay, true);
   assert.equal(second.results[0].batchCount, 0);
   assert.equal(second.results[0].publishedRecordCount, 0);
-  assert.equal(ledger.size, 1);
+  assert.equal(ledger.size, 2);
+  assert.equal(first.results[0].simulatedVersionNumber, second.results[0].simulatedVersionNumber);
 });
 
 test('falha de extração não substitui uma publicação simulada válida', async () => {
@@ -48,4 +51,14 @@ test('falha de extração não substitui uma publicação simulada válida', asy
   assert.equal(first.results[0].status, 'published');
   assert.equal(failed.results[0].status, 'failed');
   assert.deepEqual([...ledger.entries()], previous);
+});
+
+test('conteúdo novo incrementa versão e replay antigo não regride a versão atual', () => {
+  const ledger = new Map();
+  const first = { beginArgs: { p_idempotency_key: 'hash-a', p_dataset_key: 'dengue' }, batches: [{}], aggregateCount: 3 };
+  const second = { beginArgs: { p_idempotency_key: 'hash-b', p_dataset_key: 'dengue' }, batches: [{}, {}], aggregateCount: 4 };
+  assert.equal(simulateSupabaseSyncPlan(first, ledger).versionNumber, 1);
+  assert.equal(simulateSupabaseSyncPlan(second, ledger).versionNumber, 2);
+  assert.equal(simulateSupabaseSyncPlan(first, ledger).versionNumber, 1);
+  assert.equal(ledger.get('dataset-version:dengue').versionNumber, 2);
 });
