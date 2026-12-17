@@ -1,4 +1,5 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -37,8 +38,13 @@ try {
     if (!response.ok || !response.body) throw new Error(`Download oficial falhou para ${resource.key}: HTTP ${response.status}`);
     const zipPath = join(directory, `${resource.key}.zip`);
     await pipeline(Readable.fromWeb(response.body), createWriteStream(zipPath));
+    const archiveBytes = await readFile(zipPath);
+    const archiveSha256 = createHash('sha256').update(archiveBytes).digest('hex');
+    const archiveStats = await stat(zipPath);
     const result = await resource.adapt(zipPath, { schemaVersion: resource.version, crosswalk, crosswalkVersion });
     results.push({
+      archiveSha256,
+      archiveSizeBytes: archiveStats.size,
       resource: resource.key,
       schemaVersion: resource.version,
       sourceRecordCount: result.sourceRecordCount,
