@@ -17,9 +17,9 @@
 | Classificação final | `CLASSI_FIN` | Dengue `10/11/12`; Chikungunya `13`; Zika `1` (confirmado na ficha SINAN Net). |
 | Critério | `CRITERIO` | Dengue/Chikungunya: `1` laboratório e `2` clínico-epidemiológico; `3` em investigação e não entra na contagem confirmada. Zika: a ficha de conclusão define `1/2`; outros valores ficam fora. |
 | Duplicidade | `NDUPLIC_N` | `2` é duplicidade e não conta; `1` não é duplicidade e permanece. |
-| Data de notificação | `DT_NOTIFIC` | Deve ser uma data válida; o ano precisa coincidir com `NU_ANO`. |
-| Ano de notificação | `NU_ANO` | Ano derivado pelo SINAN da data de notificação. |
-| Semana de notificação | `SEM_NOT` | Semana epidemiológica da notificação, formato `AAAASS`; deve ter o mesmo ano de `NU_ANO` e semana entre 1 e 53. |
+| Data de notificação | `DT_NOTIFIC` | Deve ser uma data válida; é a referência para conferir o ano civil e a semana epidemiológica. |
+| Ano de notificação | `NU_ANO` | Ano civil derivado pelo SINAN de `DT_NOTIFIC`. |
+| Semana de notificação | `SEM_NOT` | Ano e semana epidemiológicos, formato `AAAASS`; deve corresponder ao calendário oficial de `DT_NOTIFIC` e pode ter ano diferente de `NU_ANO`. |
 | UF de residência | `SG_UF` | Código IBGE de UF; não usar UF de notificação. |
 | Município de residência | `ID_MN_RESI` | Código SINAN de seis dígitos; exige crosswalk exato antes de gerar território municipal. |
 
