@@ -30,8 +30,14 @@ function compareSnapshotsForYear(candidates, year) {
         && JSON.stringify(recordA.dimensions) === JSON.stringify(recordB.dimensions)) identicalGroups += 1;
       else changedGroupsSameKey += 1;
     }
-    const firstCases = [...first.values()].reduce((sum, record) => sum + Number(record.measures?.cases || 0), 0);
-    const secondCases = [...other.values()].reduce((sum, record) => sum + Number(record.measures?.cases || 0), 0);
+    const casesByTerritoryLevel = records => ({
+      municipality: [...records.values()].filter(record => record.territory_level === 'municipality')
+        .reduce((sum, record) => sum + Number(record.measures?.cases || 0), 0),
+      state: [...records.values()].filter(record => record.territory_level === 'state')
+        .reduce((sum, record) => sum + Number(record.measures?.cases || 0), 0)
+    });
+    const firstCasesByTerritoryLevel = casesByTerritoryLevel(first);
+    const secondCasesByTerritoryLevel = casesByTerritoryLevel(other);
     return {
       firstResource: candidates[0].resource.key,
       secondResource: candidates[index + 1].resource.key,
@@ -41,8 +47,8 @@ function compareSnapshotsForYear(candidates, year) {
       changedGroupsSameKey,
       onlyInFirst: [...first.keys()].filter(key => !other.has(key)).length,
       onlyInSecond: [...other.keys()].filter(key => !first.has(key)).length,
-      firstCases,
-      secondCases
+      firstCasesByTerritoryLevel,
+      secondCasesByTerritoryLevel
     };
   });
   return comparisons;
