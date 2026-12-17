@@ -80,17 +80,34 @@ test('replay já publicado não reenvia lotes nem publica novamente', async () =
   assert.equal(replay.skipped, true);
   assert.deepEqual(calls, ['begin_sync']);
 });
-test('falha registra somente código e fase, sem propagar mensagem original', async () => {
+test('falha transitória preserva execução e checkpoints para retomada idempotente', async () => {
   const calls = [];
   const rpc = async (name, args) => {
     calls.push({ name, args });
     if (name === 'begin_sync') return { data: { sync_id: 'mock-sync', status: 'collecting' } };
-    if (name === 'append_sync_batch') throw new Error('CPF 00000000000');
+    if (name === 'append_sync_batch') throw new Error('network timeout');
+    return { data: { status: 'ok' } };
+  };
+  await assert.rejects(executeSupabaseSyncPlan(createSupabaseSyncPlan(sampleResult()), rpc));
+  assert.ok(!calls.some(call => call.name === 'record_sync_failure'));
+  assert.deepEqual(calls.map(call => call.name), ['begin_sync', 'append_sync_batch']);
+});
+
+test('falha explicitamente definitiva registra somente código e fase', async () => {
+  const calls = [];
+  const rpc = async (name, args) => {
+    calls.push({ name, args });
+    if (name === 'begin_sync') return { data: { sync_id: 'mock-sync', status: 'collecting' } };
+    if (name === 'append_sync_batch') {
+      const error = new Error('sensitive provider detail');
+      error.permanent = true;
+      throw error;
+    }
     return { data: { status: 'failed' } };
   };
-  await assert.rejects(executeSupabaseSyncPlan(createSupabaseSyncPlan(sampleResult()), rpc), error => !error.message.includes('CPF'));
+  await assert.rejects(executeSupabaseSyncPlan(createSupabaseSyncPlan(sampleResult()), rpc));
   const failure = calls.find(call => call.name === 'record_sync_failure');
   assert.equal(failure.args.p_error_code, 'COLLECTOR_SYNC_FAILED');
   assert.deepEqual(failure.args.p_details, { phase: 'append_sync_batch' });
-  assert.ok(!JSON.stringify(failure).includes('00000000000'));
+  assert.ok(!JSON.stringify(failure).includes('sensitive provider detail'));
 });
