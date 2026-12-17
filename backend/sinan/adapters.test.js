@@ -161,6 +161,16 @@ test('esquemas inspecionados são estritos e compatíveis entre anos confirmados
   assert.throws(() => validateSinanSchema('zika', '2024', changedType), /Tipo de coluna/);
   assert.throws(() => validateSinanSchema('dengue', '2024', []), /não inspecionada/);
 });
+test('campos ausentes são contabilizados independentemente do primeiro motivo de rejeição', async () => {
+  const rows = Array.from({ length: 5 }, () => sinanRow({ DT_NOTIFIC: null, ID_MN_RESI: '', NU_ANO: '', SEM_NOT: '' }));
+  const result = await adaptDengueRows(rows);
+  assert.equal(result.rejectedByReason.notification_date_missing, 5);
+  assert.equal(result.missingFieldCounts.DT_NOTIFIC, 5);
+  assert.equal(result.missingFieldCounts.ID_MN_RESI, 5);
+  assert.equal(result.missingFieldCounts.NU_ANO, 5);
+  assert.equal(result.missingFieldCounts.SEM_NOT, 5);
+});
+
 test('ano/semana ausentes e ausência de todo território são rejeitados', async () => {
   const missingTime = await adaptDengueRows(Array.from({ length: 5 }, () => sinanRow({ NU_ANO: '', SEM_NOT: '' })));
   assert.equal(missingTime.acceptedRecordCount, 0);
