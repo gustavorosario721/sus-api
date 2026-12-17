@@ -44,6 +44,10 @@ export function createSinanAccumulator(config, options = {}) {
   const municipalityResolution = Object.create(null);
   const rejectedClassificationValues = Object.create(null);
   const rejectedCriterionValues = Object.create(null);
+  const classificationBreakdown = { excluded: 0, uninterpreted: 0, missingOrZero: 0 };
+  const criterionBreakdown = { underInvestigation: 0, unknown: 0, missingOrZero: 0 };
+  const missingFieldCounts = Object.create(null);
+  const monitoredFields = ['TP_NOT', 'ID_AGRAVO', 'DT_NOTIFIC', 'NU_ANO', 'SEM_NOT', 'CLASSI_FIN', 'CRITERIO', 'SG_UF', 'ID_MN_RESI'];
   const unresolvedMunicipalityCodes = new Map();
   let rowsSeen = 0;
   let acceptedRows = 0;
@@ -70,16 +74,25 @@ export function createSinanAccumulator(config, options = {}) {
 
   function consume(row) {
     rowsSeen += 1;
+    for (const field of monitoredFields) {
+      if (!text(row[field])) missingFieldCounts[field] = (missingFieldCounts[field] || 0) + 1;
+    }
     const reason = eligible(row, config);
     if (reason) {
       rejected[reason] = (rejected[reason] || 0) + 1;
       if (reason === 'classification') {
         const value = text(row.CLASSI_FIN) || '(blank)';
         rejectedClassificationValues[value] = (rejectedClassificationValues[value] || 0) + 1;
+        if (!value || value === '0') classificationBreakdown.missingOrZero += 1;
+        else if (config.excludedClassifications?.has(value)) classificationBreakdown.excluded += 1;
+        else classificationBreakdown.uninterpreted += 1;
       }
       if (reason === 'criterion') {
         const value = text(row.CRITERIO) || '(blank)';
         rejectedCriterionValues[value] = (rejectedCriterionValues[value] || 0) + 1;
+        if (!value || value === '0') criterionBreakdown.missingOrZero += 1;
+        else if (value === '3') criterionBreakdown.underInvestigation += 1;
+        else criterionBreakdown.unknown += 1;
       }
       return;
     }
@@ -201,7 +214,10 @@ export function createSinanAccumulator(config, options = {}) {
       rejectedRecordCount: rowsSeen - acceptedRows,
       rejectedByReason: { ...rejected },
       rejectedClassificationValues: { ...rejectedClassificationValues },
+      classificationBreakdown: { ...classificationBreakdown },
       rejectedCriterionValues: { ...rejectedCriterionValues },
+      criterionBreakdown: { ...criterionBreakdown },
+      missingFieldCounts: { ...missingFieldCounts },
       municipalityResolution: { ...municipalityResolution },
       unresolvedMunicipalityCodes: [...unresolvedMunicipalityCodes.entries()].map(([key, recordCount]) => {
         const separator = key.indexOf(':');
