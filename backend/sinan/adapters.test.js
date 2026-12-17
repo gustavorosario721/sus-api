@@ -119,8 +119,8 @@ test('ano/semana ausentes e ausência de todo território são rejeitados', asyn
 });
 test('acumulação permanece contínua entre blocos e não duplica agregações', async () => {
   async function* chunks() {
-    yield Array.from({ length: 2 }, () => sinanRow());
-    yield Array.from({ length: 3 }, () => sinanRow());
+    for (const row of Array.from({ length: 2 }, () => sinanRow())) yield row;
+    for (const row of Array.from({ length: 3 }, () => sinanRow())) yield row;
   }
   const result = await adaptDengueRows(chunks(), { crosswalk });
   assert.equal(result.sourceRecordCount, 5);
