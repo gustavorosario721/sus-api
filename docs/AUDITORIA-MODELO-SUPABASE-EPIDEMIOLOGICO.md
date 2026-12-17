@@ -21,7 +21,7 @@ Auditoria somente de leitura realizada no projeto `acolhesus`. Nenhuma migration
 - Ano epidemiológico: `reference_year`.
 - Semana epidemiológica: `reference_period`, por exemplo `2025-W53`.
 - Município e UF: `territory_level` e `territory_code`, com sistema de código registrado nas dimensões.
-- Indicadores e classificações: `dimensions` e `measures` em JSONB.
+- Indicadores e classificações: `dimensions` e `measures` em JSONB; `dimensions` também preserva `source_sem_not` e os anos civis `notification_civil_years` observados na semana.
 - Versão da fonte: `version_number`, `source_reference` e `source_updated_at`.
 - Data e identificação da sincronização: `sync_id` nas estruturas privadas, `version_id` na tabela pública e `published_at` para a data de publicação.
 
