@@ -30,6 +30,8 @@ jobs:
         run: npm run check
       - name: Complete test suite
         run: npm test
+      - name: Inspect official CKAN Parquet catalog
+        run: npm run inspect:sinan-catalog > sinan-catalog.json
       - name: Verify official SINAN Parquet archives
         run: npm run verify:sinan > sinan-source-audit.json
       - name: Complete disease-level dry-run with official archives
@@ -42,6 +44,7 @@ jobs:
         with:
           name: acolhesus-sinan-source-audit
           path: |
+            sinan-catalog.json
             sinan-source-audit.json
             sinan-dry-run.json
           if-no-files-found: ignore
