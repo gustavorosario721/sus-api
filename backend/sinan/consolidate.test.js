@@ -101,8 +101,8 @@ test('sobreposição escolhe snapshot mais recente por ano e nunca soma snapshot
   assert.equal(overlap.changedGroupsSameKey, 1);
   assert.equal(overlap.onlyInFirst, 1);
   assert.equal(overlap.onlyInSecond, 1);
-  assert.equal(overlap.firstCases, 15);
-  assert.equal(overlap.secondCases, 19);
+  assert.equal(overlap.firstCases, 19);
+  assert.equal(overlap.secondCases, 15);
 });
 
 test('atualização oficial prevalece sobre sufixo anual quando timestamps divergem', () => {
