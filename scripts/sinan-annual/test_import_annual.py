@@ -110,6 +110,19 @@ class AnnualImporterTests(unittest.TestCase):
         self.assertEqual(municipality["measures"]["confirmed_cases"], 5)
         self.assertEqual(municipality["measures"]["discarded_cases"], 1)
 
+    def test_csv_aggregation_accepts_seven_digit_ibge_residence_codes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "dengue.csv"
+            csv_write(path, [make_row(ID_MN_RESI="2927408") for _ in range(5)])
+            records, report = IMPORTER.process_csv(
+                "dengue", 2019, path, "https://example.test/DENGBR19.csv.zip",
+                None, {"2927408": ("2927408", "29")}
+            )
+        municipality = next(row for row in records if row["territory_level"] == "municipality")
+        self.assertEqual(municipality["territory_code"], "2927408")
+        self.assertEqual(report["municipality_mapped_notifications"], 5)
+        self.assertEqual(report["diagnostics"].get("municipality_unmapped", 0), 0)
+
     def test_json_parser_finds_records_array_after_metadata_arrays(self):
         try:
             import ijson  # noqa: F401
