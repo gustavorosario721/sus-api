@@ -241,6 +241,7 @@ begin
     raise exception using errcode = '22023', message = 'expected_record_count inválido';
   end if;
   if p_metadata is null or pg_catalog.jsonb_typeof(p_metadata) <> 'object'
+     or pg_catalog.octet_length(p_metadata::text) > 32768
      or private.has_disallowed_field(p_metadata, 0) then
     raise exception using errcode = '22023', message = 'metadata inválida ou contém campos pessoais';
   end if;
@@ -410,7 +411,7 @@ begin
       raise exception using errcode = '22023', message = 'reference_year inválido';
     end if;
     v_year := (v_row->>'reference_year')::integer;
-    if v_year < 1900 or v_year > pg_catalog.extract(year from pg_catalog.current_date)::integer + 1
+    if v_year < 1900 or v_year > extract(year from current_date)::integer + 1
        or (v_run.dataset_key = 'zika' and v_year < 2015)
        or (v_run.dataset_key = 'chikungunya' and v_year < 2014) then
       raise exception using errcode = '22023', message = 'reference_year fora da série permitida para o conjunto';
