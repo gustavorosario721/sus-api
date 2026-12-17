@@ -1,4 +1,5 @@
 import express from 'express';
+import backendApp from '../../backend/app.js';
 import axios from 'axios';
 import rateLimit from 'express-rate-limit';
 import { explainUpstreamUrl, matchesBearerToken } from './security.js';
