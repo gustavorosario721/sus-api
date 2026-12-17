@@ -173,7 +173,8 @@ export async function runSinanDryRun(options = {}) {
             publishedAggregatesByYear: consolidated.publishedAggregatesByYear,
             reconciliation: consolidated.reconciliation,
             publishedRecordCount: 0,
-            batchCount: 0
+            batchCount: 0,
+            privacy: consolidated.privacy
           });
           continue;
         }
@@ -210,6 +211,7 @@ export async function runSinanDryRun(options = {}) {
           suppressedGroupsByYear: consolidated.suppressedGroupsByYear,
           publishedRecordCount,
           batchCount,
+          privacy: consolidated.privacy,
           reconciliation: consolidated.reconciliation
         });
       } catch (error) {
