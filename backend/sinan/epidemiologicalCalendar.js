@@ -98,6 +98,8 @@ export function resolveEpidemiologicalPeriod(dateValue, yearValue, weekValue, op
       ok: true,
       year: String(epidemiologicalYear),
       period: `${epidemiologicalYear}-W${String(weekNumber).padStart(2, '0')}`,
+      sourceSemNot: weekText,
+      notificationCivilYear: notificationYear,
       dateValidated: false
     };
   }
@@ -120,6 +122,8 @@ export function resolveEpidemiologicalPeriod(dateValue, yearValue, weekValue, op
     ok: true,
     year: epidemiologicalWeek.year,
     period: epidemiologicalWeek.period,
+    sourceSemNot: weekText,
+    notificationCivilYear: notificationYear,
     dateValidated: true
   };
 }
