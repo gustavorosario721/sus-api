@@ -28,6 +28,8 @@ test('dry-run processa fixture completa e não invoca RPC real', async () => {
   assert.ok(result.results[0].batchCount >= 1);
   assert.equal(result.results[0].reconciliation.source_rows_balanced_in_each_archive, true);
   assert.equal(result.archives[0].status, 'validated');
+  assert.equal(result.results[0].publishedAggregatesByYear['2026'].publishedGroups, result.results[0].publishedRecordCount);
+  assert.equal(result.results[0].archiveManifest[0].archive_sha256, result.archives[0].archiveSha256);
   assert.match(result.archives[0].archiveSha256, /^[a-f0-9]{64}$/);
 });
 
@@ -65,4 +67,15 @@ test('conteúdo novo incrementa versão e replay antigo não regride a versão a
   assert.equal(simulateSupabaseSyncPlan(second, ledger).versionNumber, 2);
   assert.equal(simulateSupabaseSyncPlan(first, ledger).versionNumber, 1);
   assert.equal(ledger.get('dataset-version:dengue').versionNumber, 2);
+});
+
+test('um arquivo incompleto impede publicação parcial da mesma doença', async () => {
+  const ledger = new Map();
+  const valid = { ...resource, key: 'dengue_2025' };
+  const broken = { ...resource, key: 'dengue_2026', zipPath: '/missing/second.zip' };
+  const result = await runSinanDryRun({ resources: [valid, broken], ledger });
+  assert.equal(result.results.length, 1);
+  assert.equal(result.results[0].status, 'failed');
+  assert.equal(result.results[0].errorCode, 'DISEASE_SNAPSHOT_INCOMPLETE');
+  assert.equal(ledger.size, 0);
 });
