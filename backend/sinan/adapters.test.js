@@ -42,12 +42,15 @@ test('Dengue rejeita classificações descartadas ou não documentadas', async (
   const result = await adaptDengueRows(rows, { crosswalk });
   assert.equal(result.acceptedRecordCount, 5);
   assert.equal(result.rejectedByReason.classification, 3);
+  assert.deepEqual(result.classificationBreakdown, { excluded: 1, uninterpreted: 2, missingOrZero: 0 });
 });
 test('Chikungunya aceita CID A92.0/classificação 13 e exclui somente duplicidade 2', async () => {
-  const rows = [...Array.from({ length: 5 }, () => sinanRow({ ID_AGRAVO: 'A92.0', CLASSI_FIN: '13', NDUPLIC_N: '1' })), sinanRow({ ID_AGRAVO: 'A920', CLASSI_FIN: '13', NDUPLIC_N: '2' })];
+  const rows = [...Array.from({ length: 5 }, () => sinanRow({ ID_AGRAVO: 'A92.0', CLASSI_FIN: '13', NDUPLIC_N: '1' })), sinanRow({ ID_AGRAVO: 'A920', CLASSI_FIN: '13', NDUPLIC_N: '2' }), sinanRow({ ID_AGRAVO: 'A920', CLASSI_FIN: '5', NDUPLIC_N: '1' })];
   const result = await adaptChikungunyaRows(rows, { crosswalk });
   assert.equal(result.acceptedRecordCount, 5);
   assert.equal(result.rejectedByReason.duplicate, 1);
+  assert.equal(result.rejectedByReason.classification, 1);
+  assert.deepEqual(result.classificationBreakdown, { excluded: 1, uninterpreted: 0, missingOrZero: 0 });
   assert.ok(result.records.every(row => row.dataset_key === 'chikungunya'));
 });
 test('Zika mantém NDUPLIC_N=1, exclui somente 2 e não interpreta CLASSI_FIN=8', async () => {
@@ -64,6 +67,7 @@ test('Zika mantém NDUPLIC_N=1, exclui somente 2 e não interpreta CLASSI_FIN=8'
   assert.equal(result.rejectedClassificationValues['8'], 1);
   assert.equal(result.rejectedClassificationValues['2'], 1);
   assert.equal(result.rejectedClassificationValues['99'], 1);
+  assert.deepEqual(result.classificationBreakdown, { excluded: 1, uninterpreted: 2, missingOrZero: 0 });
   assert.equal(result.rejectedByReason.duplicate, 1);
   assert.equal(result.records[0].dimensions.classification_scope, 'confirmed_final_classification');
 });
@@ -85,6 +89,7 @@ test('CRITERIO=3 (em investigação) não é publicado como classificação conf
   assert.equal(dengue.acceptedRecordCount, 0);
   assert.equal(dengue.rejectedByReason.criterion, 5);
   assert.equal(dengue.rejectedCriterionValues['3'], 5);
+  assert.equal(dengue.criterionBreakdown.underInvestigation, 5);
 
   const chikungunya = await adaptChikungunyaRows(Array.from({ length: 5 }, () => sinanRow({ ID_AGRAVO: 'A92.0', CLASSI_FIN: '13', CRITERIO: '3' })));
   assert.equal(chikungunya.acceptedRecordCount, 0);
@@ -97,6 +102,7 @@ test('CRITERIO=3 (em investigação) não é publicado como classificação conf
   assert.equal(zika.rejectedCriterionValues['3'], 5);
   const unknownCriterion = await adaptZikaRows(Array.from({ length: 5 }, () => sinanRow({ ID_AGRAVO: 'A92.8', CLASSI_FIN: '1', CRITERIO: '9' })));
   assert.equal(unknownCriterion.rejectedCriterionValues['9'], 5);
+  assert.equal(unknownCriterion.criterionBreakdown.unknown, 5);
 });
 test('supressão de grupos pequenos usa mínimo de cinco', async () => {
   const result = await adaptDengueRows(Array.from({ length: 4 }, () => sinanRow()), { crosswalk });
