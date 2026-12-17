@@ -4,6 +4,12 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Executar sincronização real e publicação no Supabase'
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -49,6 +55,17 @@ jobs:
         run: npm run dry-run:sinan > sinan-dry-run.json
       - name: Production build
         run: npm run build
+      - name: Publish validated aggregates to Supabase
+        if: github.event_name == 'workflow_dispatch' && inputs.publish
+        env:
+          ACOLHESUS_DATABASE_URL: ${{ secrets.ACOLHESUS_DATABASE_URL }}
+          ACOLHESUS_CONFIRM_REAL_SYNC: 'true'
+        run: |
+          if [ -z "$ACOLHESUS_DATABASE_URL" ]; then
+            echo "::error::Configure o secret ACOLHESUS_DATABASE_URL antes de publicar."
+            exit 1
+          fi
+          npm run sync:sinan > sinan-sync-result.json
       - name: Upload source audit evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -58,5 +75,6 @@ jobs:
             sinan-catalog.json
             sinan-source-audit.json
             sinan-dry-run.json
+            sinan-sync-result.json
           if-no-files-found: ignore
           retention-days: 14
