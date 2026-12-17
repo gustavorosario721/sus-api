@@ -1,6 +1,6 @@
 # acolheSUS — Inteligência em Saúde Pública
 
-Aplicação full-stack evoluída sobre a estrutura existente do projeto. A interface utiliza React, Vite, Bootstrap, React Router, Recharts e React Leaflet; o backend é Node.js + Express executado como funções serverless na Vercel e consulta as APIs oficiais do Ministério da Saúde (DEMAS) e do IBGE. A arquitetura de hospedagem é Vercel + Supabase; não depende de Render ou de outro serviço de hospedagem. Supabase PostgreSQL/Auth é necessário para autenticação e persistência privada; sem a chave server-side, o cache e os logs operacionais do backend permanecem apenas em memória/desativados.
+Aplicação full-stack do AcolheSUS. A interface React/Vite é hospedada na Vercel; o backend central Node.js/Express é hospedado no Render. O Render consulta os agregados publicados no Supabase e preserva o Data Gateway autenticado para chamadas controladas ao DEMAS e ao IBGE. O navegador consome os endpoints Render por HTTP/JSON e não acessa diretamente as tabelas epidemiológicas.
 
 > **Integridade dos dados:** nenhum indicador demonstrativo é preenchido como dado real. As linhas são filtradas por allowlists; a tabela de arboviroses é agregada por ano e código de município informado pela API e suprime grupos com menos de cinco registros. Importante: no DEMAS, id_municip identifica o município da unidade notificadora, não o município de residência do paciente. Portanto, essa dimensão não pode ser usada como município de residência nem como base para cálculo de incidência. As visualizações territorial e temporal são agregadas separadamente, com limiar mínimo de cinco registros por grupo publicado. A contagem recebida não é apresentada como total nacional nem como incidência. Fontes com microdados e/ou autorização pendente permanecem bloqueadas para consulta pública.
 
@@ -47,6 +47,15 @@ Use o teste acima antes de testar a rota local correspondente. O código municip
 - Fontes e metodologia com catálogo de operações liberadas e bloqueadas para revisão.
 - Consultas salvas com favoritos, filtros, histórico e visualizações do mapa.
 
+## Arquitetura central Vercel + Render + Supabase
+
+- **Vercel:** frontend React/Vite; o navegador consome a API Render por meio de `VITE_API_BASE_URL`.
+- **Render:** API Express em `/api` e Data Gateway autenticado em `/v1/proxy`, no mesmo serviço.
+- **Supabase:** PostgreSQL; a API lê os agregados da view `public.epidemiological_annual` com chave secret exclusivamente server-side.
+- **Browser:** não consulta tabelas epidemiológicas nem recebe credenciais privilegiadas.
+
+O contrato dos filtros anuais, seleção múltipla de agravos/anos, município IBGE, paginação, proveniência e comparabilidade está em [docs/CONTRATO-API-EPIDEMIOLOGIA.md](docs/CONTRATO-API-EPIDEMIOLOGIA.md).
+
 ## Arquitetura e contratos internos
 
 O backend consulta e valida o Swagger oficial antes de aceitar parâmetros. Rotas internas incluem:
@@ -74,11 +83,11 @@ Detalhes estão em `docs/INTEGRACOES-DEMAS-IBGE.md` e a matriz de aceitação em
 
 ## Fontes de dados
 
-### Arquivos anuais SINAN — integração ainda não implementada
+### Arquivos anuais SINAN — pipeline de agregação 2019–2026
 
-O Portal de Dados Abertos do SUS publica recursos anuais e arquivos históricos para Dengue, Chikungunya e Zika. Há recursos compactados em JSON, CSV e Parquet; a listagem oficial de Dengue apresenta recursos por ano até 2026. Os recursos Parquet são disponibilizados em arquivos ZIP, por exemplo, Dengue 2025: DENGBR25.parquet.zip.
+O repositório contém o pipeline de descoberta, validação e agregação dos arquivos anuais oficiais para Dengue, Chikungunya e Zika, além da migration que disponibiliza a view `public.epidemiological_annual`. A API Render lê essa view e entrega somente agregados por ano e território.
 
-**Estado atual do projeto:** esses arquivos ainda não são importados para o Supabase nem utilizados como fonte alternativa automática pelo frontend. Os filtros por ano da aplicação continuam dependentes dos endpoints DEMAS até que a ingestão anual seja implementada, validada e implantada.
+**Estado operacional:** a existência do pipeline e da migration no Git não comprova, por si só, que a migration foi aplicada e que todos os agregados foram publicados no Supabase remoto. A disponibilidade da consulta depende da view, dos dados carregados e da variável `SUPABASE_SECRET_KEY` configurada no Render. A janela suportada pela API é fixa em 2019–2026; não são solicitados anos futuros.
 
 Antes de uma ingestão:
 - Descobrir recursos por metadados CKAN, sem presumir URLs fixas ou que todos os anos tenham os mesmos formatos.

@@ -210,6 +210,9 @@ app.post('/v1/proxy', failedAuthLimiter, requireServiceToken, proxyLimiter, asyn
   }
 });
 
+// API principal AcolheSUS; mantém /v1/proxy e /health do Data Gateway.
+app.use(backendApp);
+
 app.use((error, _req, res, _next) => {
   const status = Number(error.status || 500);
   res.status(status >= 400 && status <= 599 ? status : 500).json({
