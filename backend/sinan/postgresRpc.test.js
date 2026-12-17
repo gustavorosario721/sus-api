@@ -29,10 +29,11 @@ test('valida modo sessão, porta 5432, identidade runtime e TLS verify-full', ()
 });
 
 test('configura TLS verificado e chama somente as cinco RPCs permitidas', async () => {
-  const transport = await createSupabasePostgresRpc({ databaseUrl: validUrl, ClientClass: FakeClient });
+  const transport = await createSupabasePostgresRpc({ databaseUrl: validUrl, ClientClass: FakeClient, caCertificate: '-----BEGIN CERTIFICATE-----\\nTEST\\n-----END CERTIFICATE-----' });
   const client = FakeClient.last;
   assert.equal(client.connected, true);
-  assert.deepEqual(client.options.ssl, { rejectUnauthorized: true });
+  assert.equal(client.options.ssl.rejectUnauthorized, true);
+  assert.match(client.options.ssl.ca, /BEGIN CERTIFICATE/);
   assert.equal(client.options.application_name, 'acolhesus-runtime-collector');
 
   const begin = await transport.rpc('begin_sync', {
@@ -66,7 +67,14 @@ test('configura TLS verificado e chama somente as cinco RPCs permitidas', async 
 });
 
 test('bloqueia RPC não prevista no contrato', async () => {
-  const transport = await createSupabasePostgresRpc({ databaseUrl: validUrl, ClientClass: FakeClient });
+  const transport = await createSupabasePostgresRpc({ databaseUrl: validUrl, ClientClass: FakeClient, caCertificate: '-----BEGIN CERTIFICATE-----\\nTEST\\n-----END CERTIFICATE-----' });
   await assert.rejects(transport.rpc('drop_table', {}), /não permitida/);
   await transport.close();
+});
+
+test('recusa conexão sem certificado raiz confiável', async () => {
+  await assert.rejects(
+    createSupabasePostgresRpc({ databaseUrl: validUrl, ClientClass: FakeClient, caCertificate: '' }),
+    /ACOLHESUS_DB_CA_CERT/
+  );
 });
