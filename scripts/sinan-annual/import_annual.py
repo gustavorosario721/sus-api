@@ -60,7 +60,9 @@ def discover():
   for year in YEARS:
    choices=by_year[year]
    if not choices: raise RuntimeError(f"Recurso anual ausente no catálogo: {disease}/{year}")
-   choices.sort(key=lambda x:(x[0],x[1]),reverse=False)
+   best_rank=min(item[0] for item in choices)
+   choices=[item for item in choices if item[0]==best_rank]
+   choices.sort(key=lambda item:item[1],reverse=True)
    result[disease][year]=(choices[0][2],choices[0][3])
  return result
 
@@ -107,7 +109,7 @@ def finish(disease,year,aggregates,report):
 def csv_chunks(path):
  try: import pandas as pd
  except ImportError as e: raise RuntimeError("Instale pandas para processar CSVs grandes: pip install pandas") from e
- sample=path.read_bytes()[:65536]
+ with path.open("rb") as stream: sample=stream.read(65536)
  encoding="utf-8-sig"
  try: sample.decode(encoding)
  except UnicodeDecodeError: encoding="latin-1"
