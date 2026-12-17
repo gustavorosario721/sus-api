@@ -145,6 +145,19 @@ class AnnualImporterTests(unittest.TestCase):
         self.assertEqual(report["suppressed_groups"], 1)
         self.assertEqual(len(records), 1)
         self.assertEqual(records[0]["territory_code"], "35")
+    
+    def test_small_confirmed_count_is_not_suppressed_when_group_has_five_notifications(self):
+        aggregates = {
+            ("state", "29"): IMPORTER.empty() | {
+                "notification_count": 8, "probable_cases": 8,
+                "confirmed_cases": 2, "discarded_cases": 0,
+            },
+        }
+        records, report = IMPORTER.finish("dengue", 2019, aggregates, {})
+        self.assertEqual(report["suppressed_groups"], 0)
+        self.assertEqual(len(records), 1)
+        self.assertEqual(records[0]["measures"]["confirmed_cases"], 2)
+
 
 
 if __name__ == "__main__":
