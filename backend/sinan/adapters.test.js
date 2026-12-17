@@ -7,7 +7,7 @@ import { getSinanSchema, validateSinanSchema } from './schemas.js';
 const crosswalk = new Map([['292740', { status: 'matched', ibgeCode: '2927408', ufCode: '29' }]]);
 function sinanRow(overrides = {}) {
   return {
-    TP_NOT: '2', ID_AGRAVO: 'A90', NU_ANO: '2026', SEM_NOT: '202601',
+    TP_NOT: '2', ID_AGRAVO: 'A90', DT_NOTIFIC: new Date('2026-01-04T00:00:00.000Z'), NU_ANO: '2026', SEM_NOT: '202601',
     SG_UF: '29', ID_MN_RESI: '292740', CLASSI_FIN: '10',
     CRITERIO: '1', NDUPLIC_N: '0', NM_PACIENT: 'NOME TESTE',
     NU_CNS: '000000000000000', ...overrides
@@ -24,6 +24,11 @@ test('Dengue usa ano e semana de notificação, com município IBGE validado', a
   assert.ok(result.records.some(row => row.territory_level === 'state' && row.territory_code === '29'));
   const municipality = result.records.find(row => row.territory_level === 'municipality');
   assert.equal(municipality.dimensions.period_basis, 'notification');
+  assert.equal(result.reconciliation.sourceRowsBalanced, true);
+  assert.equal(result.reconciliation.byTerritoryLevel.municipality.balanced, true);
+  assert.equal(result.reconciliation.byTerritoryLevel.state.balanced, true);
+  assert.equal(result.aggregateCasesByTerritoryLevel.municipality, 5);
+  assert.equal(result.aggregateCasesByTerritoryLevel.state, 5);
   assert.deepEqual(municipality.source_metadata.source_municipality_codes, ['292740']);
 });
 test('Dengue exclui somente duplicidades marcadas para não contar', async () => {
@@ -62,6 +67,19 @@ test('Zika mantém NDUPLIC_N=1, exclui somente 2 e não interpreta CLASSI_FIN=8'
   assert.equal(result.rejectedByReason.duplicate, 1);
   assert.equal(result.records[0].dimensions.classification_scope, 'confirmed_final_classification');
 });
+test('DT_NOTIFIC ausente, inválida ou incompatível com NU_ANO é tratada explicitamente', async () => {
+  const invalidDate = await adaptDengueRows(Array.from({ length: 5 }, () => sinanRow({ DT_NOTIFIC: '2026-02-31' })));
+  assert.equal(invalidDate.acceptedRecordCount, 0);
+  assert.equal(invalidDate.rejectedByReason.notification_date, 5);
+
+  const missingDate = await adaptDengueRows(Array.from({ length: 5 }, () => sinanRow({ DT_NOTIFIC: null })));
+  assert.equal(missingDate.acceptedRecordCount, 0);
+  assert.equal(missingDate.rejectedByReason.notification_date, 5);
+
+  const mismatchedYear = await adaptDengueRows(Array.from({ length: 5 }, () => sinanRow({ DT_NOTIFIC: new Date('2025-12-31T00:00:00.000Z') })));
+  assert.equal(mismatchedYear.acceptedRecordCount, 0);
+  assert.equal(mismatchedYear.rejectedByReason.temporal, 5);
+});
 test('CRITERIO=3 (em investigação) não é publicado como classificação confirmada', async () => {
   const dengue = await adaptDengueRows(Array.from({ length: 5 }, () => sinanRow({ CLASSI_FIN: '10', CRITERIO: '3' })));
   assert.equal(dengue.acceptedRecordCount, 0);
@@ -85,6 +103,9 @@ test('supressão de grupos pequenos usa mínimo de cinco', async () => {
   assert.equal(result.records.length, 0);
   assert.equal(result.suppressedGroups, 2);
   assert.equal(result.privacy.minimumGroupSize, 5);
+  assert.deepEqual(result.suppressedCasesByTerritoryLevel, { municipality: 4, state: 4 });
+  assert.equal(result.reconciliation.byTerritoryLevel.municipality.balanced, true);
+  assert.equal(result.reconciliation.byTerritoryLevel.state.balanced, true);
 });
 test('período inconsistente com NU_ANO é rejeitado', async () => {
   const result = await adaptDengueRows(Array.from({ length: 5 }, () => sinanRow({ SEM_NOT: '202501' })));
@@ -96,6 +117,9 @@ test('código sem crosswalk não vira município: UF é preservada e pendência 
   assert.equal(result.acceptedRecordCount, 5);
   assert.equal(result.unresolvedMunicipalityRecordCount, 5);
   assert.equal(result.stateFallbackRecordCount, 5);
+  assert.equal(result.rowsByTerritoryLevel.state, 5);
+  assert.equal(result.aggregateCasesByTerritoryLevel.state, 5);
+  assert.equal(result.reconciliation.byTerritoryLevel.state.balanced, true);
   assert.deepEqual(result.records.map(row => row.territory_level), ['state']);
   assert.deepEqual(result.records[0].source_metadata.unresolved_source_municipality_codes, [
     { status: 'crosswalk_unavailable', source_code: '292740', record_count: 5 }

@@ -1,13 +1,32 @@
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { buildIbgeMunicipalityCrosswalk, IBGE_LOCALITIES_API } from '../backend/sinan/municipalityCrosswalk.js';
 
 const outputPath = resolve(process.argv[2] || 'backend/sinan/data/ibge-municipality-crosswalk.json');
-const response = await fetch(IBGE_LOCALITIES_API, {
-  headers: { Accept: 'application/json' },
-  signal: AbortSignal.timeout(30000)
-});
-if (!response.ok) throw new Error(`IBGE Localidades respondeu HTTP ${response.status}.`);
+let response;
+try {
+  response = await fetch(IBGE_LOCALITIES_API, {
+    headers: { Accept: 'application/json', 'User-Agent': 'AcolheSUS-SINAN-Crosswalk/1.0' },
+    signal: AbortSignal.timeout(30000)
+  });
+} catch (error) {
+  response = null;
+}
+if (!response?.ok) {
+  try {
+    const existing = JSON.parse(await readFile(outputPath, 'utf8'));
+    if (existing?.crosswalk && Object.keys(existing.crosswalk).length >= 5000) {
+      process.stdout.write(JSON.stringify({
+        outputPath, reusedPinnedSnapshot: true, retrieved_at: existing.retrieved_at,
+        stats: existing.stats, warning: 'IBGE API indisponível/rate-limited; snapshot oficial existente preservado.'
+      }) + '\n');
+      process.exit(0);
+    }
+  } catch {
+    // No usable pinned snapshot is available; report the upstream failure below.
+  }
+  throw new Error(`IBGE Localidades indisponível ou rate-limited (HTTP ${response?.status ?? 'sem resposta'}); nenhum snapshot válido encontrado.`);
+}
 const municipalities = await response.json();
 const built = buildIbgeMunicipalityCrosswalk(municipalities);
 if (built.stats.matchedCodes < 5000 || built.stats.ambiguousCodes > 0 || built.stats.invalidOfficialRows > 0) {

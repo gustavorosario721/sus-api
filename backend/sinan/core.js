@@ -9,6 +9,26 @@ function validYear(value) {
   const valueText = text(value);
   return /^\d{4}$/.test(valueText) && Number(valueText) >= 1900 && Number(valueText) <= 2100 ? valueText : null;
 }
+function notificationDateYear(value) {
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? null : value.getUTCFullYear();
+  }
+  if (typeof value === 'number' && Number.isFinite(value) && Number.isInteger(value)) {
+    const date = new Date(value * 86400000);
+    return Number.isNaN(date.getTime()) ? null : date.getUTCFullYear();
+  }
+  if (typeof value === 'bigint' && Number.isSafeInteger(Number(value))) {
+    const date = new Date(Number(value) * 86400000);
+    return Number.isNaN(date.getTime()) ? null : date.getUTCFullYear();
+  }
+  if (typeof value === 'string' && /^\\d{4}-\\d{2}-\\d{2}(?:T.*)?$/.test(value)) {
+    const date = new Date(value.length === 10 ? `${value}T00:00:00Z` : value);
+    if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value.slice(0, 10)) return null;
+    return date.getUTCFullYear();
+  }
+  return null;
+}
+
 function validEpiWeek(value, year) {
   const valueText = text(value);
   if (!/^\d{6}$/.test(valueText) || valueText.slice(0, 4) !== year) return null;
@@ -53,6 +73,7 @@ export function createSinanAccumulator(config, options = {}) {
   let rowsSeen = 0;
   let acceptedRows = 0;
   let stateFallbackRows = 0;
+  const rowsByTerritoryLevel = { municipality: 0, state: 0 };
 
   function addGroup({ year, period, territoryLevel, territoryCode, sourceMunicipalityCode, municipalityResolutionStatus }) {
     const key = [year, period, territoryLevel, territoryCode].join('|');
@@ -89,7 +110,17 @@ export function createSinanAccumulator(config, options = {}) {
     }
     const year = validYear(row.NU_ANO);
     const period = year && validEpiWeek(row.SEM_NOT, year);
-    if (!year || !period) {
+    const hasNotificationDate = row.DT_NOTIFIC !== null && row.DT_NOTIFIC !== undefined && text(row.DT_NOTIFIC) !== '';
+    const notificationYear = hasNotificationDate ? notificationDateYear(row.DT_NOTIFIC) : null;
+    if (!hasNotificationDate && !options.allowMissingNotificationDate) {
+      rejected.notification_date = (rejected.notification_date || 0) + 1;
+      return;
+    }
+    if (hasNotificationDate && notificationYear === null) {
+      rejected.notification_date = (rejected.notification_date || 0) + 1;
+      return;
+    }
+    if (!year || !period || (notificationYear !== null && notificationYear !== Number(year))) {
       rejected.temporal = (rejected.temporal || 0) + 1;
       return;
     }
@@ -108,6 +139,8 @@ export function createSinanAccumulator(config, options = {}) {
     }
 
     acceptedRows += 1;
+    if (territory.municipality) rowsByTerritoryLevel.municipality += 1;
+    if (territory.state) rowsByTerritoryLevel.state += 1;
     if (territory.municipality) addGroup({
       year, period, territoryLevel: 'municipality', territoryCode: territory.municipality,
       sourceMunicipalityCode: territory.sourceMunicipalityCode
@@ -122,9 +155,11 @@ export function createSinanAccumulator(config, options = {}) {
   function finish() {
     const records = [];
     let suppressedGroups = 0;
+    const suppressedCasesByTerritoryLevel = { municipality: 0, state: 0 };
     for (const group of groups.values()) {
       if (group.count < SINAN_MIN_GROUP_SIZE) {
         suppressedGroups += 1;
+        suppressedCasesByTerritoryLevel[group.territoryLevel] += group.count;
         continue;
       }
       const identity = [config.datasetKey, group.year, group.period, group.territoryLevel, group.territoryCode].join('|');
@@ -173,6 +208,19 @@ export function createSinanAccumulator(config, options = {}) {
       || a.territory_level.localeCompare(b.territory_level)
       || a.territory_code.localeCompare(b.territory_code));
 
+    const aggregateCasesByTerritoryLevel = {
+      municipality: records.filter(record => record.territory_level === 'municipality').reduce((sum, record) => sum + record.measures.cases, 0),
+      state: records.filter(record => record.territory_level === 'state').reduce((sum, record) => sum + record.measures.cases, 0)
+    };
+    const reconciliation = {
+      sourceRowsBalanced: rowsSeen === acceptedRows + Object.values(rejected).reduce((sum, count) => sum + count, 0),
+      byTerritoryLevel: Object.fromEntries(['municipality', 'state'].map(level => [level, {
+        inputRows: rowsByTerritoryLevel[level],
+        aggregateCases: aggregateCasesByTerritoryLevel[level],
+        suppressedCases: suppressedCasesByTerritoryLevel[level],
+        balanced: rowsByTerritoryLevel[level] === aggregateCasesByTerritoryLevel[level] + suppressedCasesByTerritoryLevel[level]
+      }]))
+    };
     const unresolvedMunicipalityRecordCount = Object.entries(municipalityResolution)
       .filter(([status]) => status !== 'matched')
       .reduce((sum, [, count]) => sum + count, 0);
@@ -198,6 +246,10 @@ export function createSinanAccumulator(config, options = {}) {
         municipality: records.filter(record => record.territory_level === 'municipality').length,
         state: records.filter(record => record.territory_level === 'state').length
       },
+      rowsByTerritoryLevel,
+      suppressedCasesByTerritoryLevel,
+      aggregateCasesByTerritoryLevel,
+      reconciliation,
       privacy: {
         aggregated: true,
         piiFieldsPersisted: false,

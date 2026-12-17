@@ -54,6 +54,10 @@ try {
       stateFallbackRecordCount: result.stateFallbackRecordCount,
       suppressedGroups: result.suppressedGroups,
       aggregateCountsByTerritoryLevel: result.aggregateCountsByTerritoryLevel,
+      rowsByTerritoryLevel: result.rowsByTerritoryLevel,
+      aggregateCasesByTerritoryLevel: result.aggregateCasesByTerritoryLevel,
+      suppressedCasesByTerritoryLevel: result.suppressedCasesByTerritoryLevel,
+      reconciliation: result.reconciliation,
       publishedGroupCount: result.records.length,
       referenceYears: [...new Set(result.records.map(record => record.reference_year))].sort()
     });

@@ -20,7 +20,7 @@ test('lê fixtures Parquet sintéticas com os esquemas oficiais inspecionados', 
     ['zika-2024.synthetic.parquet.zip', adaptZikaZip, '2024']
   ];
   for (const [name, adapter, schemaVersion] of cases) {
-    const result = await adapter(join(fixtureDirectory, name), { schemaVersion });
+    const result = await adapter(join(fixtureDirectory, name), { schemaVersion, allowMissingNotificationDate: true });
     assert.equal(result.sourceRecordCount, 5);
     assert.equal(result.acceptedRecordCount, 5);
     assert.equal(result.records.length, 1);

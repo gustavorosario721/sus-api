@@ -30,7 +30,7 @@ export const SINAN_SCHEMAS = Object.freeze({
 });
 
 export const SINAN_READ_COLUMNS = Object.freeze([
-  'TP_NOT', 'ID_AGRAVO', 'NU_ANO', 'SEM_NOT', 'SG_UF', 'ID_MN_RESI',
+  'TP_NOT', 'ID_AGRAVO', 'DT_NOTIFIC', 'NU_ANO', 'SEM_NOT', 'SG_UF', 'ID_MN_RESI',
   'CLASSI_FIN', 'CRITERIO', 'NDUPLIC_N'
 ]);
 

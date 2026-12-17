@@ -73,7 +73,7 @@ NDUPLIC_N segue a semântica documentada pelo SINAN: 1 significa “não é dupl
 
 Nenhum dos cinco Parquet contém campos de nome do paciente, nome da mãe, CNS, CPF ou telefone. Isso não torna as linhas anônimas: há campos individuais sensíveis, como idade, sexo, gestação, raça/cor, escolaridade, datas de notificação/sintomas/óbito, sinais clínicos e identificadores de unidade notificadora.
 
-O leitor seleciona apenas nove colunas necessárias ao processamento; não carrega os campos demográficos/clínicos individuais para a saída. O adaptador mantém em memória somente contadores por ano, semana e território. A saída contém apenas agregados com no mínimo cinco notificações por grupo. Nenhuma escrita ao Supabase foi integrada.
+O leitor seleciona apenas dez colunas necessárias ao processamento (incluindo `DT_NOTIFIC` para validar o ano da notificação); não carrega os campos demográficos/clínicos individuais para a saída. O adaptador mantém em memória somente contadores por ano, semana e território. A saída contém apenas agregados com no mínimo cinco notificações por grupo. Nenhuma escrita ao Supabase foi integrada.
 
 ## Adaptadores implementados
 
@@ -112,10 +112,10 @@ As linhas aceitas passaram pela classificação documentada, tipo de notificaç�
 1. Dengue só tem esquema 2025 inspecionado; esquemas históricos e anos posteriores não são aceitos pelo validador.
 2. Chikungunya só suporta os esquemas 2025 e 2026 inspecionados.
 3. Zika só suporta 2024 e 2026; a classificação 8 permanece fora da contagem até documentação específica.
-4. Códigos municipais SINAN de seis dígitos ainda não são convertidos para o código IBGE de sete dígitos.
+4. O snapshot oficial IBGE cobre 5.571 códigos municipais atuais; códigos desconhecidos, ausentes, ambíguos ou com UF divergente não recebem conversão presumida e ficam em fallback estadual quando possível.
 5. Não existe coletor Render, credencial de escrita, sincronização real ou publicação Supabase nesta etapa.
 
 
 ## Qualidade epidemiológica e contrato do coletor
 
-A revisão complementar está registrada em `docs/QUALIDADE-EPIDEMIOLOGICA-COLETOR.md`. `NU_ANO` e `SEM_NOT` são ano/semana de notificação; `DT_SIN_PRI` e `DT_ENCERRA` não são usados como período de referência. O código municipal SINAN de seis dígitos só será emitido como território municipal após correspondência exata com código IBGE de sete dígitos. Sem crosswalk, o adaptador mantém apenas o nível estadual e contabiliza a pendência. A classificação 8 de Zika permanece sem interpretação. A camada de integração traduz o agregado ao contrato SQL e deixa de enviar a chave SHA-256 interna, pois o banco calcula sua própria chave MD5 de 32 caracteres.
+A revisão complementar está registrada em `docs/QUALIDADE-EPIDEMIOLOGICA-COLETOR.md`. `DT_NOTIFIC` é validada e seu ano deve coincidir com `NU_ANO`; `SEM_NOT` é validada quanto ao formato e ano. `DT_SIN_PRI` e `DT_ENCERRA` não são usados como período de referência. O código municipal SINAN de seis dígitos só será emitido como território municipal após correspondência exata com código IBGE de sete dígitos. Sem crosswalk, o adaptador mantém apenas o nível estadual e contabiliza a pendência. Dengue/Chikungunya exigem `CRITERIO=1/2`; `CRITERIO=3` (em investigação) é excluído. Zika conta `CLASSI_FIN=1` como confirmado, mas a classificação 8 permanece sem interpretação. A camada de integração traduz o agregado ao contrato SQL e deixa de enviar a chave SHA-256 interna, pois o banco calcula sua própria chave MD5 de 32 caracteres.
