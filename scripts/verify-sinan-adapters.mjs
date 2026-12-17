@@ -56,7 +56,12 @@ try {
       })).sort((a, b) => a.record_key.localeCompare(b.record_key));
       return [year, {
         groupCount: yearRecords.length,
-        casesTotal: yearRecords.reduce((sum, record) => sum + Number(record.measures?.cases || 0), 0),
+        casesByTerritoryLevel: {
+          municipality: yearRecords.filter(record => record.territory_level === 'municipality')
+            .reduce((sum, record) => sum + Number(record.measures?.cases || 0), 0),
+          state: yearRecords.filter(record => record.territory_level === 'state')
+            .reduce((sum, record) => sum + Number(record.measures?.cases || 0), 0)
+        },
         municipalityGroups: yearRecords.filter(record => record.territory_level === 'municipality').length,
         stateGroups: yearRecords.filter(record => record.territory_level === 'state').length,
         contentSha256: createHash('sha256').update(JSON.stringify(canonical)).digest('hex')
