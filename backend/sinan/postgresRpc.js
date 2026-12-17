@@ -48,7 +48,7 @@ export function validateSupavisorConnectionString(connectionString) {
   if (Number(parsed.port || 5432) !== 5432) {
     throw new Error('O coletor exige Supavisor em modo sessão, porta 5432.');
   }
-  const expectedUser = \`acolhesus_runtime.\${PROJECT_REF}\`;
+  const expectedUser = `acolhesus_runtime.${PROJECT_REF}`;
   if (decodeURIComponent(parsed.username) !== expectedUser) {
     throw new Error('A conexão deve autenticar exclusivamente como acolhesus_runtime.');
   }
