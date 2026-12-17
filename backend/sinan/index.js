@@ -11,3 +11,5 @@ export { createSupabaseSyncPlan, executeSupabaseSyncPlan } from './collectorCont
 export { getEpidemiologicalWeek, resolveEpidemiologicalPeriod } from './epidemiologicalCalendar.js';
 export { runSinanDryRun, simulateSupabaseSyncPlan, DEFAULT_SINAN_RESOURCES } from './dryRunCollector.js';
 export { consolidateSinanSnapshots, hashArchiveBytes } from './consolidate.js';
+export { runSinanCollector } from './dryRunCollector.js';
+export { createSupabasePostgresRpc, validateSupavisorConnectionString } from './postgresRpc.js';
