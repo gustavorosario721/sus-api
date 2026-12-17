@@ -112,6 +112,40 @@ begin
   perform private.validate_sync(v_failure_id);
   perform private.record_sync_failure(v_failure_id, 'SOURCE_TIMEOUT', 'Falha simulada de fonte', '{"test_case":"epidemiological_sync_core_test"}'::jsonb);
 
+  -- Uma segunda versão válida é publicada sem apagar o snapshot anterior.
+  v_begin := private.begin_sync(
+    'dengue', 'demas', 'test-publish-key-0005',
+    'https://example.invalid/dengue/test-3', null, 1,
+    '{"test_case":"epidemiological_sync_core_test"}'::jsonb
+  );
+  v_failure_id := (v_begin->>'sync_id')::uuid;
+  perform private.append_sync_batch(
+    v_failure_id, 1,
+    '[{"reference_year":2026,"territory_level":"state","territory_code":"29","dimensions":{"age_group":"all"},"measures":{"cases":9}}]'::jsonb
+  );
+  perform private.validate_sync(v_failure_id);
+  perform private.publish_sync(v_failure_id);
+
+  -- Uma versão sem agregados publicáveis não pode substituir a anterior.
+  v_begin := private.begin_sync(
+    'dengue', 'demas', 'test-small-key-0006',
+    'https://example.invalid/dengue/test-4', null, 1,
+    '{"test_case":"epidemiological_sync_core_test"}'::jsonb
+  );
+  v_failure_id := (v_begin->>'sync_id')::uuid;
+  perform private.append_sync_batch(
+    v_failure_id, 1,
+    '[{"reference_year":2026,"territory_level":"state","territory_code":"29","dimensions":{"age_group":"under-five"},"measures":{"cases":2}}]'::jsonb
+  );
+  perform private.validate_sync(v_failure_id);
+  begin
+    perform private.publish_sync(v_failure_id);
+    raise exception 'FAIL: publicação abaixo do limiar foi aceita';
+  exception when sqlstate '22023' then
+    null;
+  end;
+  perform private.record_sync_failure(v_failure_id, 'PRIVACY_THRESHOLD', 'Nenhum agregado publicável', '{"test_case":"epidemiological_sync_core_test"}'::jsonb);
+
   -- Lote inválido (campo identificável) deve falhar atomicamente.
   v_begin := private.begin_sync(
     'zika', 'sinan_annual', 'test-atomic-key-0003',
@@ -170,7 +204,7 @@ begin
   where r.metadata->>'test_case' = 'epidemiological_sync_core_test'
     and v.dataset_key = 'dengue';
 
-  if v_version_count <> 2 then
+  if v_version_count <> 4 then
     raise exception 'FAIL: versões dengue esperadas=2, encontradas=%', v_version_count;
   end if;
 
@@ -192,7 +226,7 @@ begin
   from public.epidemiological_public
   where dataset_key = 'dengue' and not is_current;
 
-  if v_public_current <> 1 or v_public_historical <> 0 then
+  if v_public_current <> 1 or v_public_historical <> 1 then
     raise exception 'FAIL: publicação atual/histórica inesperada (% / %)', v_public_current, v_public_historical;
   end if;
 
