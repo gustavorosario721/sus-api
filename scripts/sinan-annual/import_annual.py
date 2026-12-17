@@ -284,9 +284,8 @@ def rows_other(path,fmt):
    for event_prefix,event,value in ijson.parse(f):
     if event=="start_map" and (event_prefix=="item" or event_prefix.endswith(".item")):
      candidate=event_prefix; candidate_keys=set()
-    elif candidate and event=="map_key" and event_prefix.startswith(candidate+"."):
-     key=event_prefix[len(candidate)+1:]
-     if "." not in key: candidate_keys.add(key.upper())
+    elif candidate and event=="map_key" and event_prefix==candidate:
+     candidate_keys.add(str(value).upper())
     elif candidate and event=="end_map" and event_prefix==candidate:
      if FIELDS<=candidate_keys:
       prefix=candidate; break
