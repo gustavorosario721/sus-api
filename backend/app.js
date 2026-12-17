@@ -6,6 +6,7 @@ import { rateLimitSettings, exposesErrorDetail } from './runtimeConfig.js';
 import { INFOGRAPHIC_PAGE_LIMIT_DEFAULT } from './scopedAnalytics.js';
 import { RESOURCES, RESTRICTED_RESOURCES, RESOURCE_GROUPS } from './resources.js';
 import { requestExternalJson, getDataGatewayStatus } from './dataGateway.js';
+import { fetchPublishedEpidemiology } from './publishedEpidemiology.js';
 import { fetchResource, getResourceSchema, getSourceStatus, getResourceCatalog } from './ministry.js';
 import { cacheGet, cacheSet, cacheStats } from './cache.js';
 import { toGeoPoints } from './analytics.js';
@@ -169,6 +170,14 @@ app.get('/api/indicadores/epidemiologia', async (req, res, next) => {
     if (!epidemiologyIds.has(resource)) throw Object.assign(new Error('Selecione Dengue, Zika ou chikungunya.'), { status: 400 });
     const params = getQuery(req);
     delete params.resource;
+    // SINAN publicado é uma fonte explicitamente opt-in. DEMAS continua sendo
+    // o caminho padrão e também o fallback quando ainda não há snapshot público.
+    const requestedSource = params.fonte;
+    delete params.fonte;
+    if (requestedSource === 'sinan') {
+      const published = await fetchPublishedEpidemiology(resource, params);
+      if (published) return res.json(published);
+    }
     res.json(await fetchResource(resource, params));
   } catch (error) { next(error); }
 });
