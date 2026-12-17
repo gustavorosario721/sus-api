@@ -64,10 +64,19 @@ test('retorna null quando não há snapshot: permite fallback DEMAS', async () =
 
 test('retorna null se uma página falhar, sem devolver snapshot parcial', async () => {
   const { client } = fakeClient({ pages: [Array.from({ length: 1000 }, (_, index) => row(index))], failAt: 1 });
-  assert.equal(await fetchPublishedEpidemiology('chikungunya', {}, client), null);
+  assert.deepEqual(await fetchPublishedEpidemiology('chikungunya', {}, client), { fallbackReason: 'supabase_page_failed' });
 });
 
 test('não consulta datasets desconhecidos nem sem cliente', async () => {
   assert.equal(await fetchPublishedEpidemiology('unknown', {}, {}), null);
   assert.equal(await fetchPublishedEpidemiology('dengue', {}, null), null);
+});
+
+test('descarta snapshot inteiro quando a mesma chave aparece com conteúdo divergente', async () => {
+  const duplicateA = row(1);
+  const duplicateB = { ...row(1), measures: { cases: 99 } };
+  const { client } = fakeClient({ pages: [[duplicateA, duplicateB]] });
+  assert.deepEqual(await fetchPublishedEpidemiology('dengue', {}, client), {
+    fallbackReason: 'conflicting_duplicate_record'
+  });
 });
