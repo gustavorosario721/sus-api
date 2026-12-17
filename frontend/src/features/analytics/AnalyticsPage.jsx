@@ -21,13 +21,31 @@ export function AnalyticsPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [showTable, setShowTable] = useState(false);
+  const [comparisonYears, setComparisonYears] = useState([]);
+  const [comparisonResult, setComparisonResult] = useState(null);
+  const [comparisonLoading, setComparisonLoading] = useState(false);
+  const [comparisonError, setComparisonError] = useState(null);
+  const comparisonRequestRef = useRef(null);
   const requestRef = useRef(null);
   useEffect(() => {
     let active = true;
     requestRef.current?.abort();
+    comparisonRequestRef.current?.abort();
     setResult(null); setResultFilters({}); setParams({}); setSchema(null); setError(null); setLoading(false); setShowTable(false);
-    getResourceSchema(resource).then(value => { if (active) setSchema(value); }).catch(err => { if (active) setError(err); });
-    return () => { active = false; requestRef.current?.abort(); };
+    setComparisonResult(null); setComparisonError(null); setComparisonLoading(false); setComparisonYears([]);
+    getResourceSchema(resource).then(value => {
+      if (!active) return;
+      setSchema(value);
+      const year = value.parameters?.find(parameter => parameter.in === 'query' && parameter.name === 'nu_ano');
+      if (year && ['zika', 'chikungunya'].includes(resource)) {
+        const maximum = Number(year.maximum) || new Date().getFullYear();
+        const minimum = Number(year.minimum) || (resource === 'zika' ? 2015 : 2014);
+        const first = String(Math.max(minimum, maximum - 1));
+        const second = String(maximum);
+        setComparisonYears(first === second ? [first] : [first, second]);
+      }
+    }).catch(err => { if (active) setError(err); });
+    return () => { active = false; requestRef.current?.abort(); comparisonRequestRef.current?.abort(); };
   }, [resource]);
   const run = async (filters = params) => {
     requestRef.current?.abort();
@@ -48,6 +66,41 @@ export function AnalyticsPage() {
     finally { if (requestRef.current === controller) setLoading(false); }
   };
   const analytics = result?.analytics;
+  const supportsYearComparison = ['zika', 'chikungunya'].includes(resource)
+    && Boolean(schema?.parameters?.some(parameter => parameter.in === 'query' && parameter.name === 'nu_ano'));
+  const yearParameter = schema?.parameters?.find(parameter => parameter.in === 'query' && parameter.name === 'nu_ano');
+  const comparisonYearOptions = yearParameter ? Array.from(
+    { length: Math.max(0, Math.min(100, Number(yearParameter.maximum) - Number(yearParameter.minimum) + 1)) },
+    (_value, index) => String(Number(yearParameter.maximum) - index)
+  ).filter(year => Number(year) >= Number(yearParameter.minimum)) : [];
+  const runYearComparison = async () => {
+    if (!supportsYearComparison || comparisonYears.length !== 2 || comparisonYears[0] === comparisonYears[1]) return;
+    comparisonRequestRef.current?.abort();
+    const controller = new AbortController();
+    comparisonRequestRef.current = controller;
+    setComparisonLoading(true); setComparisonError(null); setComparisonResult(null);
+    const baseFilters = Object.fromEntries(Object.entries(params).filter(([name, value]) => name !== 'nu_ano' && String(value ?? '').trim() !== ''));
+    const requests = comparisonYears.map(year => {
+      const filters = { ...baseFilters, nu_ano: year };
+      const validationMessage = validateVisibleFilters(filters, schema, resource);
+      if (validationMessage) throw new Error(validationMessage);
+      return getInfographicData(resource, filters, { signal: controller.signal });
+    });
+    try {
+      const [first, second] = await Promise.all(requests);
+      if (!controller.signal.aborted) setComparisonResult({ years: [...comparisonYears], results: [first, second], filters: baseFilters });
+    } catch (err) {
+      if (err.name !== 'AbortError' && !controller.signal.aborted) setComparisonError(err);
+    } finally {
+      if (comparisonRequestRef.current === controller) setComparisonLoading(false);
+    }
+  };
+  const comparisonValue = data => {
+    const value = data?.analytics?.totalMeasureInPage;
+    if (value !== null && value !== undefined && Number.isFinite(Number(value))) return Number(value);
+    const fallback = data?.scope?.rowsRead ?? data?.sourceRecordCount;
+    return fallback === null || fallback === undefined ? null : Number(fallback);
+  };
   // Keep the infographic resilient when older or partial API responses omit dimensions.
   const dimensions = analytics?.dimensions && typeof analytics.dimensions === 'object' ? analytics.dimensions : {};
   const compositionNotApplicable = dimensions.composition?.status === 'not_applicable';
@@ -86,7 +139,10 @@ export function AnalyticsPage() {
   const draftFiltersChanged = Boolean(result) && normalizeFilters(params) !== normalizeFilters(resultFilters);
   const clearQuery = () => {
     requestRef.current?.abort();
+    comparisonRequestRef.current?.abort();
     requestRef.current = null;
+    comparisonRequestRef.current = null;
+    setComparisonResult(null); setComparisonError(null); setComparisonLoading(false);
     setLoading(false);
     setParams({});
     setResult(null);
@@ -116,11 +172,14 @@ export function AnalyticsPage() {
       <div className="infographic-query-title"><span className="infographic-query-icon"><SlidersHorizontal size={18} /></span><div><b>Monte seu recorte</b><small>Todos os filtros são opcionais. O painel só apresenta dados depois de consultar a fonte.</small></div></div>
       <div className="infographic-query-controls">
         <div className="field-wrap"><label htmlFor="infographic-resource">Conjunto de dados</label><select id="infographic-resource" className="form-select" value={resource} onChange={event => setResource(event.target.value)}>{resourceOptions.map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></div>
-        {splitQueryFields(resource, schema).basic.map(parameter => <QueryField key={parameter.name} parameter={parameter} value={params[parameter.name] || ''} onChange={(name, value) => setParams(previous => ({ ...previous, [name]: value }))} />)}
+        {splitQueryFields(resource, schema).basic.filter(parameter => !(supportsYearComparison && parameter.name === 'nu_ano')).map(parameter => <QueryField key={parameter.name} parameter={parameter} value={params[parameter.name] || ''} onChange={(name, value) => setParams(previous => ({ ...previous, [name]: value }))} />)}
         <button type="button" className="btn-primary-custom" onClick={() => run(params)} disabled={loading || !schema}>{loading ? <><span className="spinner-border spinner-border-sm" /> Consultando…</> : <><Search size={15} /> Gerar infográfico</>}</button>
         <button type="button" className="btn-outline-custom" onClick={clearQuery}><RefreshCw size={14} /> Limpar</button>
       </div>
-      {splitQueryFields(resource, schema).advanced.length > 0 && <details className="infographic-advanced"><summary><Filter size={14} /> Filtros adicionais <span>{splitQueryFields(resource, schema).advanced.length} opcionais</span></summary><div className="infographic-advanced-grid">{splitQueryFields(resource, schema).advanced.map(parameter => <QueryField key={parameter.name} parameter={parameter} value={params[parameter.name] || ''} onChange={(name, value) => setParams(previous => ({ ...previous, [name]: value }))} />)}</div></details>}
+      {supportsYearComparison && <div className="infographic-year-comparison-controls"><div><b>Comparar dois anos</b><small>Selecione dois anos da série histórica. Cada ano será consultado separadamente.</small></div><div className="infographic-year-selects">{[0, 1].map(index => <label key={index}>Ano {index === 0 ? 'A' : 'B'}<select className="form-select" value={comparisonYears[index] || ''} onChange={event => setComparisonYears(previous => { const next = [...previous]; next[index] = event.target.value; return next; })}><option value="" disabled>Selecione</option>{comparisonYearOptions.map(year => <option key={year} value={year} disabled={index === 1 && year === comparisonYears[0]}>{year}</option>)}</select></label>)}<button type="button" className="btn-primary-custom" onClick={runYearComparison} disabled={comparisonLoading || comparisonYears.length !== 2 || !comparisonYears[0] || !comparisonYears[1] || comparisonYears[0] === comparisonYears[1]}>{comparisonLoading ? <><span className="spinner-border spinner-border-sm" /> Comparando…</> : 'Comparar anos'}</button></div></div>}
+      {splitQueryFields(resource, schema).advanced.filter(parameter => !(supportsYearComparison && parameter.name === 'nu_ano')).length > 0 && <details className="infographic-advanced"><summary><Filter size={14} /> Filtros adicionais <span>{splitQueryFields(resource, schema).advanced.filter(parameter => !(supportsYearComparison && parameter.name === 'nu_ano')).length} opcionais</span></summary><div className="infographic-advanced-grid">{splitQueryFields(resource, schema).advanced.filter(parameter => !(supportsYearComparison && parameter.name === 'nu_ano')).map(parameter => <QueryField key={parameter.name} parameter={parameter} value={params[parameter.name] || ''} onChange={(name, value) => setParams(previous => ({ ...previous, [name]: value }))} />)}</div></details>}
+      {comparisonError && <ErrorPanel error={comparisonError} onRetry={runYearComparison} />}
+      {comparisonResult && <section className="infographic-year-comparison-result" aria-live="polite"><div className="infographic-year-comparison-heading"><div><span className="eyebrow">COMPARAÇÃO HISTÓRICA</span><h3>{comparisonResult.years[0]} × {comparisonResult.years[1]}</h3></div><small>{resource === 'zika' ? 'Zika' : 'Chikungunya'} · registros de notificação</small></div><div className="infographic-year-comparison-values">{comparisonResult.results.map((data, index) => <article key={comparisonResult.years[index]}><span>{comparisonResult.years[index]}</span><strong>{comparisonValue(data) === null ? '—' : formatNumber(comparisonValue(data))}</strong><small>{data.scope?.complete === false ? 'Consulta parcial' : 'Registros retornados no escopo'}</small></article>)}<article className="infographic-year-comparison-delta"><span>Variação entre os anos</span><strong>{comparisonValue(comparisonResult.results[0]) === null || comparisonValue(comparisonResult.results[1]) === null ? '—' : formatNumber(comparisonValue(comparisonResult.results[1]) - comparisonValue(comparisonResult.results[0]))}</strong><small>{comparisonValue(comparisonResult.results[0]) > 0 && comparisonValue(comparisonResult.results[1]) !== null ? `${((comparisonValue(comparisonResult.results[1]) - comparisonValue(comparisonResult.results[0])) / comparisonValue(comparisonResult.results[0]) * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% em relação ao ano A` : 'Variação percentual indisponível'}</small></article></div><p>As consultas foram feitas separadamente com os mesmos filtros territoriais e demais parâmetros. A diferença é B − A; não representa incidência ou risco populacional.</p></section>}
     </section>
     {error && <ErrorPanel error={error} onRetry={() => run(params)} />}
     {!result && !loading && !error && <section className="infographic-welcome"><div className="infographic-welcome-mark"><img src="/healthdata-logo-mark.webp" alt="" /></div><div><span className="eyebrow">LEITURA VISUAL, SEM DADOS FICTÍCIOS</span><h2>Seu painel começa com uma consulta.</h2><p>Selecione uma base e clique em <b>Gerar infográfico</b>. Os números, gráficos e destaques serão montados a partir da resposta oficial recebida.</p></div></section>}
