@@ -19,7 +19,7 @@ function isPermanentRpcError(error) {
 
   const code = String(error?.code ?? error?.cause?.code ?? '');
   if (PERMANENT_SQLSTATE_PREFIXES.some(prefix => code.startsWith(prefix))
-    || ['42501', 'P0002', 'P0001', '22023', '55000'].includes(code)) return true;
+    || ['42501', 'P0002', 'P0001', '22023'].includes(code)) return true;
   if (TRANSIENT_SQLSTATE_PREFIXES.some(prefix => code.startsWith(prefix))
     || ['40001', '40P01', '55P03', '57014', '57P01', '57P02', '57P03'].includes(code)) return false;
 
