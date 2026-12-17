@@ -78,7 +78,7 @@ test('DT_NOTIFIC ausente, inválida ou incompatível com NU_ANO é tratada expli
 
   const mismatchedYear = await adaptDengueRows(Array.from({ length: 5 }, () => sinanRow({ DT_NOTIFIC: new Date('2025-12-31T00:00:00.000Z') })));
   assert.equal(mismatchedYear.acceptedRecordCount, 0);
-  assert.equal(mismatchedYear.rejectedByReason.temporal, 5);
+  assert.equal(mismatchedYear.rejectedByReason.date_week_mismatch, 5);
 });
 test('CRITERIO=3 (em investigação) não é publicado como classificação confirmada', async () => {
   const dengue = await adaptDengueRows(Array.from({ length: 5 }, () => sinanRow({ CLASSI_FIN: '10', CRITERIO: '3' })));
@@ -110,7 +110,7 @@ test('supressão de grupos pequenos usa mínimo de cinco', async () => {
 test('período inconsistente com NU_ANO é rejeitado', async () => {
   const result = await adaptDengueRows(Array.from({ length: 5 }, () => sinanRow({ SEM_NOT: '202501' })));
   assert.equal(result.acceptedRecordCount, 0);
-  assert.equal(result.rejectedByReason.temporal, 5);
+  assert.equal(result.rejectedByReason.epidemiological_week, 5);
 });
 test('código sem crosswalk não vira município: UF é preservada e pendência contabilizada', async () => {
   const result = await adaptDengueRows(Array.from({ length: 5 }, () => sinanRow()));
