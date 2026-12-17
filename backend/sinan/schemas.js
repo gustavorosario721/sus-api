@@ -17,7 +17,8 @@ function descriptor(fields, dateFields) {
 
 export const SINAN_SCHEMAS = Object.freeze({
   dengue: Object.freeze({
-    '2025': Object.freeze(descriptor(DENGUE_FIELDS, DENGUE_DATES))
+    '2025': Object.freeze(descriptor(DENGUE_FIELDS, DENGUE_DATES)),
+    '2026': Object.freeze(descriptor(DENGUE_FIELDS, DENGUE_DATES))
   }),
   chikungunya: Object.freeze({
     '2025': Object.freeze(descriptor(CHIKUNGUNYA_FIELDS, CHIKUNGUNYA_DATES)),
@@ -25,6 +26,7 @@ export const SINAN_SCHEMAS = Object.freeze({
   }),
   zika: Object.freeze({
     '2024': Object.freeze(descriptor(ZIKA_FIELDS, ZIKA_DATES)),
+    '2025': Object.freeze(descriptor(ZIKA_FIELDS, ZIKA_DATES)),
     '2026': Object.freeze(descriptor(ZIKA_FIELDS, ZIKA_DATES))
   })
 });
