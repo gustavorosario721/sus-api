@@ -109,3 +109,26 @@ test('esquemas inspecionados são estritos e compatíveis entre anos confirmados
   assert.throws(() => validateSinanSchema('zika', '2024', changedType), /Tipo de coluna/);
   assert.throws(() => validateSinanSchema('dengue', '2024', []), /não inspecionada/);
 });
+
+test('município ausente usa somente a UF de residência, sem inventar município', async () => {
+  const rows = Array.from({ length: 5 }, () => sinanRow({ ID_MN_RESI: '' }));
+  const result = await adaptDengueRows(rows);
+  assert.equal(result.acceptedRecordCount, 5);
+  assert.equal(result.records.length, 1);
+  assert.equal(result.records[0].territory_level, 'state');
+  assert.equal(result.records[0].territory_code, 'BA');
+});
+
+test('ano/semana ausentes e ausência de todo território são rejeitados', async () => {
+  const missingTime = await adaptDengueRows(
+    Array.from({ length: 5 }, () => sinanRow({ NU_ANO: '', SEM_NOT: '' }))
+  );
+  assert.equal(missingTime.acceptedRecordCount, 0);
+  assert.equal(missingTime.rejectedByReason.temporal, 5);
+
+  const missingTerritory = await adaptDengueRows(
+    Array.from({ length: 5 }, () => sinanRow({ ID_MN_RESI: '', SG_UF: '' }))
+  );
+  assert.equal(missingTerritory.acceptedRecordCount, 0);
+  assert.equal(missingTerritory.rejectedByReason.territory, 5);
+});
