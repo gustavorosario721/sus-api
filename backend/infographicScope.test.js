@@ -18,6 +18,14 @@ const SWAGGER = {
         ]
       }
     },
+    '/arboviroses/zikavirus': { get: { parameters: [
+      { name: 'limit', in: 'query', type: 'integer', default: 100, description: 'Quantidade. Deve ser menor ou igual a 1000.' },
+      { name: 'offset', in: 'query', type: 'integer', description: 'Índice da página iniciado em zero.' }
+    ] } },
+    '/arboviroses/chikungunya': { get: { parameters: [
+      { name: 'limit', in: 'query', type: 'integer', default: 100, description: 'Quantidade. Deve ser menor ou igual a 1000.' },
+      { name: 'offset', in: 'query', type: 'integer', description: 'Índice da página iniciado em zero.' }
+    ] } },
     '/vigilancia-e-meio-ambiente/sinan-febre-maculosa': {
       get: {
         parameters: [
@@ -99,7 +107,45 @@ test('a failure after the first page returns a partial analysis that says so', a
     assert.equal(result.scope.pagesRead, 1);
     assert.equal(result.scope.complete, false);
     assert.deepEqual(result.analytics.byState, [{ name: 'BA', value: 5 }]);
-    assert.match(result.scope.note, /1 de 4 páginas/);
+    assert.equal(result.scope.interruptionReason, 'upstream_error');
+    assert.match(result.scope.note, /falhou após 1 página/);
+  });
+});
+
+test('Zika and Chikungunya infographic scans are capped at ten pages and explicitly partial', async () => {
+  await withDirectUpstream(async () => {
+    for (const resource of ['zika', 'chikungunya']) {
+      const requests = installTransport({ total: 20 });
+      const result = await fetchResource(resource, { limit: '1', id_municip: '2927408' }, { analyticsPages: 1000 });
+      assert.equal(result.scope.requestedPages, 10, `${resource} must use the disease-specific page cap`);
+      assert.equal(result.scope.pagesRead, 10);
+      assert.equal(result.scope.rowsRead, 10);
+      assert.equal(result.scope.complete, false);
+      assert.equal(result.scope.interruptionReason, 'page_limit');
+      assert.deepEqual(requests.map(request => request.offset), Array.from({ length: 10 }, (_, index) => index));
+    }
+  });
+});
+
+test('a manual refresh bypasses a short-lived partial cache and re-queries the source', async () => {
+  await withDirectUpstream(async () => {
+    installTransport({ total: 20, failFromOffset: 5 });
+    const filters = { limit: '5', id_municip: '2927409' };
+    const partial = await fetchResource('zika', filters, { analyticsPages: 1000 });
+    assert.equal(partial.scope.complete, false);
+
+    let dataCalls = 0;
+    setDataGatewayTransport({
+      get: async url => {
+        if (url.includes('/static/swagger.json')) return { status: 200, data: SWAGGER };
+        dataCalls += 1;
+        return { status: 200, data: rowsFor(6).slice(Number(new URL(url).searchParams.get('offset') || 0), Number(new URL(url).searchParams.get('offset') || 0) + 5) };
+      },
+      post: async () => { throw new Error('gateway not used in this test'); }
+    });
+    const refreshed = await fetchResource('zika', filters, { analyticsPages: 1000, forceRefresh: true });
+    assert.equal(dataCalls, 2, 'the refresh should fetch the first and terminal pages');
+    assert.equal(refreshed.scope.complete, true);
   });
 });
 
