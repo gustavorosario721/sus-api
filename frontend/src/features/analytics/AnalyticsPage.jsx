@@ -33,7 +33,7 @@ export function AnalyticsPage() {
     }).catch(err => { if (active) setError(err); });
     return () => { active = false; requestRef.current?.abort();  };
   }, [resource]);
-  const run = async (filters = params) => {
+  const run = async (filters = params, options = {}) => {
     requestRef.current?.abort();
     requestRef.current = null;
     setLoading(false);
@@ -46,7 +46,7 @@ export function AnalyticsPage() {
     const cleanFilters = Object.fromEntries(Object.entries(normalized).filter(([, value]) => String(value ?? '').trim() !== ''));
     setLoading(true); setError(null); setResult(null); setShowTable(false);
     try {
-      const data = await getInfographicData(resource, cleanFilters, { signal: controller.signal });
+      const data = await getInfographicData(resource, cleanFilters, { signal: controller.signal, refresh: options.refresh === true });
       if (!controller.signal.aborted) { setResult(data); setResultFilters(cleanFilters); }
     } catch (err) { if (err.name !== 'AbortError') setError(err); }
     finally { if (requestRef.current === controller) setLoading(false); }
@@ -92,7 +92,6 @@ export function AnalyticsPage() {
     requestRef.current?.abort();
     
     requestRef.current = null;
-    setComparisonError(null); setComparisonLoading(false);
     setLoading(false);
     setParams({});
     setResult(null);
@@ -146,7 +145,7 @@ export function AnalyticsPage() {
       </section>
       {result.warning && <div className="cache-warning"><AlertCircle size={15} /> {result.warning}</div>}
       {result.privacy?.note && <div className="methodology-warning"><ShieldCheck size={16} /><span>{result.privacy.note}</span></div>}
-      {result.scope?.note && <div className="infographic-chart-footnote">{result.scope.note}</div>}
+      {result.scope?.note && <div className={`infographic-chart-footnote ${result.scope.complete === false ? 'methodology-warning' : ''}`} role={result.scope.complete === false ? 'status' : undefined}>{result.scope.complete === false && <AlertCircle size={15} />} <span>{result.scope.note}</span>{result.scope.complete === false && <button type="button" className="btn-outline-custom" onClick={() => run(resultFilters, { refresh: true })} disabled={loading}><RefreshCw size={14} /> Tentar novamente</button>}</div>}
       <section className="infographic-kpi-grid" aria-label="Indicadores do recorte consultado">
         <article className="infographic-kpi infographic-kpi-primary"><span>Registros recebidos</span><strong>{formatNumber(sourceRowsInScope)}</strong><small>{result.scope ? 'Linhas recebidas da fonte no escopo analisado' : 'Linhas recebidas da fonte nesta consulta'}</small></article>
         <article className="infographic-kpi"><span>{seriesLabel}</span><strong>{analytics?.totalMeasureInPage === null || analytics?.totalMeasureInPage === undefined ? '—' : formatNumber(analytics.totalMeasureInPage)}</strong><small>{analytics?.totalMeasureInPage === null || analytics?.totalMeasureInPage === undefined ? 'A fonte não informou uma medida somável' : 'Soma calculada somente nos registros desta página'}</small></article>
