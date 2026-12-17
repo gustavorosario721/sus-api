@@ -26,7 +26,7 @@ export function simulateSupabaseSyncPlan(plan, ledger = new Map()) {
   }
   const idempotencyKey = plan.beginArgs.p_idempotency_key;
   const datasetKey = plan.beginArgs.p_dataset_key;
-  const versionKey = \`dataset-version:\${datasetKey}\`;
+  const versionKey = `dataset-version:${datasetKey}`;
   const previous = ledger.get(idempotencyKey);
   if (previous?.status === 'published') {
     return {
@@ -61,7 +61,7 @@ async function obtainArchive(resource, directory, fetchImpl, signal) {
   if (!resource.url) throw new Error('Fonte sem URL oficial.');
   const response = await fetchImpl(resource.url, { signal });
   if (!response?.ok || !response.body) throw new Error('Download da fonte oficial falhou.');
-  const path = join(directory, \`\${resource.key}.parquet.zip\`);
+  const path = join(directory, `${resource.key}.parquet.zip`);
   await pipeline(Readable.fromWeb(response.body), createWriteStream(path));
   return path;
 }
@@ -101,7 +101,7 @@ export async function runSinanDryRun(options = {}) {
         const archive = {
           ...resource,
           datasetKey: adapted.datasetKey,
-          url: resource.url || \`https://fixture.invalid/\${resource.key}\`,
+          url: resource.url || `https://fixture.invalid/${resource.key}`,
           sha256: hashArchiveBytes(bytes),
           sizeBytes: archiveStats.size
         };
