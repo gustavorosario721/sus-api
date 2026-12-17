@@ -7,6 +7,7 @@ import { INFOGRAPHIC_PAGE_LIMIT_DEFAULT } from './scopedAnalytics.js';
 import { RESOURCES, RESTRICTED_RESOURCES, RESOURCE_GROUPS } from './resources.js';
 import { requestExternalJson, getDataGatewayStatus } from './dataGateway.js';
 import { fetchResource, getResourceSchema, getSourceStatus, getResourceCatalog } from './ministry.js';
+import { getPublicSupabase } from './supabase.js';
 import { cacheGet, cacheSet, cacheStats } from './cache.js';
 import { toGeoPoints } from './analytics.js';
 import { loadBrazilStateGeoJSON } from './ibge.js';
@@ -152,6 +153,82 @@ app.get('/api/map/points', async (req, res, next) => {
       fetchedAt: result.fetchedAt,
       sourceStatus: result.sourceStatus,
       note: 'Somente coordenadas fornecidas pela fonte foram representadas. Nenhuma geocodificação presumida foi aplicada.'
+    });
+  } catch (error) { next(error); }
+});
+
+
+app.get('/api/epidemiologia/dengue', async (req, res, next) => {
+  try {
+    const parsed = z.object({
+      ano: z.coerce.number().int().min(2019).max(2026),
+      nivel: z.enum(['state', 'municipality']).default('state'),
+      uf: z.string().regex(/^[A-Z]{2}$/).optional(),
+      pagina: z.coerce.number().int().min(1).max(10000).default(1),
+      limite: z.coerce.number().int().min(1).max(500).default(500)
+    }).safeParse(Object.fromEntries(Object.entries(req.query)
+      .filter(([key]) => key !== '_vercel_share')
+      .map(([key, value]) => [key, String(value)])));
+    if (!parsed.success) {
+      throw Object.assign(new Error('Filtros inválidos. Selecione um ano entre 2019 e 2026.'), { status: 400, code: 'INVALID_DENGUE_FILTERS' });
+    }
+    const filters = parsed.data;
+    const validUfs = new Set(['AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO']);
+    if (filters.uf && !validUfs.has(filters.uf)) {
+      throw Object.assign(new Error('Informe uma sigla de UF válida.'), { status: 400, code: 'INVALID_UF' });
+    }
+    if (filters.nivel === 'municipality' && !filters.uf) {
+      throw Object.assign(new Error('Informe uma UF para consultar os municípios.'), { status: 400, code: 'UF_REQUIRED' });
+    }
+    const supabase = getPublicSupabase();
+    if (!supabase) {
+      throw Object.assign(new Error('A consulta de Dengue no Supabase não está configurada neste ambiente.'), { status: 503, code: 'DENGUE_SUPABASE_UNAVAILABLE' });
+    }
+    const from = (filters.pagina - 1) * filters.limite;
+    let statement = supabase.from('epidemiological_annual')
+      .select('*', { count: 'exact' })
+      .eq('disease', 'dengue')
+      .eq('reference_year', filters.ano)
+      .eq('territory_level', filters.nivel);
+    if (filters.uf) statement = statement.eq('state_uf', filters.uf);
+    const { data, error, count } = await statement
+      .order('notification_count', { ascending: false })
+      .order('territory_code', { ascending: true })
+      .range(from, from + filters.limite - 1);
+    if (error) {
+      throw Object.assign(new Error('Não foi possível consultar os agregados de Dengue no Supabase.'), { status: 503, code: 'DENGUE_SUPABASE_QUERY_FAILED' });
+    }
+    const records = (data || []).map(row => ({
+      ...row,
+      sg_uf: row.state_uf,
+      id_municip: row.ibge_municipality_code,
+      municipio: row.municipality_name,
+      registros_na_pagina: row.notification_count
+    }));
+    const total = count || 0;
+    res.json({
+      records,
+      sourceRecordCount: total,
+      totalRecordsReported: total,
+      source: {
+        label: 'Ministério da Saúde — SINAN · agregados anuais publicados no Supabase',
+        endpoint: 'public.epidemiological_annual',
+        competence: String(filters.ano)
+      },
+      sourceStatus: 'ok',
+      fetchedAt: new Date().toISOString(),
+      cache: { hit: false },
+      privacy: { note: 'Consulta somente dados agregados por UF ou município. Nenhum microdado individual é retornado.' },
+      pagination: {
+        page: filters.pagina,
+        limit: filters.limite,
+        totalRecordsReported: total,
+        hasPrevious: filters.pagina > 1,
+        hasNext: from + records.length < total,
+        canNavigate: from + records.length < total || filters.pagina > 1,
+        pageParameter: 'pagina'
+      },
+      filters: { disease: 'dengue', ...filters }
     });
   } catch (error) { next(error); }
 });
