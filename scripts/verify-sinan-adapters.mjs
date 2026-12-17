@@ -46,7 +46,7 @@ try {
     const archiveStats = await stat(zipPath);
     const result = await resource.adapt(zipPath, { schemaVersion: resource.version, crosswalk, crosswalkVersion });
     adaptedResults.push({ resource, result });
-    const years = [...new Set(result.records.map(record => record.reference_year))].sort();
+    const years = result.referenceYears || [...new Set(result.records.map(record => record.reference_year))].sort();
     const aggregatesByYear = Object.fromEntries(years.map(year => {
       const yearRecords = result.records.filter(record => record.reference_year === year);
       const canonical = yearRecords.map(record => ({
@@ -98,8 +98,8 @@ try {
       const a = adaptedResults[left];
       const b = adaptedResults[right];
       if (a.result.datasetKey !== b.result.datasetKey) continue;
-      const yearsA = new Set(a.result.records.map(record => record.reference_year));
-      const yearsB = new Set(b.result.records.map(record => record.reference_year));
+      const yearsA = new Set(a.result.referenceYears || a.result.records.map(record => record.reference_year));
+      const yearsB = new Set(b.result.referenceYears || b.result.records.map(record => record.reference_year));
       const sharedYears = [...yearsA].filter(year => yearsB.has(year)).sort();
       for (const year of sharedYears) {
         const mapA = new Map(a.result.records.filter(record => record.reference_year === year).map(record => [record.record_key, record]));
