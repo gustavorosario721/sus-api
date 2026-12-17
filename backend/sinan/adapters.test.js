@@ -141,6 +141,19 @@ test('código sem crosswalk não vira município: UF é preservada e pendência 
     { status: 'crosswalk_unavailable', source_code: '292740', record_count: 5 }
   ]);
 });
+test('fallback estadual identifica explicitamente o código municipal ausente', async () => {
+  const result = await adaptDengueRows(Array.from({ length: 5 }, () => sinanRow({ ID_MN_RESI: '' })));
+  assert.equal(result.acceptedRecordCount, 5);
+  assert.equal(result.stateFallbackRecordCount, 5);
+  assert.deepEqual(result.records.map(row => row.territory_level), ['state']);
+  assert.deepEqual(result.records[0].source_metadata.unresolved_source_municipality_codes, [
+    { status: 'missing', source_code: '(missing)', record_count: 5 }
+  ]);
+  assert.deepEqual(result.unresolvedMunicipalityCodes, [
+    { status: 'missing', source_code: '(missing)', record_count: 5 }
+  ]);
+});
+
 test('saídas não contêm PII nem campos demográficos individuais', async () => {
   const result = await adaptDengueRows(Array.from({ length: 5 }, () => sinanRow()), { crosswalk });
   const serialized = JSON.stringify(result);
