@@ -210,12 +210,9 @@ begin
     null;
   end;
 
-  begin
-    update public.epidemiological_public set is_current = false;
-    raise exception 'FAIL: anon alterou dados publicados';
-  exception when insufficient_privilege then
-    null;
-  end;
+  if has_table_privilege('anon', 'public.epidemiological_public', 'UPDATE') then
+    raise exception 'FAIL: anon recebeu privilégio UPDATE na tabela pública';
+  end if;
 end;
 $public_access$;
 reset role;
