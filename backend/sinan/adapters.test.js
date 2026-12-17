@@ -31,6 +31,15 @@ test('Dengue usa ano e semana de notificação, com município IBGE validado', a
   assert.equal(result.aggregateCasesByTerritoryLevel.state, 5);
   assert.deepEqual(municipality.source_metadata.source_municipality_codes, ['292740']);
 });
+test('agregado usa ano epidemiológico de SEM_NOT, não o ano civil de NU_ANO', async () => {
+  const result = await adaptDengueRows(Array.from({ length: 5 }, () => sinanRow({
+    DT_NOTIFIC: '2024-12-29', NU_ANO: '2024', SEM_NOT: '202501'
+  })), { crosswalk });
+  assert.equal(result.acceptedRecordCount, 5);
+  assert.deepEqual(result.records.map(row => row.reference_year), [2025, 2025]);
+  assert.deepEqual(result.records.map(row => row.reference_period), ['2025-W01', '2025-W01']);
+});
+
 test('Dengue exclui somente duplicidades marcadas para não contar', async () => {
   const rows = [...Array.from({ length: 5 }, () => sinanRow({ NDUPLIC_N: '1' })), sinanRow({ NDUPLIC_N: '2' })];
   const result = await adaptDengueRows(rows, { crosswalk });
