@@ -65,3 +65,44 @@ jobs:
           path: sinan-annual-dry-run.json
           if-no-files-found: warn
           retention-days: 5
+
+  publish:
+    name: Publish aggregated 2019–2026 data to Supabase
+    needs: dry-run
+    if: needs.dry-run.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    environment: acolhesus-production
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: scripts/sinan-annual/requirements.txt
+
+      - name: Install importer dependencies
+        run: python -m pip install --disable-pip-version-check -r scripts/sinan-annual/requirements.txt
+
+      - name: Compile importer
+        run: python -m py_compile scripts/sinan-annual/import_annual.py
+
+      - name: Publish aggregated data
+        env:
+          ACOLHESUS_DATABASE_URL: ${{ secrets.ACOLHESUS_DATABASE_URL }}
+          ACOLHESUS_DB_CA_CERT: ${{ secrets.ACOLHESUS_DB_CA_CERT }}
+        run: |
+          set -o pipefail
+          python scripts/sinan-annual/import_annual.py --publish | tee sinan-annual-publication.json
+
+      - name: Upload publication report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sinan-annual-publication
+          path: sinan-annual-publication.json
+          if-no-files-found: warn
+          retention-days: 30
