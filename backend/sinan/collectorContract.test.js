@@ -169,3 +169,17 @@ test('retoma lotes confirmados sem duplicação depois de timeout', async () => 
   assert.equal(published.status, 'published');
   assert.equal(accepted.size, 2);
 });
+
+test('conflito de sincronização ativa no begin_sync permite nova tentativa sem encerrar execução', async () => {
+  const calls = [];
+  const rpc = async name => {
+    calls.push(name);
+    if (name === 'begin_sync') return { data: null, error: { code: '55000', message: 'Já existe uma sincronização aberta para este conjunto' } };
+    return { data: { status: 'ok' } };
+  };
+  await assert.rejects(
+    executeSupabaseSyncPlan(createSupabaseSyncPlan(sampleResult()), rpc),
+    /retomada idempotente/
+  );
+  assert.deepEqual(calls, ['begin_sync']);
+});
