@@ -128,6 +128,8 @@ test('supressão de grupos pequenos usa mínimo de cinco', async () => {
   const result = await adaptDengueRows(Array.from({ length: 4 }, () => sinanRow()), { crosswalk });
   assert.equal(result.records.length, 0);
   assert.equal(result.suppressedGroups, 2);
+  assert.deepEqual(result.referenceYears, [2026]);
+  assert.deepEqual(result.suppressedGroupsByYear, { '2026': 2 });
   assert.equal(result.privacy.minimumGroupSize, 5);
   assert.deepEqual(result.suppressedCasesByTerritoryLevel, { municipality: 4, state: 4 });
   assert.equal(result.reconciliation.byTerritoryLevel.municipality.balanced, true);
@@ -185,9 +187,13 @@ test('esquemas inspecionados são estritos e compatíveis entre anos confirmados
   const chik2025 = getSinanSchema('chikungunya', '2025');
   const chik2026 = getSinanSchema('chikungunya', '2026');
   const zika2024 = getSinanSchema('zika', '2024');
+  const zika2025 = getSinanSchema('zika', '2025');
   const zika2026 = getSinanSchema('zika', '2026');
+  const dengue2026 = getSinanSchema('dengue', '2026');
   assert.deepEqual(chik2025, chik2026);
-  assert.deepEqual(zika2024, zika2026);
+  assert.deepEqual(zika2024, zika2025);
+  assert.deepEqual(zika2025, zika2026);
+  assert.deepEqual(getSinanSchema('dengue', '2025'), dengue2026);
   assert.equal(validateSinanSchema('dengue', '2025', getSinanSchema('dengue', '2025')).columnCount, 121);
   assert.throws(() => validateSinanSchema('dengue', '2025', [...getSinanSchema('dengue', '2025'), { name: 'NEW_FIELD', type: 'string' }]), /desconhecido/);
   const changedType = getSinanSchema('zika', '2024').map(field => field.name === 'NU_ANO' ? { ...field, type: 'int64' } : field);
