@@ -1,6 +1,6 @@
 # acolheSUS — Inteligência em Saúde Pública
 
-Aplicação full-stack evoluída sobre a estrutura existente do projeto. A interface utiliza React, Vite, Bootstrap, React Router, Recharts e React Leaflet; o backend é Node.js + Express executado como funções serverless na Vercel e consulta as APIs oficiais do Ministério da Saúde (DEMAS) e do IBGE. A arquitetura de hospedagem é Vercel + Supabase; não depende de Render ou de outro serviço de hospedagem. Supabase PostgreSQL/Auth é necessário para autenticação e persistência privada; sem a chave server-side, o cache e os logs operacionais do backend permanecem apenas em memória/desativados.
+Aplicação full-stack do AcolheSUS. A interface React/Vite é hospedada na Vercel; o backend central Node.js/Express é hospedado no Render. O Render consulta os agregados publicados no Supabase e preserva o Data Gateway autenticado para chamadas controladas ao DEMAS e ao IBGE. O navegador consome os endpoints Render por HTTP/JSON e não acessa diretamente as tabelas epidemiológicas.
 
 > **Integridade dos dados:** nenhum indicador demonstrativo é preenchido como dado real. As linhas são filtradas por allowlists; a tabela de arboviroses é agregada por ano e código de município informado pela API e suprime grupos com menos de cinco registros. Importante: no DEMAS, id_municip identifica o município da unidade notificadora, não o município de residência do paciente. Portanto, essa dimensão não pode ser usada como município de residência nem como base para cálculo de incidência. As visualizações territorial e temporal são agregadas separadamente, com limiar mínimo de cinco registros por grupo publicado. A contagem recebida não é apresentada como total nacional nem como incidência. Fontes com microdados e/ou autorização pendente permanecem bloqueadas para consulta pública.
 
@@ -46,6 +46,15 @@ Use o teste acima antes de testar a rota local correspondente. O código municip
 - Infográficos com distribuições por UF, série temporal e composição, usando agregações independentes por dimensão e limiar mínimo de privacidade; em bases de leitos/equipamentos/doses, somam-se medidas explícitas somente quando reconhecidas em todos os registros do recorte.
 - Fontes e metodologia com catálogo de operações liberadas e bloqueadas para revisão.
 - Consultas salvas com favoritos, filtros, histórico e visualizações do mapa.
+
+## Arquitetura central Vercel + Render + Supabase
+
+- **Vercel:** frontend React/Vite; o navegador consome a API Render por meio de `VITE_API_BASE_URL`.
+- **Render:** API Express em `/api` e Data Gateway autenticado em `/v1/proxy`, no mesmo serviço.
+- **Supabase:** PostgreSQL; a API lê os agregados da view `public.epidemiological_annual` com chave secret exclusivamente server-side.
+- **Browser:** não consulta tabelas epidemiológicas nem recebe credenciais privilegiadas.
+
+O contrato dos filtros anuais, seleção múltipla de agravos/anos, município IBGE, paginação, proveniência e comparabilidade está em [docs/CONTRATO-API-EPIDEMIOLOGIA.md](docs/CONTRATO-API-EPIDEMIOLOGIA.md).
 
 ## Arquitetura e contratos internos
 
