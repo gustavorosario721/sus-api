@@ -10,3 +10,4 @@ export {
 export { createSupabaseSyncPlan, executeSupabaseSyncPlan } from './collectorContract.js';
 export { getEpidemiologicalWeek, resolveEpidemiologicalPeriod } from './epidemiologicalCalendar.js';
 export { runSinanDryRun, simulateSupabaseSyncPlan, DEFAULT_SINAN_RESOURCES } from './dryRunCollector.js';
+export { consolidateSinanSnapshots, hashArchiveBytes } from './consolidate.js';
