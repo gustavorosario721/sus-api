@@ -85,6 +85,10 @@ export function consolidateSinanSnapshots(datasetKey, snapshots) {
     return snapshot;
   });
 
+  if (validated.some(snapshot => snapshot.result.reconciliation?.sourceRowsBalanced !== true)) {
+    throw new Error('Arquivo anual não passou na reconciliação de linhas; publicação bloqueada.');
+  }
+
   const years = [...new Set(validated.flatMap(snapshot => snapshot.result.referenceYears))].sort((a, b) => a - b);
   const selectedByYear = new Map();
   const overlapReport = [];
