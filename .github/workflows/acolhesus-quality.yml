@@ -61,10 +61,11 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && inputs.publish
         env:
           ACOLHESUS_DATABASE_URL: ${{ secrets.ACOLHESUS_DATABASE_URL }}
+          ACOLHESUS_DB_CA_CERT: ${{ secrets.ACOLHESUS_DB_CA_CERT }}
           ACOLHESUS_CONFIRM_REAL_SYNC: 'true'
         run: |
-          if [ -z "$ACOLHESUS_DATABASE_URL" ]; then
-            echo "::error::Configure o secret ACOLHESUS_DATABASE_URL antes de publicar."
+          if [ -z "$ACOLHESUS_DATABASE_URL" ] || [ -z "$ACOLHESUS_DB_CA_CERT" ]; then
+            echo "::error::Configure ACOLHESUS_DATABASE_URL e ACOLHESUS_DB_CA_CERT antes de publicar."
             exit 1
           fi
           npm run sync:sinan > sinan-sync-result.json
