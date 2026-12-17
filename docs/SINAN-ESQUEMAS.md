@@ -80,7 +80,7 @@ O leitor seleciona apenas dez colunas necessárias ao processamento (incluindo `
 - Dengue: ID_AGRAVO=A90, TP_NOT=2, CLASSI_FIN=10/11/12; NDUPLIC_N=2 excluído.
 - Chikungunya: ID_AGRAVO=A92.0/A920, TP_NOT=2, CLASSI_FIN=13; NDUPLIC_N=2 excluído.
 - Zika: ID_AGRAVO=A92.8/A928, TP_NOT=2, somente CLASSI_FIN=1; NDUPLIC_N=2 excluído e NDUPLIC_N=1 mantido.
-- Ano epidemiológico vem de NU_ANO, nunca do nome do ZIP. SEM_NOT é validado contra o calendário oficial SINAN (domingo–sábado) e DT_NOTIFIC deve cair no intervalo daquela semana; o ano civil da data pode diferir do ano epidemiológico. Ver `docs/CALENDARIO-EPIDEMIOLOGICO-SINAN.md`.
+- Ano epidemiológico vem do prefixo de SEM_NOT, nunca do nome do ZIP. NU_ANO deve coincidir com o ano civil de DT_NOTIFIC; SEM_NOT é validado contra o calendário oficial SINAN (domingo–sábado) e a data deve cair no intervalo daquela semana. Ver `docs/CALENDARIO-EPIDEMIOLOGICO-SINAN.md`.
 - Território vem do município/UF de residência; a saída mantém o código SINAN de seis dígitos.
 - Agregação semanal municipal e estadual, com supressão mínima de cinco.
 - Leitura Parquet incremental por row group/colunas selecionadas, sem materializar o conjunto completo de registros.
