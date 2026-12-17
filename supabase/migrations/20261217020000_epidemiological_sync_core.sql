@@ -167,7 +167,7 @@ grant create on schema private to acolhesus_writer;
 -- O executor de migrations é postgres, membro administrativo da role com SET
 -- desabilitado por padrão. Habilitamos SET somente durante a criação das
 -- funções e restauramos a opção original ao final.
-grant acolhesus_writer to postgres with admin option, set true;
+grant acolhesus_writer to postgres with set true;
 set role acolhesus_writer;
 
 create function private.has_disallowed_field(p_value jsonb, p_depth integer default 0)
@@ -723,7 +723,7 @@ $function$;
 
 reset role;
 revoke create on schema private from acolhesus_writer;
-grant acolhesus_writer to postgres with admin option, set false;
+grant acolhesus_writer to postgres with set false;
 
 -- Nenhuma função interna fica executável por PUBLIC. O coletor recebe somente
 -- EXECUTE nas cinco operações de sincronização; não recebe DML em tabelas.
