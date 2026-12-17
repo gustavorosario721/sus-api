@@ -13,10 +13,6 @@ import { AssistantProvider, AssistantRouteContext } from './features/assistant/A
 
 const lazyNamed = (loader, name) => lazy(() => loader().then(module => ({ default: module[name] })));
 const DashboardPage = lazyNamed(() => import('./features/dashboard/DashboardPage.jsx'), 'DashboardPage');
-const MapPage = lazyNamed(() => import('./features/resources/ResourcePages.jsx'), 'MapPage');
-const NetworkPage = lazyNamed(() => import('./features/resources/ResourcePages.jsx'), 'NetworkPage');
-const EpidemiologyPage = lazyNamed(() => import('./features/resources/ResourcePages.jsx'), 'EpidemiologyPage');
-const VaccinationPage = lazyNamed(() => import('./features/resources/ResourcePages.jsx'), 'VaccinationPage');
 const AnalyticsPage = lazyNamed(() => import('./features/analytics/AnalyticsPage.jsx'), 'AnalyticsPage');
 const SourcesPage = lazyNamed(() => import('./features/sources/SourcesPage.jsx'), 'SourcesPage');
 const SavedQueriesPage = lazyNamed(() => import('./features/saved/SavedQueriesPage.jsx'), 'SavedQueriesPage');
@@ -143,10 +139,6 @@ function App() {
             <Suspense fallback={<Loading label="Carregando módulo…" />}>
               <Routes>
                 <Route path="/" element={<DashboardPage onOpenAuth={() => setAuthOpen(true)} />} />
-                <Route path="/mapa" element={<MapPage user={user} onOpenAuth={() => setAuthOpen(true)} />} />
-                <Route path="/rede" element={<NetworkPage user={user} onOpenAuth={() => setAuthOpen(true)} />} />
-                <Route path="/epidemiologia" element={<EpidemiologyPage user={user} onOpenAuth={() => setAuthOpen(true)} />} />
-                <Route path="/vacinacao" element={<VaccinationPage user={user} onOpenAuth={() => setAuthOpen(true)} />} />
                 <Route path="/analises" element={<RenderErrorBoundary><AnalyticsPage /></RenderErrorBoundary>} />
                 <Route path="/fontes" element={<SourcesPage />} />
                 <Route path="/salvos" element={<SavedQueriesPage user={user} onOpenAuth={() => setAuthOpen(true)} />} />
