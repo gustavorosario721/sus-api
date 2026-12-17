@@ -5,6 +5,7 @@ import { getHealth, getSourceStatus } from '../../api.js';
 import { StatusPill, PageHeading } from '../../components/ui.jsx';
 import { useAssistantPageContext } from '../assistant/AssistantContext.jsx';
 import AnnualEpidemiologyPage from '../epidemiology/AnnualEpidemiologyPage.jsx';
+import AnnualApiTestPanel from '../epidemiology/AnnualApiTestPanel.jsx';
 
 export function DashboardPage() {
   const [sourceStatus, setSourceStatus] = useState(null);
@@ -46,7 +47,7 @@ export function DashboardPage() {
       </div>
       {sourceError && <div className="dashboard-status-error" role="status">Não foi possível atualizar o estado das integrações: {sourceError}</div>}
     </section>
-    <section id="consulta-epidemiologica" className="dashboard-annual-section"><AnnualEpidemiologyPage /></section>
+    <section id="consulta-epidemiologica" className="dashboard-annual-section"><AnnualApiTestPanel /><AnnualEpidemiologyPage /></section>
     <div className="dashboard-bottom-grid"><div className="info-card"><div className="info-icon"><ShieldCheck size={19} /></div><div><h3>Privacidade em primeiro lugar</h3><p>A plataforma apresenta somente totais epidemiológicos agregados. Dados pessoais ou clínicos identificáveis de pacientes não são exibidos.</p><Link to="/fontes">Ver metodologia e limitações <ArrowRight size={14} /></Link></div></div></div>
   </>;
 }
