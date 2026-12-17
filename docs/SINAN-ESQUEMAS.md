@@ -59,7 +59,7 @@ Os perfis de valores foram calculados por coluna, sem exportar linhas individuai
 - NU_ANO e SEM_NOT são textuais. SEM_NOT aparece no formato de seis dígitos AAAASS (ano + semana epidemiológica).
 - Os arquivos não representam necessariamente apenas o ano do nome. Dengue 2025 contém NU_ANO=2024 (2.282 registros), 2025 (1.633.875) e 2026 (7.058). Chikungunya 2025 contém 2024 (200), 2025 (251.358) e 2026 (2.195). Zika 2024 e 2026 contêm somente seus respectivos anos.
 - ID_MN_RESI contém códigos municipais SINAN de seis dígitos; SG_UF contém códigos numéricos IBGE de UF. ID_MUNICIP é município de notificação e SG_UF_NOT é UF de notificação. A agregação usa residência (ID_MN_RESI e SG_UF), conforme recomendação oficial.
-- Os códigos municipais de seis dígitos não são convertidos para sete dígitos IBGE. A conversão exige um crosswalk validado, ainda não integrado.
+- Os códigos municipais SINAN de seis dígitos são convertidos para sete dígitos IBGE somente pelo crosswalk oficial versionado em `backend/sinan/data/ibge-municipality-crosswalk.json`; códigos não resolvidos não recebem associação presumida.
 - ID_AGRAVO observado: Dengue A90; Chikungunya A92.0 e A920; Zika A92.8 e A928.
 - TP_NOT observado: Dengue tem 1.643.213 registros tipo 2 e dois tipo 3; os dois conjuntos Zika e Chikungunya são tipo 2.
 - CLASSI_FIN observado: Dengue 10, 11, 12, 8, 0 e vazio; Chikungunya 13, 5, 8, 0 e vazio; Zika 1, 2, 8, 0 e vazio.
@@ -80,7 +80,7 @@ O leitor seleciona apenas dez colunas necessárias ao processamento (incluindo `
 - Dengue: ID_AGRAVO=A90, TP_NOT=2, CLASSI_FIN=10/11/12; NDUPLIC_N=2 excluído.
 - Chikungunya: ID_AGRAVO=A92.0/A920, TP_NOT=2, CLASSI_FIN=13; NDUPLIC_N=2 excluído.
 - Zika: ID_AGRAVO=A92.8/A928, TP_NOT=2, somente CLASSI_FIN=1; NDUPLIC_N=2 excluído e NDUPLIC_N=1 mantido.
-- Ano vem de NU_ANO, nunca do nome do ZIP. Semana vem de SEM_NOT; ano/semana inconsistentes são rejeitados.
+- Ano epidemiológico vem de NU_ANO, nunca do nome do ZIP. SEM_NOT é validado contra o calendário oficial SINAN (domingo–sábado) e DT_NOTIFIC deve cair no intervalo daquela semana; o ano civil da data pode diferir do ano epidemiológico. Ver `docs/CALENDARIO-EPIDEMIOLOGICO-SINAN.md`.
 - Território vem do município/UF de residência; a saída mantém o código SINAN de seis dígitos.
 - Agregação semanal municipal e estadual, com supressão mínima de cinco.
 - Leitura Parquet incremental por row group/colunas selecionadas, sem materializar o conjunto completo de registros.
