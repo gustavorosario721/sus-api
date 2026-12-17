@@ -17,10 +17,10 @@ Os documentos oficiais definem semanas de domingo a sábado. A primeira semana d
 ## Interpretação dos campos
 
 - `DT_NOTIFIC`: data de notificação. Seu ano civil não precisa ser igual ao ano epidemiológico.
-- `NU_ANO`: ano epidemiológico da notificação, que deve corresponder ao ano codificado em `SEM_NOT`.
-- `SEM_NOT`: código de seis dígitos `AAAASS`, ano epidemiológico e semana.
+- `NU_ANO`: ano civil da notificação, preenchido pelo SINAN a partir de `DT_NOTIFIC`; deve corresponder ao ano civil da data.
+- `SEM_NOT`: código de seis dígitos `AAAASS`, ano epidemiológico e semana; deve corresponder ao calendário oficial da data. Seu prefixo pode diferir de `NU_ANO` na transição de ano.
 
-O dicionário SINAN Net descreve `SEM_NOT` como semana epidemiológica preenchida automaticamente a partir de `DT_NOTIFIC` e `NU_ANO` como ano da notificação preenchido pelo sistema. A validação compara a data de notificação com o intervalo oficial domingo–sábado da semana indicada por `SEM_NOT`. Não presume datas ausentes, não transforma ano civil em ano epidemiológico e não aceita semana 53 em anos cujo calendário oficial não a contém.
+O dicionário SINAN Net descreve `SEM_NOT` como semana epidemiológica preenchida automaticamente a partir de `DT_NOTIFIC` e `NU_ANO` como ano da notificação preenchido pelo sistema. A validação confere separadamente `NU_ANO` contra o ano civil de `DT_NOTIFIC` e `SEM_NOT` contra a semana epidemiológica oficial domingo–sábado da mesma data. Exemplo: `DT_NOTIFIC=29/12/2024`, `NU_ANO=2024` e `SEM_NOT=202501` são coerentes; `DT_NOTIFIC=03/01/2026`, `NU_ANO=2026` e `SEM_NOT=202553` também. Não presume datas ausentes, não confunde os dois anos e não aceita semana 53 em anos cujo calendário oficial não a contém.
 
 ## Implementação
 
@@ -31,6 +31,6 @@ O dicionário SINAN Net descreve `SEM_NOT` como semana epidemiológica preenchid
 - divergência entre a data e a semana informada;
 - valores Parquet `date32[day]` e datas ISO.
 
-O período publicado permanece o ano de `NU_ANO`/`SEM_NOT`. O ano civil de `DT_NOTIFIC` é usado apenas para localizar a semana epidemiológica. A regra cobre os anos de 2024 a 2026 necessários aos cinco arquivos suportados e calcula limites adjacentes para validar transições. Novas séries devem ter o calendário oficial correspondente verificado antes de ampliar o conjunto de dados.
+O período publicado usa o ano epidemiológico codificado em `SEM_NOT`; `NU_ANO` é preservado apenas como conferência do ano civil de `DT_NOTIFIC`. A regra cobre os anos de 2024 a 2026 necessários aos cinco arquivos suportados e calcula limites adjacentes para validar transições. Novas séries devem ter o calendário oficial correspondente verificado antes de ampliar o conjunto de dados.
 
 Validação automatizada desta etapa: `npm run build` e `npm run dry-run:sinan` em runner GitHub Actions; o fluxo de simulação não acessa RPC nem credenciais Supabase.
