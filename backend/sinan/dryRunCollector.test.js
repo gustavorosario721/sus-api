@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { runSinanDryRun } from './dryRunCollector.js';
+import { runSinanDryRun, runSinanCollector } from './dryRunCollector.js';
 import { adaptDengueZip } from './adapters/dengue.js';
 import { simulateSupabaseSyncPlan } from './dryRunCollector.js';
 
@@ -78,4 +78,39 @@ test('um arquivo incompleto impede publicação parcial da mesma doença', async
   assert.equal(result.results[0].status, 'failed');
   assert.equal(result.results[0].errorCode, 'DISEASE_SNAPSHOT_INCOMPLETE');
   assert.equal(ledger.size, 0);
+});
+
+test('coletor real executa begin, lotes, validação e publicação sem simular RPC', async () => {
+  const calls = [];
+  const rpc = async (name, args) => {
+    calls.push(name);
+    if (name === 'begin_sync') return { data: { sync_id: 'sync-real-test', status: 'collecting' } };
+    if (name === 'append_sync_batch') return { data: { status: 'ok', batch_number: args.p_batch_number } };
+    if (name === 'validate_sync') return { data: { status: 'validated' } };
+    if (name === 'publish_sync') return { data: { status: 'published', version_number: 1, published_record_count: 2 } };
+    throw new Error('RPC inesperada');
+  };
+  const result = await runSinanCollector({ resources: [resource], rpc });
+  assert.equal(result.mode, 'sync');
+  assert.equal(result.supabaseWritesEnabled, true);
+  assert.equal(result.realRpcInvocations, 4);
+  assert.equal(result.results[0].status, 'published');
+  assert.equal(result.results[0].simulated, false);
+  assert.equal(result.results[0].versionNumber, 1);
+  assert.equal(result.results[0].publishedRecordCount, 2);
+  assert.deepEqual(calls, ['begin_sync', 'append_sync_batch', 'validate_sync', 'publish_sync']);
+});
+
+test('coletor real reconhece publicação já existente sem reenviar lotes', async () => {
+  const calls = [];
+  const rpc = async name => {
+    calls.push(name);
+    return { data: { sync_id: 'sync-already-published', status: 'published', version_number: 4, published_record_count: 2 } };
+  };
+  const result = await runSinanCollector({ resources: [resource], rpc });
+  assert.equal(result.results[0].status, 'published');
+  assert.equal(result.results[0].idempotentReplay, true);
+  assert.equal(result.results[0].publishedRecordCount, 0);
+  assert.equal(result.results[0].batchCount, 0);
+  assert.deepEqual(calls, ['begin_sync']);
 });
