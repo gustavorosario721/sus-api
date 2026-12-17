@@ -9,9 +9,8 @@ const PUBLIC_COLUMNS = [
 const PAGE_SIZE = 1000;
 
 /**
- * Read-only access to the currently published, privacy-filtered SINAN snapshot.
- * Fetches bounded pages and keeps the legacy response contract. Any page error
- * returns null so callers can preserve the existing DEMAS path.
+ * Read one complete current snapshot. A failed page invalidates the entire
+ * Supabase result; the caller may then use the existing complete DEMAS path.
  */
 export async function fetchPublishedEpidemiology(datasetKey, params = {}, client = getPublicSupabase()) {
   if (!['dengue', 'zika', 'chikungunya'].includes(datasetKey) || !client) return null;
@@ -37,17 +36,24 @@ export async function fetchPublishedEpidemiology(datasetKey, params = {}, client
     };
 
     const rows = [];
-    const seen = new Set();
+    const seen = new Map();
+    let pagesFetched = 0;
     for (let offset = 0; ; offset += PAGE_SIZE) {
       const { data, error } = await baseQuery().range(offset, offset + PAGE_SIZE - 1);
-      if (error || !Array.isArray(data)) return null;
+      if (error || !Array.isArray(data)) return { fallbackReason: 'supabase_page_failed' };
+      pagesFetched += 1;
       for (const row of data) {
-        const identity = row.record_key || [
-          row.dataset_key, row.version_number, row.reference_year,
-          row.reference_period, row.territory_level, row.territory_code
-        ].join('|');
-        if (seen.has(identity)) continue;
-        seen.add(identity);
+        if (typeof row.record_key !== 'string' || !row.record_key) {
+          return { fallbackReason: 'invalid_record_identity' };
+        }
+        const serialized = JSON.stringify(row);
+        if (seen.has(row.record_key)) {
+          if (seen.get(row.record_key) !== serialized) {
+            return { fallbackReason: 'conflicting_duplicate_record' };
+          }
+          continue;
+        }
+        seen.set(row.record_key, serialized);
         rows.push(row);
       }
       if (data.length < PAGE_SIZE) break;
@@ -70,7 +76,7 @@ export async function fetchPublishedEpidemiology(datasetKey, params = {}, client
         version_number: row.version_number
       })),
       totalRecordsReported: rows.length,
-      pagination: { mode: 'snapshot', returned: rows.length, pageSize: PAGE_SIZE, pagesFetched: Math.ceil(rows.length / PAGE_SIZE), hasMore: false },
+      pagination: { mode: 'snapshot', returned: rows.length, pageSize: PAGE_SIZE, pagesFetched, hasMore: false },
       fetchedAt: new Date().toISOString(),
       sourceStatus: { status: 'available', source: 'SINAN', publication: 'current' },
       cache: { hit: false, persisted: false },
@@ -84,7 +90,6 @@ export async function fetchPublishedEpidemiology(datasetKey, params = {}, client
       }
     };
   } catch {
-    // Fonte nova nunca pode derrubar a consulta DEMAS existente.
-    return null;
+    return { fallbackReason: 'supabase_read_failed' };
   }
 }
