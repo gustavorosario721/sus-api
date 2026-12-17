@@ -6,6 +6,7 @@ import { rateLimitSettings, exposesErrorDetail } from './runtimeConfig.js';
 import { INFOGRAPHIC_PAGE_LIMIT_DEFAULT } from './scopedAnalytics.js';
 import { RESOURCES, RESTRICTED_RESOURCES, RESOURCE_GROUPS } from './resources.js';
 import { requestExternalJson, getDataGatewayStatus } from './dataGateway.js';
+import { getPublicSupabase } from './supabase.js';
 import { fetchResource, getResourceSchema, getSourceStatus, getResourceCatalog } from './ministry.js';
 import { cacheGet, cacheSet, cacheStats } from './cache.js';
 import { toGeoPoints } from './analytics.js';
@@ -152,6 +153,70 @@ app.get('/api/map/points', async (req, res, next) => {
       fetchedAt: result.fetchedAt,
       sourceStatus: result.sourceStatus,
       note: 'Somente coordenadas fornecidas pela fonte foram representadas. Nenhuma geocodificação presumida foi aplicada.'
+    });
+  } catch (error) { next(error); }
+});
+
+
+app.get('/api/epidemiologia/anual', async (req, res, next) => {
+  try {
+    const query = Object.fromEntries(Object.entries(req.query)
+      .filter(([key]) => key !== '_vercel_share')
+      .map(([key, value]) => [key, String(value)]));
+    const parsed = z.object({
+      doenca: z.enum(['dengue', 'chikungunya', 'zika']).default('dengue'),
+      ano: z.coerce.number().int().min(2019).max(2026).default(2025),
+      nivel: z.enum(['state', 'municipality']).default('state'),
+      uf: z.string().regex(/^[A-Z]{2}$/).optional(),
+      pagina: z.coerce.number().int().min(1).max(10000).default(1),
+      limite: z.coerce.number().int().min(1).max(500).default(200)
+    }).safeParse(query);
+    if (!parsed.success) {
+      throw Object.assign(new Error('Filtros inválidos. Use doença, ano entre 2019 e 2026, nível territorial e UF opcional.'), { status: 400 });
+    }
+    const filters = parsed.data;
+    if (filters.nivel === 'municipality' && !filters.uf) {
+      throw Object.assign(new Error('Informe uma UF para consultar os municípios.'), { status: 400 });
+    }
+    const validUfs = new Set(['AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO']);
+    if (filters.uf && !validUfs.has(filters.uf)) {
+      throw Object.assign(new Error('Informe uma sigla de UF válida.'), { status: 400 });
+    }
+    const supabase = getPublicSupabase();
+    if (!supabase) {
+      throw Object.assign(new Error('A consulta anual ainda não está conectada ao Supabase neste ambiente.'), { status: 503, code: 'ANNUAL_DATA_UNAVAILABLE' });
+    }
+    const from = (filters.pagina - 1) * filters.limite;
+    let statement = supabase.from('epidemiological_annual')
+      .select('*', { count: 'exact' })
+      .eq('disease', filters.doenca)
+      .eq('reference_year', filters.ano)
+      .eq('territory_level', filters.nivel);
+    if (filters.uf) statement = statement.eq('state_uf', filters.uf);
+    const { data, error, count } = await statement
+      .order('probable_cases', { ascending: false })
+      .order('territory_code', { ascending: true })
+      .range(from, from + filters.limite - 1);
+    if (error) {
+      throw Object.assign(new Error('Não foi possível consultar a série epidemiológica anual.'), {
+        status: 503, code: 'ANNUAL_QUERY_FAILED'
+      });
+    }
+    res.json({
+      data: data || [],
+      filters,
+      pagination: {
+        page: filters.pagina,
+        limit: filters.limite,
+        total: count || 0,
+        hasPrevious: filters.pagina > 1,
+        hasNext: from + (data || []).length < (count || 0)
+      },
+      source: {
+        publisher: 'Ministério da Saúde — SINAN',
+        period: '2019–2026',
+        note: filters.ano === 2026 ? '2026 é uma série parcial, sujeita a atualizações.' : 'Série anual histórica; consulte a proveniência da versão publicada.'
+      }
     });
   } catch (error) { next(error); }
 });
