@@ -152,7 +152,7 @@ export function consolidateSinanSnapshots(datasetKey, snapshots) {
       .reduce((sum, record) => sum + Number(record.measures.cases || 0), 0)
   };
 
-  const suppressedGroupsByYear = Object.create(null);
+  const suppressedGroupsByYear = {};
   const suppressedCasesByTerritoryLevel = { municipality: 0, state: 0 };
   for (const year of years) {
     const result = selectedByYear.get(year).result;
