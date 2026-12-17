@@ -111,8 +111,9 @@ export function createSinanAccumulator(config, options = {}) {
     const territory = normalizedTerritory(row, options.crosswalk);
     municipalityResolution[territory.municipalityResolution] =
       (municipalityResolution[territory.municipalityResolution] || 0) + 1;
-    if (territory.municipalityResolution !== 'matched' && territory.sourceMunicipalityCode) {
-      const key = `${territory.municipalityResolution}:${territory.sourceMunicipalityCode}`;
+    if (territory.municipalityResolution !== 'matched') {
+      const unresolvedCode = territory.sourceMunicipalityCode || '(missing)';
+      const key = `${territory.municipalityResolution}:${unresolvedCode}`;
       unresolvedMunicipalityCodes.set(key, (unresolvedMunicipalityCodes.get(key) || 0) + 1);
     }
     if (!territory.municipality && territory.state) stateFallbackRows += 1;
