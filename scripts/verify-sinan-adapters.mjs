@@ -11,9 +11,11 @@ import { adaptZikaZip } from '../backend/sinan/adapters/zika.js';
 
 const resources = [
   { key: 'dengue_2025', version: '2025', url: 'https://s3.sa-east-1.amazonaws.com/ckan.saude.gov.br/SINAN/Dengue/parquet/DENGBR25.parquet.zip', adapt: adaptDengueZip },
+  { key: 'dengue_2026', version: '2026', url: 'https://s3.sa-east-1.amazonaws.com/ckan.saude.gov.br/SINAN/Dengue/parquet/DENGBR26.parquet.zip', adapt: adaptDengueZip },
   { key: 'chikungunya_2025', version: '2025', url: 'https://s3.sa-east-1.amazonaws.com/ckan.saude.gov.br/SINAN/Chikungunya/parquet/CHIKBR25.parquet.zip', adapt: adaptChikungunyaZip },
   { key: 'chikungunya_2026', version: '2026', url: 'https://s3.sa-east-1.amazonaws.com/ckan.saude.gov.br/SINAN/Chikungunya/parquet/CHIKBR26.parquet.zip', adapt: adaptChikungunyaZip },
   { key: 'zika_2024', version: '2024', url: 'https://s3.sa-east-1.amazonaws.com/ckan.saude.gov.br/SINAN/Zikavirus/parquet/ZIKABR24.parquet.zip', adapt: adaptZikaZip },
+  { key: 'zika_2025', version: '2025', url: 'https://s3.sa-east-1.amazonaws.com/ckan.saude.gov.br/SINAN/Zikavirus/parquet/ZIKABR25.parquet.zip', adapt: adaptZikaZip },
   { key: 'zika_2026', version: '2026', url: 'https://s3.sa-east-1.amazonaws.com/ckan.saude.gov.br/SINAN/Zikavirus/parquet/ZIKABR26.parquet.zip', adapt: adaptZikaZip }
 ];
 
