@@ -22,6 +22,8 @@ export function simulateSupabaseSyncPlan(plan, ledger = new Map()) {
     throw new TypeError('Plano de sincronização inválido para simulação.');
   }
   const idempotencyKey = plan.beginArgs.p_idempotency_key;
+  const datasetKey = plan.beginArgs.p_dataset_key;
+  const versionKey = `dataset-version:${datasetKey}`;
   const previous = ledger.get(idempotencyKey);
   if (previous?.status === 'published') {
     return {
@@ -29,21 +31,25 @@ export function simulateSupabaseSyncPlan(plan, ledger = new Map()) {
       simulated: true,
       idempotentReplay: true,
       idempotencyKey,
+      versionNumber: previous.versionNumber,
       batchCount: 0,
       publishedRecordCount: 0,
       previousPublication: true
     };
   }
+  const versionNumber = (ledger.get(versionKey)?.versionNumber || 0) + 1;
   const publication = {
     status: 'published',
     simulated: true,
     idempotentReplay: false,
     idempotencyKey,
+    versionNumber,
     batchCount: plan.batches.length,
     publishedRecordCount: plan.aggregateCount,
     previousPublication: false
   };
   ledger.set(idempotencyKey, publication);
+  ledger.set(versionKey, { versionNumber, currentIdempotencyKey: idempotencyKey });
   return publication;
 }
 
@@ -99,6 +105,7 @@ export async function runSinanDryRun(options = {}) {
           status: simulation.status,
           simulated: true,
           idempotentReplay: simulation.idempotentReplay,
+          simulatedVersionNumber: simulation.versionNumber,
           sourceRecordCount: adapted.sourceRecordCount,
           acceptedRecordCount: adapted.acceptedRecordCount,
           rejectedRecordCount: adapted.rejectedRecordCount,
