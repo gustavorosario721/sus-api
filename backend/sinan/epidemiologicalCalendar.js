@@ -73,11 +73,11 @@ export function resolveEpidemiologicalPeriod(dateValue, yearValue, weekValue, op
   const notificationYear = String(yearValue ?? '').trim();
   const weekText = String(weekValue ?? '').trim();
   if (!notificationYear) return { ok: false, reason: 'temporal_year_missing' };
-  if (!/^\\d{4}$/.test(notificationYear) || Number(notificationYear) < 1900 || Number(notificationYear) > 2100) {
+  if (!/^\d{4}$/.test(notificationYear) || Number(notificationYear) < 1900 || Number(notificationYear) > 2100) {
     return { ok: false, reason: 'temporal_year_invalid' };
   }
   if (!weekText) return { ok: false, reason: 'epidemiological_week_missing' };
-  const match = /^(\\d{4})(\\d{2})$/.exec(weekText);
+  const match = /^(\d{4})(\d{2})$/.exec(weekText);
   if (!match) return { ok: false, reason: 'epidemiological_week_invalid' };
 
   const epidemiologicalYear = Number(match[1]);
