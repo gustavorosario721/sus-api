@@ -237,7 +237,7 @@ test('acumulação permanece contínua entre blocos e não duplica agregações'
 test('ano de snapshot é observado mesmo quando todas as notificações daquele ano são rejeitadas', async () => {
   const rows = [
     ...Array.from({ length: 5 }, () => sinanRow({ NU_ANO: '2026', DT_NOTIFIC: '2026-01-04' })),
-    sinanRow({ NU_ANO: '2025', DT_NOTIFIC: '2025-01-04', CLASSI_FIN: '8' })
+    sinanRow({ NU_ANO: '2025', DT_NOTIFIC: '2025-01-04', SEM_NOT: '202501', CLASSI_FIN: '8' })
   ];
   const result = await adaptDengueRows(rows, { crosswalk });
   assert.equal(result.acceptedRecordCount, 5);
