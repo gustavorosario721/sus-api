@@ -1,0 +1,44 @@
+name: AcolheSUS quality and SINAN source verification
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: acolhesus-quality-main
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Syntax and static checks
+        run: npm run check
+      - name: Complete test suite
+        run: npm test
+      - name: Verify official SINAN Parquet archives
+        run: npm run verify:sinan > sinan-source-audit.json
+      - name: Production build
+        run: npm run build
+      - name: Upload source audit evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: acolhesus-sinan-source-audit
+          path: sinan-source-audit.json
+          if-no-files-found: ignore
+          retention-days: 14
