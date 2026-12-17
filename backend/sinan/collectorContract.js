@@ -75,8 +75,8 @@ function toSyncRow(record) {
     throw new Error('Nível territorial incompatível com o núcleo Supabase.');
   }
   const validCode = row.territory_level === 'country' ? row.territory_code === 'BR'
-    : row.territory_level === 'state' ? /^\\d{2}$/.test(row.territory_code)
-      : /^\\d{7}$/.test(row.territory_code);
+    : row.territory_level === 'state' ? /^\d{2}$/.test(row.territory_code)
+      : /^\d{7}$/.test(row.territory_code);
   if (!validCode) throw new Error('Código territorial incompatível com o núcleo Supabase.');
   if (!row.dimensions || typeof row.dimensions !== 'object' || Array.isArray(row.dimensions)
     || !row.measures || typeof row.measures !== 'object' || Array.isArray(row.measures)
