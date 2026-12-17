@@ -54,13 +54,14 @@ export function createSinanAccumulator(config, options = {}) {
   let stateFallbackRows = 0;
   const rowsByTerritoryLevel = { municipality: 0, state: 0 };
 
-  function addGroup({ year, period, territoryLevel, territoryCode, sourceMunicipalityCode, municipalityResolutionStatus }) {
+  function addGroup({ year, period, territoryLevel, territoryCode, sourceMunicipalityCode, municipalityResolutionStatus, sourceSemNot, notificationCivilYear }) {
     const key = [year, period, territoryLevel, territoryCode].join('|');
     const group = groups.get(key) || {
       year, period, territoryLevel, territoryCode, count: 0,
-      sourceMunicipalityCodes: new Set(), unresolvedSourceCodes: new Map()
+      sourceMunicipalityCodes: new Set(), unresolvedSourceCodes: new Map(), notificationCivilYears: new Set(), sourceSemNot
     };
     group.count += 1;
+    if (notificationCivilYear) group.notificationCivilYears.add(notificationCivilYear);
     if (territoryLevel === 'municipality' && sourceMunicipalityCode) {
       group.sourceMunicipalityCodes.add(sourceMunicipalityCode);
     }
@@ -107,7 +108,7 @@ export function createSinanAccumulator(config, options = {}) {
       rejected[temporal.reason] = (rejected[temporal.reason] || 0) + 1;
       return;
     }
-    const { year, period } = temporal;
+    const { year, period, sourceSemNot, notificationCivilYear } = temporal;
 
     const territory = normalizedTerritory(row, options.crosswalk);
     municipalityResolution[territory.municipalityResolution] =
@@ -128,12 +129,12 @@ export function createSinanAccumulator(config, options = {}) {
     if (territory.state) rowsByTerritoryLevel.state += 1;
     if (territory.municipality) addGroup({
       year, period, territoryLevel: 'municipality', territoryCode: territory.municipality,
-      sourceMunicipalityCode: territory.sourceMunicipalityCode
+      sourceMunicipalityCode: territory.sourceMunicipalityCode, sourceSemNot, notificationCivilYear
     });
     if (territory.state) addGroup({
       year, period, territoryLevel: 'state', territoryCode: territory.state,
       sourceMunicipalityCode: territory.sourceMunicipalityCode,
-      municipalityResolutionStatus: territory.municipalityResolution
+      municipalityResolutionStatus: territory.municipalityResolution, sourceSemNot, notificationCivilYear
     });
   }
 
@@ -178,6 +179,8 @@ export function createSinanAccumulator(config, options = {}) {
           classification_scope: config.classificationScope || 'confirmed_final_classification',
           period_type: 'epidemiological_week',
           period_basis: 'notification',
+          source_sem_not: group.sourceSemNot,
+          notification_civil_years: [...group.notificationCivilYears].sort().join(','),
           territory_code_system: isMunicipality ? 'IBGE_7_DIGIT' : 'IBGE_UF_2_DIGIT'
         },
         measures: { cases: group.count, notifications: group.count },
