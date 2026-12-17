@@ -21,10 +21,10 @@ for (const dataset of datasets) {
   const url = new URL('https://dadosabertos.saude.gov.br/api/3/action/package_show');
   url.searchParams.set('id', dataset.packageId);
   const result = await fetch(url, { signal: AbortSignal.timeout(30000) });
-  if (!result.ok) throw new Error(\`CKAN package_show falhou para \${dataset.datasetKey}: HTTP \${result.status}\`);
+  if (!result.ok) throw new Error(`CKAN package_show falhou para ${dataset.datasetKey}: HTTP ${result.status}`);
   const payload = await result.json();
   if (payload?.success !== true || !payload?.result) {
-    throw new Error(\`CKAN não confirmou metadados para \${dataset.datasetKey}\`);
+    throw new Error(`CKAN não confirmou metadados para ${dataset.datasetKey}`);
   }
   const parquetResources = (payload.result.resources || [])
     .filter(resource => String(resource.format || '').toUpperCase() === 'PARQUET')
