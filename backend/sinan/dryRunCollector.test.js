@@ -9,6 +9,7 @@ import { simulateSupabaseSyncPlan } from './dryRunCollector.js';
 const fixtureDirectory = join(dirname(fileURLToPath(import.meta.url)), 'fixtures');
 const resource = {
   key: 'dengue_fixture',
+  datasetKey: 'dengue',
   version: '2025',
   zipPath: join(fixtureDirectory, 'dengue-2025.synthetic.parquet.zip'),
   adapt: adaptDengueZip,
@@ -25,7 +26,9 @@ test('dry-run processa fixture completa e não invoca RPC real', async () => {
   assert.equal(result.results[0].simulated, true);
   assert.equal(result.results[0].simulatedVersionNumber, 1);
   assert.ok(result.results[0].batchCount >= 1);
-  assert.equal(result.results[0].reconciliation.sourceRowsBalanced, true);
+  assert.equal(result.results[0].reconciliation.source_rows_balanced_in_each_archive, true);
+  assert.equal(result.archives[0].status, 'validated');
+  assert.match(result.archives[0].archiveSha256, /^[a-f0-9]{64}$/);
 });
 
 test('reexecução idêntica não duplica lotes nem publicação simulada', async () => {
@@ -50,6 +53,7 @@ test('falha de extração não substitui uma publicação simulada válida', asy
   });
   assert.equal(first.results[0].status, 'published');
   assert.equal(failed.results[0].status, 'failed');
+  assert.equal(failed.results[0].errorCode, 'DISEASE_SNAPSHOT_INCOMPLETE');
   assert.deepEqual([...ledger.entries()], previous);
 });
 
