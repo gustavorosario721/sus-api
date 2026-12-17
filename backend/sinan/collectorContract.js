@@ -167,6 +167,7 @@ export function createSupabaseSyncPlan(result, options = {}) {
     reconciliation: result.reconciliation || {},
     suppressed_groups: result.suppressedGroups || 0,
     minimum_group_size: 5,
+    privacy: result.privacy || { aggregated: true, piiFieldsPersisted: false, minimumGroupSize: 5 },
     aggregate_count: rows.length,
     ...options.metadata
   };
