@@ -3,6 +3,24 @@
 
 begin;
 
+-- Trigger de falha temporário para provar rollback depois da desativação do snapshot anterior.
+create function private.test_publish_atomic_failure()
+returns trigger
+language plpgsql
+set search_path = ''
+as $atomic$
+begin
+  if new.source_reference like '%atomic-fail%' then
+    raise exception using errcode = 'P0001', message = 'test_publish_atomic_failure';
+  end if;
+  return new;
+end;
+$atomic$;
+revoke all on function private.test_publish_atomic_failure() from public;
+create trigger test_publish_atomic_failure
+before insert on public.epidemiological_public
+for each row execute function private.test_publish_atomic_failure();
+
 -- Permite ao executor postgres assumir temporariamente a role NOLOGIN no teste.
 grant acolhesus_collector to postgres with set true;
 set local role acolhesus_collector;
@@ -148,6 +166,28 @@ begin
   end;
   perform private.record_sync_failure(v_failure_id, 'PRIVACY_THRESHOLD', 'Nenhum agregado publicável', '{"test_case":"epidemiological_sync_core_test"}'::jsonb);
 
+  -- Falha forçada durante INSERT da nova publicação: UPDATE do snapshot antigo também deve reverter.
+  v_begin := private.begin_sync(
+    'dengue', 'demas', 'test-atomic-publish-key-0007',
+    'https://example.invalid/dengue/atomic-fail', null, 1,
+    '{"test_case":"epidemiological_sync_core_test"}'::jsonb
+  );
+  v_failure_id := (v_begin->>'sync_id')::uuid;
+  perform private.append_sync_batch(
+    v_failure_id, 1,
+    '[{"reference_year":2026,"territory_level":"state","territory_code":"29","dimensions":{"age_group":"30-39"},"measures":{"cases":8}}]'::jsonb
+  );
+  perform private.validate_sync(v_failure_id);
+  begin
+    perform private.publish_sync(v_failure_id);
+    raise exception 'FAIL: publicação com falha de INSERT foi aceita';
+  exception when sqlstate 'P0001' then
+    if sqlerrm <> 'test_publish_atomic_failure' then
+      raise;
+    end if;
+  end;
+  perform private.record_sync_failure(v_failure_id, 'ATOMIC_TEST_FAILURE', 'Falha simulada durante publicação', '{"test_case":"epidemiological_sync_core_test"}'::jsonb);
+
   -- Lote inválido (campo identificável) deve falhar atomicamente.
   v_begin := private.begin_sync(
     'zika', 'sinan_annual', 'test-atomic-key-0003',
@@ -233,7 +273,7 @@ begin
   where r.metadata->>'test_case' = 'epidemiological_sync_core_test'
     and v.dataset_key = 'dengue';
 
-  if v_version_count <> 4 then
+  if v_version_count <> 5 then
     raise exception 'FAIL: versões dengue esperadas=2, encontradas=%', v_version_count;
   end if;
 
