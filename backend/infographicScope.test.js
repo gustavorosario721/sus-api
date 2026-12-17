@@ -240,3 +240,31 @@ test('source health checks report each dataset and never return global online fo
     assert.match(result.apiMessage, /endpoints não estão plenamente disponíveis/);
   });
 });
+
+
+test('the infographic automatically reads every page until the source confirms the end', async () => {
+  await withDirectUpstream(async () => {
+    const requests = installTransport({ total: 13 });
+    const result = await fetchResource('dengue', { limit: '2' }, { analyticsPages: 1000 });
+    assert.equal(result.scope.rowsRead, 13);
+    assert.equal(result.scope.complete, true);
+    assert.deepEqual(requests.map(request => request.offset), [0, 2, 4, 6, 8, 10, 12, 14]);
+  });
+});
+
+test('an endpoint without documented pagination is never marked complete after a full page', async () => {
+  await withDirectUpstream(async () => {
+    const parameters = SWAGGER.paths['/arboviroses/dengue'].get.parameters;
+    const offsetIndex = parameters.findIndex(parameter => parameter.name === 'offset');
+    const [offsetParameter] = parameters.splice(offsetIndex, 1);
+    try {
+      installTransport({ total: 6 });
+      const result = await fetchResource('dengue', { limit: '2' }, { analyticsPages: 1000 });
+      assert.equal(result.scope.rowsRead, 2);
+      assert.equal(result.scope.complete, false);
+      assert.match(result.scope.note, /parcial/);
+    } finally {
+      parameters.splice(offsetIndex, 0, offsetParameter);
+    }
+  });
+});
