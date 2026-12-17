@@ -51,7 +51,8 @@ O plano cliente mantém lotes de até 500 registros e 900 KiB, metadados de até
 
 1. O dry-run comprova o contrato e a idempotência simulada, mas não substitui um teste de integração autenticado com uma identidade de coletor aprovada.
 2. O coletor ainda não possui identidade operacional LOGIN; qualquer credencial/identidade de execução e permissão de conexão precisa de autorização separada.
-3. Antes da primeira escrita real, executar teste controlado em dataset de validação, confirmar rollback/estado de falha, verificar limites reais de payload e conferir leitura pública por anon.
-4. Manter o caminho de leitura Supabase opcional até uma publicação real validada. DEMAS continua como padrão e fallback.
+3. A auditoria não confirmou a exposição da schema `private` pelo PostgREST (`pgrst.db_schemas` não estava configurada na sessão consultada). Portanto, não presumir que `supabase.rpc()` possa chamar essas funções. A primeira integração deverá escolher conexão PostgreSQL direta com role dedicada de menor privilégio, ou solicitar separadamente a exposição controlada da schema e as permissões necessárias.
+4. Antes da primeira escrita real, executar teste controlado em dataset de validação, confirmar rollback/estado de falha, verificar limites reais de payload e conferir leitura pública por anon.
+5. Manter o caminho de leitura Supabase opcional até uma publicação real validada. DEMAS continua como padrão e fallback.
 
 Nenhuma escrita real foi executada.
