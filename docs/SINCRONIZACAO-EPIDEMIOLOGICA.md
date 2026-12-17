@@ -11,8 +11,8 @@ O banco não recebe notificações individuais. A entrada aceita somente agregad
 ## Migrations
 
 - 20261217015309_acolhesus_collector_roles.sql: cria as roles NOLOGIN.
-- 20261217020000_epidemiological_sync_core.sql: tabelas, RLS, funções e grants mínimos.
-- 20261217020500_restore_writer_membership.sql: remove a associação transitória do executor de migrations, preservando a associação administrativa preexistente.
+- 20261217020027_epidemiological_sync_core.sql: tabelas, RLS, funções e grants mínimos.
+- 20261217020111_restore_writer_membership.sql: remove a associação transitória do executor de migrations, preservando a associação administrativa preexistente.
 
 As migrations estão registradas no histórico remoto do Supabase.
 
