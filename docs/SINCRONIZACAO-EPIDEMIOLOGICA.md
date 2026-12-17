@@ -162,6 +162,7 @@ Executado no projeto remoto dentro de transação com ROLLBACK. Coberturas:
 - isolamento: coletor sem acesso direto às tabelas;
 - leitura anônima somente dos agregados correntes;
 - publicação nova preserva snapshot anterior;
+- falha forçada durante o INSERT da nova versão reverte também a desativação do snapshot anterior;
 - falha/versão sem dados publicáveis não substitui a versão ativa.
 
 A execução de testes não deixou registros de teste no banco.
