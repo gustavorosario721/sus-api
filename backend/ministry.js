@@ -322,8 +322,12 @@ function fingerprintPage(rows) {
 
 // Análise de várias páginas. Respeita a página/offset inicial solicitado,
 // interrompe se a fonte repetir uma página e nunca inclui a repetição na agregação.
-async function fetchScopedAnalytics({ resource, resourceId, schema, queryParams, deadline, pages, base, path }) {
-  const cappedPages = Math.min(Math.max(1, pages), INFOGRAPHIC_PAGE_LIMIT_MAX);
+async function fetchScopedAnalytics({ resource, resourceId, schema, queryParams, deadline, pages, base, path, forceRefresh = false }) {
+  const requestedPageLimit = Math.min(Math.max(1, pages), INFOGRAPHIC_PAGE_LIMIT_MAX);
+  // Zika and Chikungunya are more expensive DEMAS collections. Bound their
+  // infographic scan while keeping the coverage explicitly marked as partial.
+  const diseasePageLimit = ['zika', 'chikungunya'].includes(resourceId) ? 10 : INFOGRAPHIC_PAGE_LIMIT_MAX;
+  const cappedPages = Math.min(requestedPageLimit, diseasePageLimit);
   const paging = schema.pagination || {};
   const requestedPage = Boolean(paging.pageParameter && queryParams.has(paging.pageParameter));
   const requestedOffset = Boolean(paging.offsetParameter && queryParams.has(paging.offsetParameter));
@@ -345,7 +349,7 @@ async function fetchScopedAnalytics({ resource, resourceId, schema, queryParams,
     ? Math.max(0, Number(queryParams.get(paging.offsetParameter) || 0))
     : 0;
   const scopeKey = `${CACHE_VERSION}:scope:${cappedPages}:${resourceId}:${stableQueryString(queryParams)}`;
-  const cachedScope = cacheGet(scopeKey);
+  const cachedScope = forceRefresh ? null : cacheGet(scopeKey);
   if (cachedScope) return { ...cachedScope, cache: { hit: true, persistent: false }, sourceStatus: 'cached' };
 
   const pagesToRead = pagedBy ? cappedPages : 1;
@@ -358,9 +362,10 @@ async function fetchScopedAnalytics({ resource, resourceId, schema, queryParams,
   let complete = false;
   let duplicatePageDetected = false;
   let duplicatePageNumber = null;
+  let interruptionReason = null;
 
   for (let index = 0; index < pagesToRead; index += 1) {
-    if (index > 0 && deadline.remaining() < MIN_ATTEMPT_MS) break;
+    if (index > 0 && deadline.remaining() < MIN_ATTEMPT_MS) { interruptionReason = 'deadline'; break; }
     const pageParams = new URLSearchParams(queryParams);
     if (pagedBy === 'page') pageParams.set(paging.pageParameter, String(startingPage + index));
     else if (pagedBy === 'offset') pageParams.set(paging.offsetParameter, String(startingOffset + index * limit));
@@ -371,11 +376,13 @@ async function fetchScopedAnalytics({ resource, resourceId, schema, queryParams,
       response = await requestWithRetry(url, 2, { timeout, deadline });
     } catch (error) {
       if (index === 0) throw error;
+      interruptionReason = deadline.remaining() < MIN_ATTEMPT_MS || error?.deadlineExceeded ? 'deadline' : 'upstream_error';
       break;
     }
     const inspection = inspectRecordPayload(response.data, resource.profile);
     if (!inspection.ok) {
       if (index === 0) throw invalidResponseError(inspection.reason, resourceId);
+      interruptionReason = 'invalid_response';
       break;
     }
     if (index === 0) {
@@ -388,6 +395,7 @@ async function fetchScopedAnalytics({ resource, resourceId, schema, queryParams,
       const fingerprint = fingerprintPage(rows);
       if (pageFingerprints.has(fingerprint)) {
         duplicatePageDetected = true;
+        interruptionReason = 'duplicate_page';
         duplicatePageNumber = pagedBy === 'page'
           ? startingPage + index
           : Math.floor((startingOffset + index * limit) / limit) + 1;
@@ -411,7 +419,8 @@ async function fetchScopedAnalytics({ resource, resourceId, schema, queryParams,
     complete,
     requestedPages: cappedPages,
     duplicatePageDetected,
-    duplicatePageNumber
+    duplicatePageNumber,
+    interruptionReason: interruptionReason || (!complete && pageRows.length >= cappedPages ? 'page_limit' : null)
   });
   const pageView = sanitizeRawRows(resource, firstRows, total);
   const pageParamsForMeta = new URLSearchParams(queryParams);
@@ -427,7 +436,9 @@ async function fetchScopedAnalytics({ resource, resourceId, schema, queryParams,
     scope: scoped.scope,
     sourceStatus: 'online'
   };
-  cacheSet(scopeKey, payload, ttl);
+  // Keep partials briefly so repeated visits do not hammer DEMAS. A user-triggered
+  // refresh bypasses this entry; complete results retain the normal cache lifetime.
+  cacheSet(scopeKey, payload, scoped.scope.complete ? ttl : Math.min(ttl, 20));
   return { ...payload, cache: { hit: false, persistent: false } };
 }
 export async function fetchResource(resourceId, rawParams = {}, options = {}) {
@@ -503,6 +514,7 @@ export async function fetchResource(resourceId, rawParams = {}, options = {}) {
     return fetchScopedAnalytics({
       resource, resourceId, schema, queryParams, deadline,
       pages: options.analyticsPages,
+      forceRefresh: options.forceRefresh === true,
       base: process.env.HEALTH_API_BASE_URL || DEFAULT_BASE,
       path
     });
