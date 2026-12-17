@@ -66,7 +66,7 @@ export function ResourceExplorer({ initialResource, allowedResources, user, onOp
     setResult(null);
     setError(null);
     if (resource === 'dengue') {
-      setSchema({ parameters: [] });
+      setSchema({ parameters: [], path: '/api/epidemiologia/dengue', summary: 'Consulta os dados anuais agregados de Dengue publicados no Supabase.' });
       setLoadingSchema(false);
       return () => { active = false; };
     }
