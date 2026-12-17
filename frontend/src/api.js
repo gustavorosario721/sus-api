@@ -50,7 +50,9 @@ export const getResourceData = (id, params = {}, options = {}) => {
 };
 export const getInfographicData = (id, params = {}, options = {}) => {
   const search = new URLSearchParams(params);
-  return request(`/infografico/${encodeURIComponent(id)}${search.size ? `?${search.toString()}` : ''}`, options);
+  if (options.refresh === true) search.set('_refresh', '1');
+  const { refresh: _refresh, ...requestOptions } = options;
+  return request(`/infografico/${encodeURIComponent(id)}${search.size ? `?${search.toString()}` : ''}`, requestOptions);
 };
 export const getGeoStates = () => request('/geo/estados');
 export const getGeoMunicipalities = codes => request(`/geo/municipios?codigos=${encodeURIComponent(codes.join(','))}`);
