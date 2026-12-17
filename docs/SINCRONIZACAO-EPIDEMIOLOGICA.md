@@ -4,7 +4,7 @@
 
 O núcleo PostgreSQL está implementado e aplicado no Supabase acolhesus. Ele prepara ingestão versionada e publicação de agregados de Dengue, Chikungunya e Zika.
 
-**Ainda não existe um coletor Render ligado a estas funções nem um adaptador que baixe/normalize os arquivos anuais SINAN.** O gateway Render existente continua separado e não recebeu acesso ao Supabase. O backend Vercel continua consultando DEMAS sob demanda; esta migration não alterou rotas, filtros ou comportamento do frontend.
+**Ainda não existe um coletor Render ligado a estas funções nem adaptadores SINAN Parquet.** O gateway Render existente continua separado e não recebeu acesso ao Supabase. A API Vercel possui agora leitura opt-in e somente leitura de `public.epidemiological_public` por `fonte=sinan`; o DEMAS permanece como padrão e fallback. A implementação de adaptadores Parquet está bloqueada pela indisponibilidade de download dos arquivos binários neste ambiente. Ver `docs/SINAN-ESQUEMAS.md`.
 
 O banco não recebe notificações individuais. A entrada aceita somente agregados por ano/período/território e dimensões não identificáveis.
 
@@ -167,9 +167,9 @@ Executado no projeto remoto dentro de transação com ROLLBACK. Coberturas:
 
 A execução de testes não deixou registros de teste no banco.
 
-## Próximas integrações (ainda não executadas)
+## Integrações pendentes
 
 1. Implementar o adaptador de fonte oficial no futuro coletor Render, sem reutilizar o gateway de consulta atual como identidade privilegiada.
 2. Definir normalização e agregação dos arquivos SINAN, inspecionando cada esquema/ano antes da ingestão. Nunca persistir microdados individuais.
 3. Autorizar separadamente a criação de credencial e mecanismo de conexão para a role coletora. Não usar SUPABASE_SECRET_KEY nem service_role como identidade do coletor.
-4. Integrar a leitura da tabela pública à API Vercel em uma etapa própria, sem alterar os contratos atuais antes de testes de equivalência.
+4. Validar equivalência epidemiológica entre os agregados SINAN e DEMAS antes de considerar qualquer mudança no comportamento padrão da API.

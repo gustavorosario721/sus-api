@@ -21,10 +21,10 @@ export async function fetchPublishedEpidemiology(datasetKey, params = {}, client
       .eq('is_current', true);
 
     const year = params.nu_ano ?? params.ano ?? params.ano_referencia;
-    if (year && /^\\d{4}$/.test(String(year))) query = query.eq('reference_year', Number(year));
+    if (year && /^\d{4}$/.test(String(year))) query = query.eq('reference_year', Number(year));
 
     const municipality = params.id_municip ?? params.id_municipio ?? params.codigo_municipio;
-    if (municipality && /^\\d{7}$/.test(String(municipality))) {
+    if (municipality && /^\d{7}$/.test(String(municipality))) {
       query = query.eq('territory_level', 'municipality').eq('territory_code', String(municipality));
     }
 
