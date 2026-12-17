@@ -8,6 +8,33 @@ const MAX_BATCH_ROWS = 500;
 const MAX_BATCH_BYTES = 900 * 1024;
 const MAX_METADATA_BYTES = 28 * 1024;
 
+const TRANSIENT_SQLSTATE_PREFIXES = ['08', '40', '53', '57'];
+const PERMANENT_SQLSTATE_PREFIXES = ['22', '23', '28', '42'];
+
+function isPermanentRpcError(error) {
+  if (error?.permanent === true) return true;
+  const status = Number(error?.status ?? error?.statusCode ?? error?.response?.status);
+  if (status >= 500 || [408, 425, 429].includes(status)) return false;
+  if (status >= 400 && status < 500) return true;
+
+  const code = String(error?.code ?? error?.cause?.code ?? '');
+  if (PERMANENT_SQLSTATE_PREFIXES.some(prefix => code.startsWith(prefix))
+    || ['42501', 'P0002', 'P0001', '22023', '55000'].includes(code)) return true;
+  if (TRANSIENT_SQLSTATE_PREFIXES.some(prefix => code.startsWith(prefix))
+    || ['40001', '40P01', '55P03', '57014', '57P01', '57P02', '57P03'].includes(code)) return false;
+
+  const name = String(error?.name ?? '');
+  const message = String(error?.message ?? '');
+  if (/AbortError|TimeoutError/i.test(name)
+    || /timeout|timed out|network|fetch failed|socket|connection reset|econn|enotfound|eai_again|temporarily unavailable/i.test(message)) {
+    return false;
+  }
+
+  // Unknown failures remain retryable. Only explicit validation/auth/permission
+  // failures may close a run and make its idempotency key terminal.
+  return false;
+}
+
 function assertSafeObject(value, path = 'payload') {
   if (!value || typeof value !== 'object') return;
   if (Array.isArray(value)) {
@@ -38,7 +65,7 @@ function toSyncRow(record) {
   if (!Number.isInteger(row.reference_year) || row.reference_year < 1900 || row.reference_year > 2200) {
     throw new Error('Ano de referência incompatível com o núcleo Supabase.');
   }
-  if (!Number.isInteger(row.reference_year) || row.reference_year > new Date().getUTCFullYear() + 1) {
+  if (row.reference_year > new Date().getUTCFullYear() + 1) {
     throw new Error('Ano de referência excede o limite temporal do núcleo Supabase.');
   }
   if (typeof row.reference_period !== 'string' || row.reference_period.length > 40) {
@@ -48,8 +75,8 @@ function toSyncRow(record) {
     throw new Error('Nível territorial incompatível com o núcleo Supabase.');
   }
   const validCode = row.territory_level === 'country' ? row.territory_code === 'BR'
-    : row.territory_level === 'state' ? /^\d{2}$/.test(row.territory_code)
-      : /^\d{7}$/.test(row.territory_code);
+    : row.territory_level === 'state' ? /^\\d{2}$/.test(row.territory_code)
+      : /^\\d{7}$/.test(row.territory_code);
   if (!validCode) throw new Error('Código territorial incompatível com o núcleo Supabase.');
   if (!row.dimensions || typeof row.dimensions !== 'object' || Array.isArray(row.dimensions)
     || !row.measures || typeof row.measures !== 'object' || Array.isArray(row.measures)
@@ -108,9 +135,6 @@ export function createSupabaseSyncPlan(result, options = {}) {
   if (typeof sourceReference !== 'string' || sourceReference.length > 500 || !/^https:\/\//.test(sourceReference)) {
     throw new Error('source_reference oficial é obrigatório.');
   }
-  if (sourceUpdatedAt !== null && !Number.isFinite(Date.parse(sourceUpdatedAt))) {
-    throw new Error('source_updated_at deve ser uma data válida.');
-  }
   if (result.records.some(record => record.source_reference !== sourceReference
     || (record.source_key && record.source_key.toLowerCase() !== sourceKey)
     || (record.source_updated_at ?? null) !== (sourceUpdatedAt ?? null))) {
@@ -168,13 +192,28 @@ export function createSupabaseSyncPlan(result, options = {}) {
 }
 
 async function invokeRpc(rpc, name, args) {
-  const response = await rpc(name, args);
+  let response;
+  try {
+    response = await rpc(name, args);
+  } catch (cause) {
+    const error = new Error('Falha de transporte durante chamada RPC.');
+    error.permanent = isPermanentRpcError(cause);
+    error.code = cause?.code;
+    throw error;
+  }
   if (response?.error) {
     const error = new Error('RPC retornou erro.');
-    error.permanent = response.error.permanent === true;
+    error.permanent = isPermanentRpcError(response.error);
+    error.code = response.error.code;
     throw error;
   }
   return response?.data ?? response;
+}
+
+function contractError(message) {
+  const error = new Error(message);
+  error.permanent = true;
+  return error;
 }
 
 export async function executeSupabaseSyncPlan(plan, rpc) {
@@ -184,9 +223,11 @@ export async function executeSupabaseSyncPlan(plan, rpc) {
   try {
     const beginData = await invokeRpc(rpc, 'begin_sync', plan.beginArgs);
     syncId = beginData?.sync_id;
-    if (!syncId) throw new Error('begin_sync não retornou sync_id.');
+    if (!syncId) throw contractError('begin_sync não retornou sync_id.');
     if (beginData.status === 'published') return { ...beginData, skipped: true };
-    if (!['collecting', 'validated'].includes(beginData.status)) throw new Error('Estado inicial não suportado.');
+    if (!['collecting', 'validated'].includes(beginData.status)) {
+      throw contractError('Estado inicial não suportado; a execução não pode ser retomada.');
+    }
 
     if (beginData.status === 'collecting') {
       phase = 'append_sync_batch';
@@ -198,26 +239,18 @@ export async function executeSupabaseSyncPlan(plan, rpc) {
     phase = 'validate_sync';
     const validationData = await invokeRpc(rpc, 'validate_sync', { p_sync_id: syncId });
     if (validationData?.status !== 'validated' && validationData?.status !== 'published') {
-      throw new Error('validate_sync não confirmou o estado validated.');
+      throw contractError('validate_sync não confirmou o estado validated.');
     }
 
     phase = 'publish_sync';
     const publicationData = await invokeRpc(rpc, 'publish_sync', { p_sync_id: syncId });
-    if (publicationData?.status !== 'published') throw new Error('publish_sync não confirmou a publicação.');
+    if (publicationData?.status !== 'published') {
+      throw contractError('publish_sync não confirmou a publicação.');
+    }
     return publicationData;
-  } catch {
-    if (syncId) {
-      try {
-        await invokeRpc(rpc, 'record_sync_failure', {
-          p_sync_id: syncId,
-          p_error_code: 'COLLECTOR_SYNC_FAILED',
-          p_error_message: 'Falha controlada durante a sincronização epidemiológica.',
-          p_details: { phase }
-        });
-      } catch (error) {
-    // Transport/timeouts are retryable: leave the run collecting so the same
-    // idempotency key can resume from PostgreSQL-confirmed batch checkpoints.
-    if (syncId && error?.permanent === true) {
+  } catch (cause) {
+    const permanent = isPermanentRpcError(cause);
+    if (syncId && permanent) {
       try {
         await invokeRpc(rpc, 'record_sync_failure', {
           p_sync_id: syncId,
@@ -226,9 +259,14 @@ export async function executeSupabaseSyncPlan(plan, rpc) {
           p_details: { phase }
         });
       } catch {
-        // Never replace the original failure with provider details.
+        // Do not replace the original sanitized failure with provider details.
       }
     }
-    throw new Error(`Falha na etapa ${phase}; execução preservada para retomada segura quando recuperável.`);
+    const error = new Error(
+      `Falha na etapa ${phase}; ${permanent ? 'execução encerrada por erro definitivo' : 'execução preservada para retomada idempotente'}.`
+    );
+    error.permanent = permanent;
+    error.phase = phase;
+    throw error;
   }
 }
