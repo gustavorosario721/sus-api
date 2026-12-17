@@ -47,6 +47,7 @@ test('rejeita data inválida, ano epidemiológico divergente e semana incompatí
 test('aceita Date32[day] do Parquet e datas ISO com dia validado', () => {
   const dayCount = Math.floor(Date.UTC(2026, 0, 4) / (24 * 60 * 60 * 1000));
   assert.equal(getEpidemiologicalWeek(dayCount).period, '2026-W01');
+  assert.equal(getEpidemiologicalWeek(Date.UTC(2026, 0, 4)).period, '2026-W01');
   assert.equal(getEpidemiologicalWeek(new Date('2026-01-04T18:30:00.000Z')).period, '2026-W01');
   assert.equal(getEpidemiologicalWeek('2026-02-31'), null);
 });
