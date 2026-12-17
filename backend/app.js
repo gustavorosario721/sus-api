@@ -61,7 +61,7 @@ function getQuery(req) {
   // Token interno usado pela Vercel ao compartilhar deployments protegidos.
   // Ele autoriza o acesso ao deployment, mas não é um filtro da API de dados.
   const raw = Object.fromEntries(Object.entries(req.query)
-    .filter(([key]) => key !== '_vercel_share')
+    .filter(([key]) => key !== '_vercel_share' && key !== '_refresh')
     .map(([key, value]) => [key, String(value)]));
   const parsed = queryRecordSchema.safeParse(raw);
   if (!parsed.success) throw Object.assign(new Error('Parâmetros de consulta inválidos.'), { status: 400 });
@@ -97,7 +97,7 @@ app.get('/api/data/:resource', async (req, res, next) => {
 // A tabela continua usando /api/data, cujo contrato não muda.
 app.get('/api/infografico/:resource', async (req, res, next) => {
   try {
-    res.json(await fetchResource(req.params.resource, getQuery(req), { analyticsPages: INFOGRAPHIC_PAGE_LIMIT_DEFAULT }));
+    res.json(await fetchResource(req.params.resource, getQuery(req), { analyticsPages: INFOGRAPHIC_PAGE_LIMIT_DEFAULT, forceRefresh: req.query._refresh === '1' }));
   } catch (error) { next(error); }
 });
 
