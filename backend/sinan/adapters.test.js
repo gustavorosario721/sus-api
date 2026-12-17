@@ -174,7 +174,7 @@ test('campos ausentes são contabilizados independentemente do primeiro motivo d
 test('ano/semana ausentes e ausência de todo território são rejeitados', async () => {
   const missingTime = await adaptDengueRows(Array.from({ length: 5 }, () => sinanRow({ NU_ANO: '', SEM_NOT: '' })));
   assert.equal(missingTime.acceptedRecordCount, 0);
-  assert.equal(missingTime.rejectedByReason.temporal, 5);
+  assert.equal(missingTime.rejectedByReason.temporal_year_missing, 5);
   const missingTerritory = await adaptDengueRows(Array.from({ length: 5 }, () => sinanRow({ ID_MN_RESI: '', SG_UF: '' })));
   assert.equal(missingTerritory.acceptedRecordCount, 0);
   assert.equal(missingTerritory.rejectedByReason.territory, 5);
