@@ -28,7 +28,7 @@ const querySchema = z.record(z.string(), z.string()).superRefine((value, ctx) =>
 });
 const DEFAULT_SWAGGER = 'https://apidadosabertos.saude.gov.br/static/swagger.json';
 const DEFAULT_BASE = 'https://apidadosabertos.saude.gov.br';
-const CACHE_VERSION = 'v8-arbovirus-series-geography';
+const CACHE_VERSION = 'v9-complete-infographic-pagination';
 const SOURCE_HEALTH_RESOURCE_IDS = [
   'tiposUnidade', 'dengue', 'chikungunya', 'zika',
   'vaccination2025', 'vaccination2026', 'hospitalsBeds', 'cnesBeds', 'cnesEquipment'
@@ -307,8 +307,8 @@ export function resolveResourceQueryParameter(resource, parameters, name) {
   return null;
 }
 
-// Análise do infográfico sobre várias páginas. Lê no máximo `pages` páginas a partir
-// da posição solicitada, com um único deadline. Falha na primeira página é erro; falha
+// Análise do infográfico sobre várias páginas. Percorre até o fim da fonte, o limite
+// operacional de páginas ou o deadline. Falha na primeira página é erro; falha
 // em página posterior devolve a análise parcial, marcada como tal.
 function fingerprintPage(rows) {
   const hash = createHash('sha256');
@@ -404,7 +404,6 @@ async function fetchScopedAnalytics({ resource, resourceId, schema, queryParams,
       || (total !== null && absoluteOffset + rows.length >= total);
     if (endOfData) { complete = true; break; }
   }
-  if (!pagedBy && pageRows.length) complete = true;
 
   const firstRows = pageRows[0] || [];
   const scoped = buildScopedAnalytics(resource, resourceId, pageRows, {
