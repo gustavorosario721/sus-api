@@ -98,3 +98,26 @@ O módulo `backend/sinan/dryRunCollector.js` executa a extração dos cinco ZIPs
 Comando: `npm run dry-run:sinan`.
 
 A saída contém contagens e motivos de rejeição, reconciliação e estado simulado, sem linhas individuais ou PII. O resultado declara `supabaseWritesEnabled=false` e `realRpcInvocations=0`. Nenhuma variável de ambiente ou credencial Supabase é lida. A integração RPC real permanece separada e não é chamada pelo dry-run.
+
+
+## Classificações e completude de campos
+
+A saída agora distingue:
+- `classificationBreakdown.excluded`: códigos de descarte documentados (Dengue/Chikungunya: `CLASSI_FIN=5`; Zika: `CLASSI_FIN=2`);
+- `classificationBreakdown.uninterpreted`: códigos não documentados para o agravo/período, incluindo `CLASSI_FIN=8`;
+- `classificationBreakdown.missingOrZero`: classificação ausente ou código zero;
+- `criterionBreakdown.underInvestigation`: `CRITERIO=3`, mantido fora dos agregados confirmados;
+- `criterionBreakdown.missingOrZero` e `unknown`: critério ausente/zero ou não documentado;
+- `missingFieldCounts`: contagem de campos vazios observados em todas as linhas, antes do primeiro motivo de rejeição.
+
+Esses diagnósticos não ampliam os conjuntos de classificações aceitas. A classificação 8 de Zika continua não interpretada: a página específica do agravo direciona ao dicionário geral SINAN Net, mas não apresenta uma regra específica de Zika que atribua significado ao código 8. O dicionário geral enumera códigos 8 como inconclusivos para outros agravos e descreve a atribuição após prazo de investigação; isso não prova que a mesma regra seja válida para Zika. Portanto, o adaptador Zika aceita somente classificação final 1 e não contabiliza 8 como caso confirmado.
+
+Referências oficiais:
+- [Dengue/Chikungunya — Dicionário de dados SINAN Online](https://portalsinan.saude.gov.br/images/documentos/Agravos/Dengue/DIC_DADOS_ONLINE.pdf)
+- [Zika — página oficial e instrumentos de registro](https://portalsinan.saude.gov.br/zika)
+- [SINAN Net — Dicionário de dados, versão 5.0](https://portalsinan.saude.gov.br/images/documentos/Agravos/NINDIV/DIC_DADOS_NET_Not_Individual_rev.pdf)
+- [Ficha de Notificação/Conclusão SINAN](https://portalsinan.saude.gov.br/images/documentos/Agravos/NINDIV/Ficha_conclusao_v5.pdf)
+
+## Limite da evidência dos arquivos oficiais
+
+As contagens por arquivo devem ser produzidas novamente pelo comando `npm run verify:sinan` ou `npm run dry-run:sinan` depois de cada alteração do adaptador. A tabela do relatório da etapa anterior é evidência da execução `e7480eb`, não substitui a nova execução com o calendário corrigido.
