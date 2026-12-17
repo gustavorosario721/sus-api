@@ -80,6 +80,12 @@ export function createSinanAccumulator(config, options = {}) {
     for (const field of monitoredFields) {
       if (!text(row[field])) missingFieldCounts[field] = (missingFieldCounts[field] || 0) + 1;
     }
+    const temporal = resolveEpidemiologicalPeriod(
+      row.DT_NOTIFIC, row.NU_ANO, row.SEM_NOT,
+      { allowMissingDate: options.allowMissingNotificationDate === true }
+    );
+    if (temporal.ok) referenceYears.add(Number(temporal.year));
+
     const reason = eligible(row, config);
     if (reason) {
       rejected[reason] = (rejected[reason] || 0) + 1;
@@ -101,17 +107,11 @@ export function createSinanAccumulator(config, options = {}) {
       }
       return;
     }
-    const temporal = resolveEpidemiologicalPeriod(
-      row.DT_NOTIFIC, row.NU_ANO, row.SEM_NOT,
-      { allowMissingDate: options.allowMissingNotificationDate === true }
-    );
     if (!temporal.ok) {
       rejected[temporal.reason] = (rejected[temporal.reason] || 0) + 1;
       return;
     }
     const { year, period, sourceSemNot, notificationCivilYear } = temporal;
-    referenceYears.add(Number(year));
-
     const territory = normalizedTerritory(row, options.crosswalk);
     municipalityResolution[territory.municipalityResolution] =
       (municipalityResolution[territory.municipalityResolution] || 0) + 1;
