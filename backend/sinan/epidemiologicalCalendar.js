@@ -70,33 +70,56 @@ export function getEpidemiologicalWeek(dateValue) {
 }
 
 export function resolveEpidemiologicalPeriod(dateValue, yearValue, weekValue, options = {}) {
-  const yearText = String(yearValue ?? '').trim();
+  const notificationYear = String(yearValue ?? '').trim();
   const weekText = String(weekValue ?? '').trim();
-  if (!yearText) return { ok: false, reason: 'temporal_year_missing' };
-  if (!/^\d{4}$/.test(yearText) || Number(yearText) < 1900 || Number(yearText) > 2100) {
+  if (!notificationYear) return { ok: false, reason: 'temporal_year_missing' };
+  if (!/^\\d{4}$/.test(notificationYear) || Number(notificationYear) < 1900 || Number(notificationYear) > 2100) {
     return { ok: false, reason: 'temporal_year_invalid' };
   }
   if (!weekText) return { ok: false, reason: 'epidemiological_week_missing' };
-  const match = /^(\d{4})(\d{2})$/.exec(weekText);
+  const match = /^(\\d{4})(\\d{2})$/.exec(weekText);
   if (!match) return { ok: false, reason: 'epidemiological_week_invalid' };
-  if (match[1] !== yearText) return { ok: false, reason: 'epidemiological_week_year_mismatch' };
+
+  const epidemiologicalYear = Number(match[1]);
   const weekNumber = Number(match[2]);
-  const firstWeekStart = firstEpidemiologicalWeekStart(Number(yearText));
-  const nextYearStart = firstEpidemiologicalWeekStart(Number(yearText) + 1);
+  if (epidemiologicalYear < 1900 || epidemiologicalYear > 2100) {
+    return { ok: false, reason: 'epidemiological_week_invalid' };
+  }
+  const firstWeekStart = firstEpidemiologicalWeekStart(epidemiologicalYear);
+  const nextYearStart = firstEpidemiologicalWeekStart(epidemiologicalYear + 1);
   const weekCount = (nextYearStart - firstWeekStart) / (7 * DAY_MS);
   if (!Number.isInteger(weekNumber) || weekNumber < 1 || weekNumber > weekCount) {
     return { ok: false, reason: 'epidemiological_week_out_of_range' };
   }
 
   const hasDate = dateValue !== null && dateValue !== undefined && String(dateValue).trim() !== '';
-  if (!hasDate && options.allowMissingDate !== true) return { ok: false, reason: 'notification_date_missing' };
   if (!hasDate && options.allowMissingDate === true) {
-    return { ok: true, year: yearText, period: `${yearText}-W${String(weekNumber).padStart(2, '0')}`, dateValidated: false };
+    return {
+      ok: true,
+      year: String(epidemiologicalYear),
+      period: `${epidemiologicalYear}-W${String(weekNumber).padStart(2, '0')}`,
+      dateValidated: false
+    };
   }
-  const resolvedDate = getEpidemiologicalWeek(dateValue);
-  if (!resolvedDate) return { ok: false, reason: 'notification_date_invalid' };
-  if (resolvedDate.year !== yearText || resolvedDate.week !== weekNumber) {
+  if (!hasDate) return { ok: false, reason: 'notification_date_missing' };
+
+  const parsedDate = parseDate32(dateValue);
+  if (!parsedDate) return { ok: false, reason: 'notification_date_invalid' };
+  if (String(parsedDate.getUTCFullYear()) !== notificationYear) {
+    return { ok: false, reason: 'notification_year_mismatch' };
+  }
+
+  const epidemiologicalWeek = getEpidemiologicalWeek(parsedDate);
+  if (!epidemiologicalWeek) return { ok: false, reason: 'notification_date_invalid' };
+  const expectedSemNot = `${epidemiologicalWeek.year}${String(epidemiologicalWeek.week).padStart(2, '0')}`;
+  if (weekText !== expectedSemNot) {
     return { ok: false, reason: 'date_week_mismatch' };
   }
-  return { ok: true, year: yearText, period: resolvedDate.period, dateValidated: true };
+
+  return {
+    ok: true,
+    year: epidemiologicalWeek.year,
+    period: epidemiologicalWeek.period,
+    dateValidated: true
+  };
 }
