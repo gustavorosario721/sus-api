@@ -81,16 +81,18 @@ export function createSinanAccumulator(config, options = {}) {
     if (reason) {
       rejected[reason] = (rejected[reason] || 0) + 1;
       if (reason === 'classification') {
-        const value = text(row.CLASSI_FIN) || '(blank)';
+        const rawValue = text(row.CLASSI_FIN);
+        const value = rawValue || '(blank)';
         rejectedClassificationValues[value] = (rejectedClassificationValues[value] || 0) + 1;
-        if (!value || value === '0') classificationBreakdown.missingOrZero += 1;
+        if (!rawValue || rawValue === '0') classificationBreakdown.missingOrZero += 1;
         else if (config.excludedClassifications?.has(value)) classificationBreakdown.excluded += 1;
         else classificationBreakdown.uninterpreted += 1;
       }
       if (reason === 'criterion') {
-        const value = text(row.CRITERIO) || '(blank)';
+        const rawValue = text(row.CRITERIO);
+        const value = rawValue || '(blank)';
         rejectedCriterionValues[value] = (rejectedCriterionValues[value] || 0) + 1;
-        if (!value || value === '0') criterionBreakdown.missingOrZero += 1;
+        if (!rawValue || rawValue === '0') criterionBreakdown.missingOrZero += 1;
         else if (value === '3') criterionBreakdown.underInvestigation += 1;
         else criterionBreakdown.unknown += 1;
       }
