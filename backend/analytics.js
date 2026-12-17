@@ -33,6 +33,26 @@ function yearOf(row) {
 
 // UF canônica (sigla). Usa o campo de UF quando reconhecido; senão, os dois
 // primeiros dígitos do código municipal (6 ou 7 dígitos).
+function monthOf(row) {
+  const explicit = valueFor(row, ['nu_mes', 'mes', 'mes_aplicacao']);
+  if (explicit !== null && /^\d{1,2}$/.test(String(explicit).trim())) {
+    const month = Number(explicit);
+    if (month >= 1 && month <= 12) return String(month).padStart(2, '0');
+  }
+  for (const name of ['nu_comp', 'competencia', 'comp', 'dt_vacina', 'data_vacina']) {
+    const period = parseCompetence(valueFor(row, [name]));
+    if (period) return String(period.month).padStart(2, '0');
+  }
+  return null;
+}
+
+function epiWeekOf(row) {
+  const raw = valueFor(row, ['nu_semana', 'semana_epidemiologica', 'sem_epi', 'semana']);
+  if (raw === null || !/^\d{1,2}$/.test(String(raw).trim())) return null;
+  const week = Number(raw);
+  return Number.isInteger(week) && week >= 1 && week <= 53 ? String(week).padStart(2, '0') : null;
+}
+
 function stateOf(row) {
   // Percorre os campos de UF na ordem e usa o primeiro valor reconhecido (um valor inválido não encobre o seguinte).
   for (const name of ['sg_uf_not', 'sg_uf_notificacao', 'sg_uf', 'uf', 'uf_lpi', 'codigo_uf', 'uf_estabelecimento', 'uf_paciente', 'sg_uf_estabelecimento', 'sigla_uf_estabelecimento', 'unidade_da_federacao_onde_fica_o_hospital']) {
@@ -117,6 +137,8 @@ export function buildAnalytics(resourceId, rows, totalRecordsReported = null, op
       : 'O total informado é o total retornado pela fonte para os filtros aplicados.'
   };
   const byYear = new Map();
+  const byMonth = new Map();
+  const byYearMonth = new Map();
   const byState = new Map();
   const byMunicipality = new Map();
   const byCategory = new Map();
@@ -129,6 +151,14 @@ export function buildAnalytics(resourceId, rows, totalRecordsReported = null, op
 
     const year = yearOf(row);
     if (year !== null) byYear.set(year, (byYear.get(year) || 0) + weight);
+    const month = monthOf(row);
+    if (month !== null) {
+      byMonth.set(month, (byMonth.get(month) || 0) + weight);
+      if (year !== null) {
+        const key = `${year}-${month}`;
+        byYearMonth.set(key, (byYearMonth.get(key) || 0) + weight);
+      }
+    }
 
     const state = stateOf(row);
     if (state) {
@@ -152,6 +182,7 @@ export function buildAnalytics(resourceId, rows, totalRecordsReported = null, op
 
   const aggregate = options.analyticsAggregates || null;
   const yearSeries = aggregate?.byYear ?? sortedCounts(byYear, 100).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  const epiWeekSeries = aggregate?.byEpiWeek ?? [];
   const stateSeries = aggregate?.byState ?? sortedCounts(byState, 27);
   const categorySeries = aggregate?.byCategory ?? sortedCounts(byCategory, 20);
   const vaccineSeries = aggregate?.byImmunobiological ?? sortedCounts(byImmunobiological, 20);
@@ -174,6 +205,14 @@ export function buildAnalytics(resourceId, rows, totalRecordsReported = null, op
       sourceRecordCount,
       suppressedGroups: dimensionSuppressions.time ?? suppressedGroups
     }),
+    epidemiologicalWeek: {
+      status: epiWeekSeries.length ? 'available' : dimensionSuppressions.week > 0 ? 'suppressed' : sourceRecordCount === 0 ? 'no_rows' : 'not_available',
+      reason: epiWeekSeries.length ? null : dimensionSuppressions.week > 0
+        ? 'Foram identificados grupos semanais, mas todos ficaram abaixo do limiar mínimo de privacidade; os valores não são exibidos.'
+        : sourceRecordCount === 0
+          ? 'A página consultada não retornou registros para os filtros aplicados.'
+          : 'A estrutura pública consultada não trouxe semana epidemiológica válida para este recorte.'
+    },
     composition: dimensionStatus(resourceId, 'composition', {
       hasValues: categorySeries.length > 0 || vaccineSeries.length > 0,
       rowCount: categorySeries.length + vaccineSeries.length,
@@ -189,6 +228,9 @@ export function buildAnalytics(resourceId, rows, totalRecordsReported = null, op
   return {
     ...result,
     byYear: yearSeries,
+    byMonth: sortedCounts(byMonth, 12).sort((a, b) => Number(a.name) - Number(b.name)),
+    byYearMonth: [...byYearMonth.entries()].map(([name, value]) => ({ name, value })).sort((a, b) => a.name.localeCompare(b.name)),
+    byEpiWeek: epiWeekSeries,
     byState: stateSeries,
     byMunicipality: sortedCounts(byMunicipality, 20),
     byCategory: categorySeries,

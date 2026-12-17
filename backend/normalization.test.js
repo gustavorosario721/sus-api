@@ -72,6 +72,50 @@ test('arbovirus aggregation canonicalizes UF and derives it from the municipal c
   assert.equal(sanitized.records[0].registros_na_pagina, 5);
 });
 
+test('arbovirus weekly aggregates validate epidemiological weeks and preserve the privacy threshold', () => {
+  const rows = Array.from({ length: 8 }, () => ({
+    nu_ano: 2025,
+    nu_semana: '01',
+    id_municip: '2927408',
+    sg_uf_not: 'BA'
+  }));
+  const sanitized = sanitize('dengue', rows);
+  const analytics = analyse('dengue', rows);
+  assert.equal(sanitized.records.length, 1);
+  assert.equal(sanitized.records[0].nu_semana, '01');
+  assert.deepEqual(analytics.byEpiWeek, [{ year: '2025', week: 1, name: '2025-S01', value: 8 }]);
+  assert.equal(analytics.dimensions.epidemiologicalWeek.status, 'available');
+  assert.equal(sanitized.privacy.quality.rowsWithWeek, 8);
+
+  const belowThreshold = Array.from({ length: 4 }, () => ({
+    nu_ano: 2025,
+    nu_semana: '02',
+    id_municip: '2927408',
+    sg_uf_not: 'BA'
+  }));
+  const suppressed = analyse('dengue', belowThreshold);
+  assert.deepEqual(suppressed.byEpiWeek, []);
+  assert.equal(suppressed.dimensions.epidemiologicalWeek.status, 'suppressed');
+  assert.equal(sanitize('dengue', belowThreshold).privacy.quality.rowsWithWeek, null, 'field-completeness counts below five are also suppressed');
+  assert.match(suppressed.dimensions.epidemiologicalWeek.reason, /limiar mínimo de privacidade/);
+});
+
+test('invalid epidemiological weeks are not published as valid calendar periods', () => {
+  const rows = [0, 54, 'xx', null].map((week, index) => ({
+    nu_ano: 2025,
+    nu_semana: week,
+    id_municip: '2927408',
+    sg_uf_not: 'BA',
+    // Unique municipality per row is unnecessary; 53 valid rows below ensure only valid weeks aggregate.
+    municipio: `Município ${index}`
+  }));
+  const sanitized = sanitize('dengue', rows);
+  const analytics = analyse('dengue', rows);
+  assert.deepEqual(analytics.byEpiWeek, []);
+  assert.equal(analytics.dimensions.epidemiologicalWeek.status, 'not_available');
+  assert.equal(sanitized.privacy.quality.rowsWithWeek, 0);
+});
+
 test('arbovirus chart marginals retain safe UF and year totals when municipality groups are individually suppressed', () => {
   const rows = Array.from({ length: 25 }, (_, index) => ({
     nu_ano: 2025,
@@ -196,7 +240,7 @@ test('rows with no allowlisted field are reported as not recognized, not as an e
 
 test('a fully available dengue page reports territory and time as available', () => {
   const analytics = analyse('dengue', Array.from({ length: 5 }, () => ({ nu_ano: 2025, id_municip: '2927408', sg_uf: 'BA' })));
-  assert.deepEqual(statuses(analytics), { territory: 'available', time: 'available', composition: 'not_applicable' });
+  assert.deepEqual(statuses(analytics), { territory: 'available', time: 'available', epidemiologicalWeek: 'not_available', composition: 'not_applicable' });
 });
 
 // --- Privacy invariants that must keep holding ----------------------------

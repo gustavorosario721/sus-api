@@ -304,7 +304,7 @@ function detectInitialQuality() {
 export default function BrazilGeospatialMap({
   statesGeojson, facilities = [], epidemiologyData = null, context = {}, unitLabel = 'registros na página',
   mode = '3d', compact = false, showLayerPanel = true, initialView = null, initialLayers = null,
-  selectedPointId, onSelectPoint, onViewChange, onLayersChange, onRenderFailure
+  selectedPointId, onSelectPoint, onViewChange, onLayersChange, onRenderFailure, onTerritorySelect
 }) {
   const containerRef = useRef(null);
   const mapRef = useRef(null);
@@ -818,7 +818,9 @@ export default function BrazilGeospatialMap({
     if (!state) return;
     const selected = { level: 'state', code, uf: state.sigla, name: areaName(feature, 'state'), records: feature.properties?.records || 0, hasData: Boolean(feature.properties?.hasData) };
     setSelectedState(code);
-    setSelectedTerritory({ ...selected, facilityCount: feature.properties?.facilityCount || 0, hasFacilityData: Boolean(feature.properties?.hasFacilityData) });
+    const selectedWithFacilities = { ...selected, facilityCount: feature.properties?.facilityCount || 0, hasFacilityData: Boolean(feature.properties?.hasFacilityData) };
+    setSelectedTerritory(selectedWithFacilities);
+    onTerritorySelect?.(selectedWithFacilities);
     setMunicipalities(null);
     setMunicipalityStatus({ loading: true, error: '' });
     const sequence = ++requestSequenceRef.current;
@@ -834,17 +836,18 @@ export default function BrazilGeospatialMap({
       if (sequence !== requestSequenceRef.current) return;
       setMunicipalityStatus({ loading: false, error: error.message || 'Não foi possível carregar os limites municipais.' });
     }
-  }, []);
+  }, [onTerritorySelect]);
 
   const returnToBrazil = useCallback(() => {
     requestSequenceRef.current += 1;
     exitTour();
     setSelectedState(null);
     setSelectedTerritory(null);
+    onTerritorySelect?.(null);
     setMunicipalities(null);
     setMunicipalityStatus({ loading: false, error: '' });
     mapRef.current?.flyTo({ center: [BRAZIL_VIEW.center_lng, BRAZIL_VIEW.center_lat], zoom: BRAZIL_VIEW.zoom, bearing: BRAZIL_VIEW.bearing, pitch: threeD ? 58 : 0, duration: prefersReducedMotion() ? 0 : 900 });
-  }, [threeD, exitTour]);
+  }, [threeD, exitTour, onTerritorySelect]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -880,8 +883,10 @@ export default function BrazilGeospatialMap({
       const municipality = hits.find(feature => feature.layer.id.startsWith('municipality-'));
       if (municipality) {
         const props = municipality.properties || {};
-        setSelectedTerritory({ level: 'municipality', code: props.code || municipalityCodeFromFeature(municipality), uf: ufByCode(props.stateCode)?.sigla || '',
-          name: areaName(municipality, 'municipality'), records: props.records || 0, hasData: Boolean(props.hasData) });
+        const selected = { level: 'municipality', code: props.code || municipalityCodeFromFeature(municipality), uf: ufByCode(props.stateCode)?.sigla || '',
+          name: areaName(municipality, 'municipality'), records: props.records || 0, hasData: Boolean(props.hasData) };
+        setSelectedTerritory(selected);
+        onTerritorySelect?.(selected);
         return;
       }
       const stateFeature = hits.find(feature => feature.layer.id.startsWith('state-'));
@@ -889,7 +894,7 @@ export default function BrazilGeospatialMap({
     };
     map.on('click', onClick);
     return () => { map.off('click', onClick); };
-  }, [sceneEpoch, selectState, goToAttraction]);
+  }, [sceneEpoch, selectState, goToAttraction, onTerritorySelect]);
 
   // ---------- câmera ----------
   const setPreset = key => {

@@ -32,7 +32,7 @@ const FIELD_PROFILES = {
     'quantidade_existente', 'quantidade_em_uso'
   ]),
   unitTypes: profile(['codigo', 'codigo_tipo_unidade', 'descricao', 'descricao_tipo_unidade', 'nome', 'tipo_unidade']),
-  arbovirus: profile(['nu_ano', 'ano', 'ano_is', 'id_municip', 'id_municipio', 'co_ibge', 'codigo_municipio', 'cod_mun_lpi', 'municipio', 'nome_municipio', 'mun_lpi', 'sg_uf_not', 'sg_uf_notificacao', 'sg_uf', 'uf', 'uf_lpi', 'sg_uf_residencia']),
+  arbovirus: profile(['nu_ano', 'ano', 'ano_is', 'nu_semana', 'semana_epidemiologica', 'sem_epi', 'semana', 'id_municip', 'id_municipio', 'co_ibge', 'codigo_municipio', 'cod_mun_lpi', 'municipio', 'nome_municipio', 'mun_lpi', 'sg_uf_not', 'sg_uf_notificacao', 'sg_uf', 'uf', 'uf_lpi', 'sg_uf_residencia']),
   vaccination: profile([
     // Esquema agregado histórico do SI-PNI (até 2019).
     'nu_ano', 'ano', 'anomes', 'nu_comp', 'competencia', 'nu_mes', 'mes', 'municip', 'imuno', 'uf',
@@ -206,17 +206,33 @@ function aggregateArbovirus(rows, resource = {}) {
   const groups = new Map();
   const yearGroups = new Map();
   const stateGroups = new Map();
+  const epiWeekGroups = new Map();
   const territoryBases = new Set();
+  let rowsWithYear = 0;
+  let rowsWithValidMunicipality = 0;
+  let rowsWithNotificationUf = 0;
+  let rowsWithWeek = 0;
+  let rowsWithInvalidMunicipalityCode = 0;
 
   for (const row of rows) {
     const rawYear = valueFor(row, ['nu_ano', 'ano', 'ano_is']);
     const year = rawYear && /^\d{4}$/.test(rawYear.trim()) ? rawYear.trim() : null;
+    if (year) rowsWithYear += 1;
+    const rawWeek = valueFor(row, ['nu_semana', 'semana_epidemiologica', 'sem_epi', 'semana']);
+    const parsedWeek = rawWeek !== null && /^\d{1,2}$/.test(rawWeek.trim()) ? Number(rawWeek.trim()) : null;
+    const epiWeek = Number.isInteger(parsedWeek) && parsedWeek >= 1 && parsedWeek <= 53 ? String(parsedWeek).padStart(2, '0') : null;
+    if (year && epiWeek) {
+      rowsWithWeek += 1;
+      addMarginalGroup(epiWeekGroups, `${year}|${epiWeek}`, `${year}-S${epiWeek}`);
+    }
     const rawMunicipality = valueFor(row, ['id_municip', 'id_municipio', 'co_ibge', 'codigo_municipio', 'cod_mun_lpi', 'municipio']);
     // ID_MUNICIP é um código municipal IBGE de seis dígitos na documentação
     // SINAN (algumas integrações o retornam com sete). Outros comprimentos,
     // como "0150300450", não são códigos municipais publicáveis.
     const derivedNotificationState = ufFromMunicipalityCode(rawMunicipality);
     const municipality = derivedNotificationState ? rawMunicipality : null;
+    if (municipality) rowsWithValidMunicipality += 1;
+    else if (rawMunicipality !== null) rowsWithInvalidMunicipalityCode += 1;
     const rawMunicipalityName = valueFor(row, ['mun_lpi', 'municipio', 'nome_municipio']);
     // Algumas respostas repetem o código inválido no campo "municipio".
     // Não o reutilizar como se fosse o nome de uma cidade.
@@ -229,6 +245,7 @@ function aggregateArbovirus(rows, resource = {}) {
     const explicitNotificationState = ufAbbreviation(valueFor(row, ['sg_uf_not', 'sg_uf_notificacao']));
     const residenceState = ufAbbreviation(valueFor(row, ['sg_uf', 'sg_uf_residencia']));
     const notificationState = explicitNotificationState || derivedNotificationState;
+    if (notificationState) rowsWithNotificationUf += 1;
     const state = resource.separateTerritorialDimensions
       ? residenceState
       : notificationState;
@@ -244,9 +261,10 @@ function aggregateArbovirus(rows, resource = {}) {
     // e datas individuais não são liberados. Sem código municipal válido, o
     // agrupamento permanece no nível da UF quando esta estiver disponível.
     const territoryKey = municipality || municipalityName || (state ? `UF:${state}` : 'território não informado');
-    const key = [year || 'não informado', territoryKey, state || '', basis || ''].join('|');
+    const key = [year || 'não informado', epiWeek || 'sem-semana', territoryKey, state || '', basis || ''].join('|');
     const group = groups.get(key) || {
       nu_ano: year,
+      ...(epiWeek ? { nu_semana: epiWeek } : {}),
       id_municip: municipality,
       municipio: municipalityName,
       sg_uf: resource.separateTerritorialDimensions ? null : state,
@@ -270,8 +288,21 @@ function aggregateArbovirus(rows, resource = {}) {
   const territoryBasis = territoryBases.size === 0
     ? null
     : territoryBases.size === 1 ? [...territoryBases][0] : 'mista';
+  const byEpiWeek = [...epiWeekGroups.entries()]
+    .filter(([, group]) => group.count >= MIN_AGGREGATE_COUNT)
+    .map(([key, group]) => {
+      const [year, week] = key.split('|');
+      return { year, week: Number(week), name: group.name, value: group.count };
+    })
+    .sort((left, right) => Number(left.year) - Number(right.year) || left.week - right.week);
+  // Diagnósticos de completude também respeitam o limiar mínimo: contagens
+  // positivas abaixo de cinco não são expostas nem convertidas em percentuais.
+  const safeQualityCount = count => count > 0 && count < MIN_AGGREGATE_COUNT ? null : count;
+  const qualityCounts = [rowsWithYear, rowsWithValidMunicipality, rowsWithNotificationUf, rowsWithWeek, rowsWithInvalidMunicipalityCode];
+  const hasSuppressedQualityCounts = qualityCounts.some(count => count > 0 && count < MIN_AGGREGATE_COUNT);
   const analyticsAggregates = {
     byYear: marginalSeries(yearGroups, { limit: 100 }).sort((left, right) => Number(left.name) - Number(right.name)),
+    byEpiWeek,
     byState: marginalSeries(stateGroups, { limit: 27, includeBasis: territoryBases.size > 1 }),
     byCategory: [],
     byImmunobiological: [],
@@ -281,6 +312,7 @@ function aggregateArbovirus(rows, resource = {}) {
     suppressedGroups: {
       territory: suppressedMarginalGroups(stateGroups),
       time: suppressedMarginalGroups(yearGroups),
+      week: suppressedMarginalGroups(epiWeekGroups),
       composition: 0
     }
   };
@@ -293,7 +325,18 @@ function aggregateArbovirus(rows, resource = {}) {
       aggregated: true,
       minimumGroupSize: MIN_AGGREGATE_COUNT,
       suppressedGroups: grouped.length - visible.length,
-      note: resource.privacyNote || 'Os registros são agregados por ano e município de notificação. A distribuição por UF prioriza SG_UF_NOT (UF de notificação) ou deriva a UF de um código IBGE municipal válido; SG_UF é residência e só é usada quando não há território de notificação reconhecível. Cada dimensão respeita o mínimo de cinco registros; a contagem não representa incidência nem total nacional.'
+      note: resource.privacyNote || 'Os registros são agregados por ano e município de notificação. A distribuição por UF prioriza SG_UF_NOT (UF de notificação) ou deriva a UF de um código IBGE municipal válido; SG_UF é residência e só é usada quando não há território de notificação reconhecível. Cada dimensão respeita o mínimo de cinco registros; a contagem não representa incidência nem total nacional.',
+      quality: {
+        sourceRows: rows.length,
+        rowsWithYear: safeQualityCount(rowsWithYear),
+        rowsWithValidMunicipality: safeQualityCount(rowsWithValidMunicipality),
+        rowsWithNotificationUf: safeQualityCount(rowsWithNotificationUf),
+        rowsWithWeek: safeQualityCount(rowsWithWeek),
+        rowsWithInvalidMunicipalityCode: safeQualityCount(rowsWithInvalidMunicipalityCode),
+        weekFieldAvailable: rowsWithWeek > 0,
+        hasSuppressedCounts: hasSuppressedQualityCounts,
+        measuredAt: new Date().toISOString()
+      }
     },
     totalRecordsReported: null,
     sourceRecordCount: rows.length

@@ -43,7 +43,7 @@ export function LegacyEpidemiologicalMap({ geojson, totals, maxValue, indicatorL
   </div>;
 }
 
-export default function EpidemiologicalMap({ rows, indicatorLabel = 'Registros agregados', unitLabel = 'registros na página', context = {} }) {
+export default function EpidemiologicalMap({ rows, indicatorLabel = 'Registros agregados', unitLabel = 'registros na página', context = {}, onTerritorySelect }) {
   const [geojson, setGeojson] = useState(null);
   const [view, setView] = useState('3d');
   const [mapFailed, setMapFailed] = useState(false);
@@ -102,6 +102,7 @@ export default function EpidemiologicalMap({ rows, indicatorLabel = 'Registros a
       unitLabel={unitLabel}
       mode={view}
       onRenderFailure={failTo2d}
+      onTerritorySelect={onTerritorySelect}
     />}
     {geojson && mapFailed && <>
       <div className="methodology-warning" role="status"><AlertCircle size={16} /> A renderização WebGL não está disponível. Exibindo a alternativa 2D com a mesma contagem por UF.</div>
