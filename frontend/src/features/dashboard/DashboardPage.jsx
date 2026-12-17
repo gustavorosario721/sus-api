@@ -36,10 +36,6 @@ export function DashboardPage() {
         <div className="hero-actions"><a href="#consulta-epidemiologica" className="btn-primary-custom">Consultar epidemiologia <ArrowRight size={16} /></a><Link to="/fontes" className="btn-link-custom">Conhecer as fontes <ArrowRight size={15} /></Link></div>
         <div className="dashboard-hero-note"><ShieldCheck size={15} /><span>Dados epidemiológicos agregados, sem exposição de registros individuais.</span></div>
       </div>
-      <div className="dashboard-map-column">
-        <div className="dashboard-map-heading"><div><span className="dashboard-map-overline">ABRANGÊNCIA</span><h3>Brasil · 27 UFs</h3></div><span className="dashboard-map-scope has-data">Mapa 2D</span></div>
-        <div className="hero-map glass-panel dashboard-geospatial-map"><div className="dashboard-map-caption">O mapa epidemiológico será atualizado após executar uma consulta anual.</div></div>
-      </div>
     </section>
     <section className="dashboard-status-section" aria-labelledby="dashboard-status-title">
       <div className="dashboard-section-heading"><div><span className="eyebrow">MONITORAMENTO DE FONTES</span><h2 id="dashboard-status-title">Disponibilidade das integrações</h2><p>Estado retornado pelos serviços conectados nesta sessão.</p></div><button className="btn-outline-custom dashboard-refresh" onClick={refresh}><RefreshCw size={14} /> Atualizar status</button></div>

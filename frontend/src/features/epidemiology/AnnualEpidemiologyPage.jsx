@@ -82,7 +82,7 @@ export default function AnnualEpidemiologyPage() {
     return acc;
   }, { notification_count: 0, probable_cases: 0, confirmed_cases: 0, discarded_cases: 0 }), [rows]);
   const hasPopulation = rows.some(row => row.population !== null && row.population !== undefined);
-  const mapTotals = useMemo(() => { const totals = new Map(); for (const row of rows) { if (row.territory_level !== 'state' || !row.state_uf) continue; const code = UF_CODE_BY_SIGLA[String(row.state_uf).toUpperCase()]; if (code) totals.set(code, (totals.get(code) || 0) + Number(row.probable_cases ?? row.notification_count ?? 0)); } return totals; }, [rows]);
+  const mapTotals = useMemo(() => { const totals = new Map(); for (const row of rows) { if (!row.state_uf) continue; const code = UF_CODE_BY_SIGLA[String(row.state_uf).toUpperCase()]; if (code) totals.set(code, (totals.get(code) || 0) + Number(row.probable_cases ?? row.notification_count ?? 0)); } return totals; }, [rows]);
   const mapMax = useMemo(() => Math.max(1, ...mapTotals.values()), [mapTotals]);
 
   return <div className="annual-epidemiology-page">
