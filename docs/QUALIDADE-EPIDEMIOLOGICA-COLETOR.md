@@ -3,10 +3,10 @@
 ## Estado da revisão
 
 - Repositório: `gustavorosario721/sus-api`, branch `main`.
-- Base auditada: `52a437a9234670c5f837f21dbf94041e686641b5` (implementação principal `90708263dde4d65b8091913051109f96e56fc40a`).
+- Commit-base desta etapa: `7005db8c343c05e5d3aea9d8b82114b8aacbbdc3`.
 - A revisão não ativa chamadas reais ao Supabase e não lê variáveis de ambiente.
 - DEMAS continua como fonte padrão e fallback; `backend/app.js`, interface e gateway não fazem parte desta mudança.
-- A camada de integração é apenas um contrato injetável; nenhum RPC real foi executado.
+- A camada de integração mantém o contrato RPC injetável; nenhum RPC real foi executado. O comando `npm run dry-run:sinan` simula a publicação completa sem credenciais ou escritas.
 
 ## Campos SINAN e semântica epidemiológica
 
