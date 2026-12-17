@@ -190,6 +190,36 @@ $test$;
 
 reset role;
 
+-- A leitura anônima enxerga somente a versão corrente; tabelas internas e escrita permanecem fechadas.
+set local role anon;
+do $public_access$
+declare
+  v_visible integer;
+begin
+  select count(*) into v_visible
+  from public.epidemiological_public
+  where dataset_key = 'dengue';
+  if v_visible <> 1 then
+    raise exception 'FAIL: anon deveria enxergar apenas um agregado atual, encontrou=%', v_visible;
+  end if;
+
+  begin
+    perform count(*) from private.epi_sync_runs;
+    raise exception 'FAIL: anon leu tabela interna';
+  exception when insufficient_privilege then
+    null;
+  end;
+
+  begin
+    update public.epidemiological_public set is_current = false;
+    raise exception 'FAIL: anon alterou dados publicados';
+  exception when insufficient_privilege then
+    null;
+  end;
+end;
+$public_access$;
+reset role;
+
 do $assertions$
 declare
   v_version_count integer;
