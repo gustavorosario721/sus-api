@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Activity, AlertCircle, Download, Filter } from 'lucide-react';
-import { getAnnualEpidemiology } from '../../api.js';
+import { getAnnualEpidemiology, getGeoStates } from '../../api.js';
+import { LegacyEpidemiologicalMap } from '../maps/EpidemiologicalMap.jsx';
+import { UF_CODE_BY_SIGLA } from '../../geo3d/territories.js';
 import { PageHeading, Loading } from '../../components/ui.jsx';
 import { formatNumber } from '../../lib/data.js';
 
@@ -43,6 +45,9 @@ export default function AnnualEpidemiologyPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const controller = useRef(null);
+  const [geojson, setGeojson] = useState(null);
+  const [geoError, setGeoError] = useState('');
+  useEffect(() => { let active = true; getGeoStates().then(value => { if (active) setGeojson(value); }).catch(error => { if (active) setGeoError(error.message || 'Não foi possível carregar o mapa do IBGE.'); }); return () => { active = false; }; }, []);
 
   const run = useCallback(async (nextFilters = filters, page = 1) => {
     controller.current?.abort();
@@ -77,6 +82,8 @@ export default function AnnualEpidemiologyPage() {
     return acc;
   }, { notification_count: 0, probable_cases: 0, confirmed_cases: 0, discarded_cases: 0 }), [rows]);
   const hasPopulation = rows.some(row => row.population !== null && row.population !== undefined);
+  const mapTotals = useMemo(() => { const totals = new Map(); for (const row of rows) { if (row.territory_level !== 'state' || !row.state_uf) continue; const code = UF_CODE_BY_SIGLA[String(row.state_uf).toUpperCase()]; if (code) totals.set(code, (totals.get(code) || 0) + Number(row.probable_cases ?? row.notification_count ?? 0)); } return totals; }, [rows]);
+  const mapMax = useMemo(() => Math.max(1, ...mapTotals.values()), [mapTotals]);
 
   return <div className="annual-epidemiology-page">
     <PageHeading
@@ -129,6 +136,7 @@ export default function AnnualEpidemiologyPage() {
       {error && <div className="error-panel" role="alert"><AlertCircle size={18} /><div><b>Não foi possível consultar os dados anuais</b><p>{error}</p><small>Verifique se a migração e a publicação anual foram concluídas.</small></div></div>}
     </section>
     {loading && <Loading label="Consultando os agregados anuais publicados…" />}
+    <section className="epidemiology-map-card annual-epidemiology-map-card"><div className="map-result-heading"><span>Distribuição territorial · mapa 2D</span><span className="status-pill status-muted">IBGE</span></div><div className="epidemiology-map-scope"><b>Casos prováveis por UF</b><span>O mapa usa os totais agregados da consulta atual. Nenhum endereço individual ou ponto turístico é exibido.</span></div>{geoError && <div className="methodology-warning" role="alert">{geoError}</div>}{geojson && <LegacyEpidemiologicalMap geojson={geojson} totals={mapTotals} maxValue={mapMax} indicatorLabel="casos prováveis" unitLabel="casos prováveis" />}{!geojson && !geoError && <Loading label="Carregando malha territorial do IBGE…" />}{!rows.length && <div className="empty-state"><b>O mapa será preenchido após a consulta</b><span>Selecione doença, ano e abrangência territorial.</span></div>}</section>
     {result && <>
       <div className="infographic-provenance">
         <span>Fonte</span><b>{result.source?.publisher || 'Ministério da Saúde — SINAN'}</b>
