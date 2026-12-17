@@ -6,14 +6,15 @@ function parseDate32(value) {
     return new Date(Date.UTC(value.getUTCFullYear(), value.getUTCMonth(), value.getUTCDate()));
   }
   if (typeof value === 'number' && Number.isSafeInteger(value)) {
-    const date = new Date(value * DAY_MS);
+    const date = new Date(Math.abs(value) < 100000 ? value * DAY_MS : value);
     if (!Number.isFinite(date.getTime())) return null;
-    return date;
+    return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
   }
   if (typeof value === 'bigint' && Number.isSafeInteger(Number(value))) {
-    const date = new Date(Number(value) * DAY_MS);
+    const numeric = Number(value);
+    const date = new Date(Math.abs(numeric) < 100000 ? numeric * DAY_MS : numeric);
     if (!Number.isFinite(date.getTime())) return null;
-    return date;
+    return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
   }
   if (typeof value === 'string') {
     const match = /^(\d{4})-(\d{2})-(\d{2})(?:T.*)?$/.exec(value.trim());
