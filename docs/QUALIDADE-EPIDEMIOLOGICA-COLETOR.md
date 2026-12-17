@@ -93,7 +93,7 @@ A função `executeSupabaseSyncPlan` recebe um transporte RPC injetado. Os teste
 
 ## Coletor em modo dry-run
 
-O módulo `backend/sinan/dryRunCollector.js` executa a extração dos cinco ZIPs oficiais (ou arquivos sintéticos locais nos testes), leitura Parquet, adaptadores, agregação, validação temporal, supressão, criação do plano de lotes e simulação de begin/append/validate/publish. A simulação usa um ledger em memória para provar replay idempotente; não é armazenamento persistente.
+O módulo `backend/sinan/dryRunCollector.js` executa a extração dos cinco ZIPs oficiais (ou arquivos sintéticos locais nos testes), leitura Parquet, adaptadores, agregação, validação temporal, supressão, criação do plano de lotes e simulação de begin/append/validate/publish. A simulação usa um ledger em memória para provar replay idempotente e incremento de versão por dataset; replay de uma sincronização antiga não regride a versão atual. O ledger não é armazenamento persistente.
 
 Comando: `npm run dry-run:sinan`.
 
