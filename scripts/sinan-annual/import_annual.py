@@ -232,7 +232,12 @@ def process_other(disease,year,path,fmt,url,updated,mapping):
   dt=notification_date(row.get("DT_NOTIFIC"))
   if not dt or dt.year!=year: diag["invalid_or_mismatched_notification_date"]+=1; continue
   if clean(row.get("NDUPLIC_N"))=="2": diag["duplicates"]+=1; continue
-  c=clean(row.get("CLASSI_FIN")); discarded=c in cfg["discarded"]; confirmed=c in cfg["confirmed"]
+  c=clean(row.get("CLASSI_FIN")); criterion=clean(row.get("CRITERIO"))
+  discarded=c in cfg["discarded"]; confirmed=c in cfg["confirmed"] and criterion in {"1","2"}
+  if c in cfg["confirmed"] and not confirmed: diag["confirmed_classification_without_valid_criterion"]+=1
+  if not criterion: diag["criterion_missing"]+=1
+  elif criterion=="3": diag["criterion_under_investigation"]+=1
+  elif criterion not in {"1","2"}: diag["criterion_unknown"]+=1
   uf=uf_code(row.get("SG_UF")); raw=clean(row.get("ID_MN_RESI")); mapped=mapping.get(raw)
   municipality=None
   if mapped and (not uf or mapped[1]==uf): municipality,uf=mapped
