@@ -8,7 +8,7 @@ import {
   Search, Settings2, ShieldCheck, SlidersHorizontal, Stethoscope, Sun, Syringe,
   Users, X
 } from 'lucide-react';
-import { getResourceData, getResourceSchema, getSources } from '../../api.js';
+import { getDengueAnnualEpidemiology, getResourceData, getResourceSchema, getSources } from '../../api.js';
 import { supabase } from '../../supabase.js';
 import FacilityMap from '../maps/FacilityMap.jsx';
 import EpidemiologicalMap from '../maps/EpidemiologicalMap.jsx';
@@ -30,6 +30,7 @@ export function ResourceExplorer({ initialResource, allowedResources, user, onOp
   const [saveMessage, setSaveMessage] = useState('');
   const [selectedFacilityId, setSelectedFacilityId] = useState(null);
   const [resultFilters, setResultFilters] = useState({});
+  const [dengueFilters, setDengueFilters] = useState({ ano: '2025', nivel: 'state', uf: '' });
   const requestController = useRef(null);
   const restoredQueryKey = useRef(null);
   const allowedSet = useMemo(() => new Set(allowedResources || [initialResource]), [allowedResources, initialResource]);
@@ -64,6 +65,11 @@ export function ResourceExplorer({ initialResource, allowedResources, user, onOp
     setSchema(null);
     setResult(null);
     setError(null);
+    if (resource === 'dengue') {
+      setSchema({ parameters: [] });
+      setLoadingSchema(false);
+      return () => { active = false; };
+    }
     getResourceSchema(resource)
       .then(data => { if (active) setSchema(data); })
       .catch(err => { if (active) setError(err); })
@@ -76,8 +82,11 @@ export function ResourceExplorer({ initialResource, allowedResources, user, onOp
   const run = useCallback(async (override = params) => {
     requestController.current?.abort();
     requestController.current = null;
-    const normalized = stripUnsupportedYearFilter(resource, displaySavedFilters(override));
-    const validationMessage = validateVisibleFilters(normalized, schema, resource);
+    const denguePage = Number(override?.pagina || 1);
+    const normalized = resource === 'dengue'
+      ? { ...dengueFilters, pagina: String(denguePage) }
+      : stripUnsupportedYearFilter(resource, displaySavedFilters(override));
+    const validationMessage = resource === 'dengue' ? '' : validateVisibleFilters(normalized, schema, resource);
     if (validationMessage) {
       setResult(null);
       onResultChange?.(null, {}, resource);
@@ -95,7 +104,15 @@ export function ResourceExplorer({ initialResource, allowedResources, user, onOp
     setSaveMessage('');
     const cleanFilters = Object.fromEntries(Object.entries(normalized).filter(([, value]) => String(value ?? '').trim() !== ''));
     try {
-      const data = await getResourceData(resource, cleanFilters, { signal: controller.signal });
+      const data = resource === 'dengue'
+        ? await getDengueAnnualEpidemiology({
+            ano: normalized.ano,
+            nivel: normalized.nivel,
+            ...(normalized.uf ? { uf: normalized.uf } : {}),
+            pagina: normalized.pagina,
+            limite: '500'
+          }, { signal: controller.signal })
+        : await getResourceData(resource, cleanFilters, { signal: controller.signal });
       if (controller.signal.aborted) return;
       setResult(data);
       setResultFilters(cleanFilters);
@@ -109,7 +126,7 @@ export function ResourceExplorer({ initialResource, allowedResources, user, onOp
     } finally {
       if (requestController.current === controller) setLoadingData(false);
     }
-  }, [resource, params, schema, user, onResultChange]);
+  }, [resource, params, schema, user, onResultChange, dengueFilters]);
 
   useEffect(() => {
     const query = new URLSearchParams(location.search);
@@ -225,6 +242,12 @@ export function ResourceExplorer({ initialResource, allowedResources, user, onOp
         </select>
       </div>
       <div className="query-help-line"><CheckCircle2 size={14} /><span>Não é necessário preencher todos os filtros. Em branco, usamos os parâmetros padrão da fonte oficial.</span></div>
+      {resource === 'dengue' && <div className="dynamic-fields query-basic-fields dengue-supabase-filters">
+        <div className="field-wrap"><label htmlFor="dengue-supabase-year">Ano de referência</label><select id="dengue-supabase-year" className="form-select" value={dengueFilters.ano} onChange={event => setDengueFilters(previous => ({ ...previous, ano: event.target.value }))}>{Array.from({ length: 8 }, (_, index) => String(2026 - index)).map(year => <option value={year} key={year}>{year}{year === '2026' ? ' · parcial' : ''}</option>)}</select></div>
+        <div className="field-wrap"><label htmlFor="dengue-supabase-level">Abrangência</label><select id="dengue-supabase-level" className="form-select" value={dengueFilters.nivel} onChange={event => setDengueFilters(previous => ({ ...previous, nivel: event.target.value, uf: previous.uf || 'BA' }))}><option value="state">Unidades da Federação</option><option value="municipality">Municípios</option></select></div>
+        <div className="field-wrap"><label htmlFor="dengue-supabase-uf">UF {dengueFilters.nivel === 'municipality' ? '*' : '(opcional)'}</label><select id="dengue-supabase-uf" className="form-select" value={dengueFilters.uf} onChange={event => setDengueFilters(previous => ({ ...previous, uf: event.target.value }))}><option value="">Todas as UFs</option>{[['AC','Acre'],['AL','Alagoas'],['AP','Amapá'],['AM','Amazonas'],['BA','Bahia'],['CE','Ceará'],['DF','Distrito Federal'],['ES','Espírito Santo'],['GO','Goiás'],['MA','Maranhão'],['MT','Mato Grosso'],['MS','Mato Grosso do Sul'],['MG','Minas Gerais'],['PA','Pará'],['PB','Paraíba'],['PR','Paraná'],['PE','Pernambuco'],['PI','Piauí'],['RJ','Rio de Janeiro'],['RN','Rio Grande do Norte'],['RS','Rio Grande do Sul'],['RO','Rondônia'],['RR','Roraima'],['SC','Santa Catarina'],['SP','São Paulo'],['SE','Sergipe'],['TO','Tocantins']].map(([uf, name]) => <option value={uf} key={uf}>{name}</option>)}</select></div>
+        <small className="field-hint">Dengue em teste: consulta somente os agregados já publicados no Supabase para 2019–2026. Não consulta a API DEMAS em tempo real.</small>
+      </div>}
       {loadingSchema ? <Loading label="Preparando os filtros…" /> : <>
         {basicFields.length > 0 ? <div className="dynamic-fields query-basic-fields">
           {basicFields.map(parameter => <QueryField key={parameter.name} parameter={parameter} value={params[parameter.name] || ''} onChange={onParameterChange} />)}
@@ -232,7 +255,7 @@ export function ResourceExplorer({ initialResource, allowedResources, user, onOp
           <Search size={17} /><span>{resource.startsWith('vaccination')
             ? 'Esta base de vacinação não exige filtros. Clique em consultar para buscar os registros publicados pelo PNI.'
             : resource === 'dengue'
-              ? 'O DEMAS não disponibiliza filtro anual para Dengue nesta integração. Você pode consultar os registros e usar o município da unidade notificadora como filtro avançado, quando necessário.'
+              ? 'Dengue usa os agregados anuais do Supabase. Selecione o ano e o recorte territorial acima para consultar os totais publicados.'
               : 'Esta fonte não exige filtros para iniciar. A primeira página será carregada automaticamente.'}</span>
         </div>}
         {advancedFields.length > 0 && <details className="advanced-filters">
@@ -268,7 +291,7 @@ export function ResourceExplorer({ initialResource, allowedResources, user, onOp
       <div className="results-header">
         <div><span className="eyebrow">RESULTADO DA CONSULTA</span><h2>{title}</h2>
           <p>{result ? (rows.length
-            ? `${formatNumber(rows.length)} grupos agregados exibidos nesta página. A fonte retornou ${formatNumber(result.sourceRecordCount ?? rows.length)} registros brutos.`
+            ? resource === 'dengue' ? `${formatNumber(rows.length)} territórios com dados agregados nesta página.` : `${formatNumber(rows.length)} grupos agregados exibidos nesta página. A fonte retornou ${formatNumber(result.sourceRecordCount ?? rows.length)} registros brutos.`
             : (Number(result.sourceRecordCount || 0) > 0 && Number(result.privacy?.suppressedGroups || 0) > 0
               ? `${formatNumber(result.sourceRecordCount)} registros recebidos. Todos os grupos ficaram abaixo do mínimo de ${result.privacy.minimumGroupSize || 5} registros e foram ocultados por privacidade.`
               : 'A fonte não encontrou registros para os filtros informados. Remova o filtro municipal ou teste outro ano.'))
@@ -276,7 +299,7 @@ export function ResourceExplorer({ initialResource, allowedResources, user, onOp
         </div>
         {result && <div className="results-stamp"><StatusPill status={result.sourceStatus} /><small>{formatDate(result.fetchedAt)}</small></div>}
       </div>
-      {loadingData && <Loading label="Conectando à fonte oficial do Ministério da Saúde…" />}
+      {loadingData && <Loading label={resource === 'dengue' ? 'Consultando agregados de Dengue no Supabase…' : 'Conectando à fonte oficial do Ministério da Saúde…'} />}
       {error && <ErrorPanel error={error} onRetry={() => run(params)} resource={resource} filters={params} />}
       {!loadingData && !error && !result && <div className="empty-state explorer-empty">
         <Search size={24} /><b>Sua consulta está pronta</b>
