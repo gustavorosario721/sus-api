@@ -9,7 +9,7 @@ const digest = value => createHash('sha256').update(value).digest('hex');
 function makeRecord(year, territoryCode, cases, extra = {}) {
   return {
     dataset_key: 'dengue',
-    record_key: digest(\`dengue|\${year}|2026-W01|state|\${territoryCode}\`),
+    record_key: digest(`dengue|${year}|2026-W01|state|${territoryCode}`),
     reference_year: year,
     reference_period: '2026-W01',
     territory_level: 'state',
@@ -51,7 +51,7 @@ function makeSnapshot({ key, version, year, records, updatedAt = '2026-11-28T02:
       key,
       version: String(version),
       updatedAt,
-      url: \`https://s3.sa-east-1.amazonaws.com/example/\${key}.parquet.zip\`,
+      url: `https://s3.sa-east-1.amazonaws.com/example/${key}.parquet.zip`,
       sha256: digest(key),
       sizeBytes: 1024
     },
