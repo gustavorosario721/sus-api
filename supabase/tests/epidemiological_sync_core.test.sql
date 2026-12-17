@@ -3,6 +3,8 @@
 
 begin;
 
+-- Permite ao executor postgres assumir temporariamente a role NOLOGIN no teste.
+grant acolhesus_collector to postgres with set true;
 set local role acolhesus_collector;
 
 do $test$
