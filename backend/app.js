@@ -159,6 +159,7 @@ app.get('/api/map/points', async (req, res, next) => {
 
 
 app.get('/api/epidemiologia/dengue', async (req, res, next) => {
+  const startedAt = Date.now();
   try {
     const parsed = z.object({
       ano: z.coerce.number().int().min(2019).max(2026),
@@ -217,6 +218,7 @@ app.get('/api/epidemiologia/dengue', async (req, res, next) => {
       },
       sourceStatus: 'ok',
       fetchedAt: new Date().toISOString(),
+      elapsedMs: Date.now() - startedAt,
       cache: { hit: false },
       privacy: { note: 'Consulta somente dados agregados por UF ou município. Nenhum microdado individual é retornado.' },
       pagination: {
