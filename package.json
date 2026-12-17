@@ -19,7 +19,8 @@
     "dry-run:sinan": "node scripts/dry-run-sinan-collector.mjs",
     "build:ibge-crosswalk": "node scripts/build-ibge-crosswalk.mjs",
     "inspect:sinan-catalog": "node scripts/inspect-sinan-catalog.mjs",
-    "sync:sinan": "node scripts/sync-sinan-to-supabase.mjs"
+    "sync:sinan": "node scripts/sync-sinan-to-supabase.mjs",
+    "check:supabase-connection": "node scripts/check-supabase-connection.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.119.2",
