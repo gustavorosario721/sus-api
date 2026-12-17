@@ -67,6 +67,9 @@ test('consolida anos disjuntos em uma única versão histórica com proveniênci
   assert.deepEqual(result.referenceYears, [2025, 2026]);
   assert.equal(result.records.length, 2);
   assert.equal(result.records.reduce((sum, row) => sum + row.measures.cases, 0), 32);
+  assert.deepEqual(result.publishedAggregatesByYear['2025'].casesByTerritoryLevel, { municipality: 0, state: 12 });
+  assert.deepEqual(result.publishedAggregatesByYear['2026'].casesByTerritoryLevel, { municipality: 0, state: 20 });
+  assert.deepEqual(result.archiveManifest[0].aggregates_by_year['2025'].cases_by_territory_level, { municipality: 0, state: 12 });
   assert.equal(result.records[0].source_reference, 'https://dadosabertos.saude.gov.br/dataset/arboviroses-dengue');
   assert.equal(result.records[0].source_key, 'SINAN');
   assert.equal(result.records[0].source_metadata.source_files[0].resource_key, 'dengue_2025');
