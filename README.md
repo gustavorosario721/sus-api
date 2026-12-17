@@ -78,7 +78,7 @@ Detalhes estão em `docs/INTEGRACOES-DEMAS-IBGE.md` e a matriz de aceitação em
 
 O Portal de Dados Abertos do SUS publica recursos anuais e arquivos históricos para Dengue, Chikungunya e Zika. Há recursos compactados em JSON, CSV e Parquet; a listagem oficial de Dengue apresenta recursos por ano até 2026. Os recursos Parquet são disponibilizados em arquivos ZIP, por exemplo, Dengue 2025: DENGBR25.parquet.zip.
 
-**Estado atual do projeto:** esses arquivos ainda não são importados para o Supabase nem utilizados como fonte alternativa automática pelo frontend. Os filtros por ano da aplicação continuam dependentes dos endpoints DEMAS até que a ingestão anual seja implementada, validada e implantada.
+**Estado atual do projeto:** o núcleo transacional de sincronização epidemiológica foi implementado no Supabase (execuções idempotentes, lotes/checkpoints, versões imutáveis, validação e publicação atômica). Entretanto, os arquivos anuais ainda não são importados: o adaptador SINAN e o coletor Render ainda não estão conectados ao núcleo, e o frontend continua usando os endpoints DEMAS sob demanda. Os filtros por ano da aplicação continuam dependentes dos endpoints DEMAS até que a ingestão anual seja implementada, validada e integrada. Consulte [docs/SINCRONIZACAO-EPIDEMIOLOGICA.md](docs/SINCRONIZACAO-EPIDEMIOLOGICA.md) para o contrato e o estado técnico.
 
 Antes de uma ingestão:
 - Descobrir recursos por metadados CKAN, sem presumir URLs fixas ou que todos os anos tenham os mesmos formatos.
