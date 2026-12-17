@@ -162,6 +162,32 @@ export function consolidateSinanSnapshots(datasetKey, snapshots) {
     suppressedCasesByTerritoryLevel.state += Number(yearSuppressed.state || 0);
   }
 
+  const publishedAggregatesByYear = Object.fromEntries(years.map(year => {
+    const yearRecords = records.filter(record => record.reference_year === year);
+    const selectedResult = selectedByYear.get(year).result;
+    const sumLevel = level => yearRecords.filter(record => record.territory_level === level)
+      .reduce((sum, record) => sum + Number(record.measures?.cases || 0), 0);
+    const countLevel = level => yearRecords.filter(record => record.territory_level === level).length;
+    const suppressed = selectedResult.suppressedCasesByTerritoryLevelByYear?.[String(year)] || {};
+    return [String(year), {
+      selectedResource: selectedByYear.get(year).resource.key,
+      publishedGroups: yearRecords.length,
+      groupsByTerritoryLevel: {
+        municipality: countLevel('municipality'),
+        state: countLevel('state')
+      },
+      casesByTerritoryLevel: {
+        municipality: sumLevel('municipality'),
+        state: sumLevel('state')
+      },
+      suppressedGroups: Number(selectedResult.suppressedGroupsByYear?.[String(year)] || 0),
+      suppressedCasesByTerritoryLevel: {
+        municipality: Number(suppressed.municipality || 0),
+        state: Number(suppressed.state || 0)
+      }
+    }];
+  }));
+
   const archiveManifest = validated.map(snapshot => ({
     resource_key: snapshot.resource.key,
     snapshot_version: String(snapshot.resource.version),
@@ -173,7 +199,21 @@ export function consolidateSinanSnapshots(datasetKey, snapshots) {
     accepted_record_count: snapshot.result.acceptedRecordCount,
     rejected_record_count: snapshot.result.rejectedRecordCount,
     reference_years: snapshot.result.referenceYears,
-    published_group_count: snapshot.result.records.length
+    published_group_count: snapshot.result.records.length,
+    aggregates_by_year: Object.fromEntries(snapshot.result.referenceYears.map(year => {
+      const yearRecords = snapshot.result.records.filter(record => record.reference_year === year);
+      const sumLevel = level => yearRecords.filter(record => record.territory_level === level)
+        .reduce((sum, record) => sum + Number(record.measures?.cases || 0), 0);
+      return [String(year), {
+        published_groups: yearRecords.length,
+        cases_by_territory_level: {
+          municipality: sumLevel('municipality'),
+          state: sumLevel('state')
+        },
+        suppressed_groups: Number(snapshot.result.suppressedGroupsByYear?.[String(year)] || 0),
+        suppressed_cases_by_territory_level: snapshot.result.suppressedCasesByTerritoryLevelByYear?.[String(year)] || {}
+      }];
+    }))
   }));
 
   const sourceRecordCount = validated.reduce((sum, snapshot) => sum + snapshot.result.sourceRecordCount, 0);
@@ -192,13 +232,15 @@ export function consolidateSinanSnapshots(datasetKey, snapshots) {
     overlapping_years: overlapReport,
     source_rows_balanced_in_each_archive: validated.every(snapshot => snapshot.result.reconciliation?.sourceRowsBalanced === true),
     aggregate_count: records.length,
-    aggregate_cases_by_territory_level: aggregateCasesByTerritoryLevel
+    aggregate_cases_by_territory_level: aggregateCasesByTerritoryLevel,
+    published_aggregates_by_year: publishedAggregatesByYear
   };
 
   return {
     datasetKey,
     records,
     referenceYears: years,
+    publishedAggregatesByYear,
     sourceRecordCount,
     acceptedRecordCount,
     rejectedRecordCount,
