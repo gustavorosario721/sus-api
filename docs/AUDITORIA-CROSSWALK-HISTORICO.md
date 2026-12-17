@@ -22,7 +22,7 @@ A documentação é evidência de que códigos antigos podem ser históricos, ma
 
 Nenhuma correspondência histórica foi adicionada automaticamente. Não há tabela oficial versionada e validada, no repositório, que prove uma equivalência unívoca entre cada código SINAN não resolvido e um município atual.
 
-Os códigos de seis dígitos originais permanecem preservados nos metadados privados dos agregados quando há código informado. Os casos não resolvidos continuam identificados como `unknown`, `uf_mismatch`, `missing` ou outro status técnico; não recebem município por semelhança de nome.
+Os códigos de seis dígitos originais permanecem preservados nos metadados privados dos agregados quando há código informado; quando o campo está ausente, o estado de fallback registra explicitamente `status: missing` e `source_code: (missing)`. Os casos não resolvidos continuam identificados como `unknown`, `uf_mismatch`, `missing` ou outro status técnico; não recebem município por semelhança de nome.
 
 ## Pendências encontradas na última evidência oficial reprocessada
 
