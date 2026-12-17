@@ -34,6 +34,7 @@ try {
 
 const directory = await mkdtemp(join(tmpdir(), 'acolhesus-sinan-real-'));
 const results = [];
+const adaptedResults = [];
 try {
   for (const resource of resources) {
     const response = await fetch(resource.url, { signal: AbortSignal.timeout(120000) });
@@ -44,6 +45,23 @@ try {
     const archiveSha256 = createHash('sha256').update(archiveBytes).digest('hex');
     const archiveStats = await stat(zipPath);
     const result = await resource.adapt(zipPath, { schemaVersion: resource.version, crosswalk, crosswalkVersion });
+    adaptedResults.push({ resource, result });
+    const years = [...new Set(result.records.map(record => record.reference_year))].sort();
+    const aggregatesByYear = Object.fromEntries(years.map(year => {
+      const yearRecords = result.records.filter(record => record.reference_year === year);
+      const canonical = yearRecords.map(record => ({
+        record_key: record.record_key,
+        measures: record.measures,
+        dimensions: record.dimensions
+      })).sort((a, b) => a.record_key.localeCompare(b.record_key));
+      return [year, {
+        groupCount: yearRecords.length,
+        casesTotal: yearRecords.reduce((sum, record) => sum + Number(record.measures?.cases || 0), 0),
+        municipalityGroups: yearRecords.filter(record => record.territory_level === 'municipality').length,
+        stateGroups: yearRecords.filter(record => record.territory_level === 'state').length,
+        contentSha256: createHash('sha256').update(JSON.stringify(canonical)).digest('hex')
+      }];
+    }));
     results.push({
       archiveSha256,
       archiveSizeBytes: archiveStats.size,
@@ -70,10 +88,49 @@ try {
       suppressedCasesByTerritoryLevel: result.suppressedCasesByTerritoryLevel,
       reconciliation: result.reconciliation,
       publishedGroupCount: result.records.length,
-      referenceYears: [...new Set(result.records.map(record => record.reference_year))].sort()
+      referenceYears: years,
+      aggregatesByYear
     });
   }
-  process.stdout.write(JSON.stringify(results, null, 2) + '\n');
+  const overlaps = [];
+  for (let left = 0; left < adaptedResults.length; left += 1) {
+    for (let right = left + 1; right < adaptedResults.length; right += 1) {
+      const a = adaptedResults[left];
+      const b = adaptedResults[right];
+      if (a.result.datasetKey !== b.result.datasetKey) continue;
+      const yearsA = new Set(a.result.records.map(record => record.reference_year));
+      const yearsB = new Set(b.result.records.map(record => record.reference_year));
+      const sharedYears = [...yearsA].filter(year => yearsB.has(year)).sort();
+      for (const year of sharedYears) {
+        const mapA = new Map(a.result.records.filter(record => record.reference_year === year).map(record => [record.record_key, record]));
+        const mapB = new Map(b.result.records.filter(record => record.reference_year === year).map(record => [record.record_key, record]));
+        let identical = 0;
+        let changed = 0;
+        for (const [key, recordA] of mapA) {
+          const recordB = mapB.get(key);
+          if (!recordB) continue;
+          if (JSON.stringify(recordA.measures) === JSON.stringify(recordB.measures)
+            && JSON.stringify(recordA.dimensions) === JSON.stringify(recordB.dimensions)) identical += 1;
+          else changed += 1;
+        }
+        overlaps.push({
+          datasetKey: a.result.datasetKey,
+          referenceYear: year,
+          firstResource: a.resource.key,
+          secondResource: b.resource.key,
+          firstGroups: mapA.size,
+          secondGroups: mapB.size,
+          identicalGroups: identical,
+          changedGroupsSameKey: changed,
+          onlyInFirst: [...mapA.keys()].filter(key => !mapB.has(key)).length,
+          onlyInSecond: [...mapB.keys()].filter(key => !mapA.has(key)).length,
+          firstCases: [...mapA.values()].reduce((sum, record) => sum + Number(record.measures?.cases || 0), 0),
+          secondCases: [...mapB.values()].reduce((sum, record) => sum + Number(record.measures?.cases || 0), 0)
+        });
+      }
+    }
+  }
+  process.stdout.write(JSON.stringify({ archives: results, overlaps }, null, 2) + '\n');
 } finally {
   await rm(directory, { recursive: true, force: true });
 }
