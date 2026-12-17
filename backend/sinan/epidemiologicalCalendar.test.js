@@ -25,7 +25,7 @@ test('calendário epidemiológico oficial: transições de ano e semanas 52/53',
 test('a semana 53 só é aceita nos anos cujo calendário oficial a contém', () => {
   assert.equal(resolveEpidemiologicalPeriod('2025-12-28', '2025', '202553').ok, true);
   assert.deepEqual(resolveEpidemiologicalPeriod('2024-12-29', '2024', '202453'), {
-    ok: false, reason: 'epidemiological_week'
+    ok: false, reason: 'epidemiological_week_out_of_range'
   });
   assert.deepEqual(resolveEpidemiologicalPeriod('2026-12-27', '2026', '202653'), {
     ok: false, reason: 'epidemiological_week'
@@ -34,7 +34,7 @@ test('a semana 53 só é aceita nos anos cujo calendário oficial a contém', ()
 
 test('rejeita data inválida, ano epidemiológico divergente e semana incompatível com a data', () => {
   assert.deepEqual(resolveEpidemiologicalPeriod('2026-02-31', '2026', '202609'), {
-    ok: false, reason: 'notification_date'
+    ok: false, reason: 'notification_date_invalid'
   });
   assert.deepEqual(resolveEpidemiologicalPeriod('2026-01-04', '2025', '202601'), {
     ok: false, reason: 'epidemiological_week'
