@@ -64,9 +64,10 @@ export function createSinanAccumulator(config, options = {}) {
     if (territoryLevel === 'municipality' && sourceMunicipalityCode) {
       group.sourceMunicipalityCodes.add(sourceMunicipalityCode);
     }
-    if (territoryLevel === 'state' && sourceMunicipalityCode
-      && municipalityResolutionStatus !== 'matched' && /^\d{6}$/.test(sourceMunicipalityCode)) {
-      const codeKey = `${municipalityResolutionStatus}:${sourceMunicipalityCode}`;
+    if (territoryLevel === 'state' && municipalityResolutionStatus
+      && municipalityResolutionStatus !== 'matched') {
+      const unresolvedCode = sourceMunicipalityCode || '(missing)';
+      const codeKey = `${municipalityResolutionStatus}:${unresolvedCode}`;
       group.unresolvedSourceCodes.set(codeKey, (group.unresolvedSourceCodes.get(codeKey) || 0) + 1);
     }
     groups.set(key, group);
