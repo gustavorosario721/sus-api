@@ -44,7 +44,7 @@ export function AnalyticsPage() {
     requestRef.current = controller;
     setParams(normalized);
     const cleanFilters = Object.fromEntries(Object.entries(normalized).filter(([, value]) => String(value ?? '').trim() !== ''));
-    setLoading(true); setError(null); setResult(null); setShowTable(false);
+    setLoading(true); setError(null); if (!options.refresh) setResult(null); if (!options.refresh) setShowTable(false);
     try {
       const data = await getInfographicData(resource, cleanFilters, { signal: controller.signal, refresh: options.refresh === true });
       if (!controller.signal.aborted) { setResult(data); setResultFilters(cleanFilters); }
