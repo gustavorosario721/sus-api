@@ -128,6 +128,8 @@ export function createSupabaseSyncPlan(result, options = {}) {
     accepted_record_count: result.acceptedRecordCount,
     rejected_record_count: result.rejectedRecordCount,
     rejected_by_reason: result.rejectedByReason || {},
+    rejected_classification_values: result.rejectedClassificationValues || {},
+    rejected_criterion_values: result.rejectedCriterionValues || {},
     municipality_resolution: result.municipalityResolution || {},
     unresolved_municipality_record_count: result.unresolvedMunicipalityRecordCount || 0,
     state_fallback_record_count: result.stateFallbackRecordCount || 0,

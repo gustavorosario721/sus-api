@@ -56,7 +56,29 @@ test('Zika mantém NDUPLIC_N=1, exclui somente 2 e não interpreta CLASSI_FIN=8'
   const result = await adaptZikaRows(rows, { crosswalk });
   assert.equal(result.acceptedRecordCount, 5);
   assert.equal(result.rejectedByReason.classification, 3);
+  assert.equal(result.rejectedClassificationValues['8'], 1);
+  assert.equal(result.rejectedClassificationValues['2'], 1);
+  assert.equal(result.rejectedClassificationValues['99'], 1);
   assert.equal(result.rejectedByReason.duplicate, 1);
+  assert.equal(result.records[0].dimensions.classification_scope, 'confirmed_final_classification');
+});
+test('CRITERIO=3 (em investigação) não é publicado como classificação confirmada', async () => {
+  const dengue = await adaptDengueRows(Array.from({ length: 5 }, () => sinanRow({ CLASSI_FIN: '10', CRITERIO: '3' })));
+  assert.equal(dengue.acceptedRecordCount, 0);
+  assert.equal(dengue.rejectedByReason.criterion, 5);
+  assert.equal(dengue.rejectedCriterionValues['3'], 5);
+
+  const chikungunya = await adaptChikungunyaRows(Array.from({ length: 5 }, () => sinanRow({ ID_AGRAVO: 'A92.0', CLASSI_FIN: '13', CRITERIO: '3' })));
+  assert.equal(chikungunya.acceptedRecordCount, 0);
+  assert.equal(chikungunya.rejectedByReason.criterion, 5);
+  assert.equal(chikungunya.rejectedCriterionValues['3'], 5);
+
+  const zika = await adaptZikaRows(Array.from({ length: 5 }, () => sinanRow({ ID_AGRAVO: 'A92.8', CLASSI_FIN: '1', CRITERIO: '3' })));
+  assert.equal(zika.acceptedRecordCount, 0);
+  assert.equal(zika.rejectedByReason.criterion, 5);
+  assert.equal(zika.rejectedCriterionValues['3'], 5);
+  const unknownCriterion = await adaptZikaRows(Array.from({ length: 5 }, () => sinanRow({ ID_AGRAVO: 'A92.8', CLASSI_FIN: '1', CRITERIO: '9' })));
+  assert.equal(unknownCriterion.rejectedCriterionValues['9'], 5);
 });
 test('supressão de grupos pequenos usa mínimo de cinco', async () => {
   const result = await adaptDengueRows(Array.from({ length: 4 }, () => sinanRow()), { crosswalk });

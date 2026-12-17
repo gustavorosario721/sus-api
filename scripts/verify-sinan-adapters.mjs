@@ -45,6 +45,8 @@ try {
       acceptedRecordCount: result.acceptedRecordCount,
       rejectedRecordCount: result.rejectedRecordCount,
       rejectedByReason: result.rejectedByReason,
+      rejectedClassificationValues: result.rejectedClassificationValues,
+      rejectedCriterionValues: result.rejectedCriterionValues,
       municipalityResolution: result.municipalityResolution,
       unresolvedMunicipalityCodeCount: result.unresolvedMunicipalityCodes.length,
       unresolvedMunicipalityCodeSamples: result.unresolvedMunicipalityCodes.slice(0, 20),

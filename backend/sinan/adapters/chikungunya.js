@@ -3,6 +3,7 @@ import { readParquetZip } from '../parquet.js';
 export const CHIKUNGUNYA_CONFIG = Object.freeze({
   datasetKey: 'chikungunya', agravos: new Set(['A920']),
   classifications: new Set(['13']),
+  criteria: new Set(['1', '2']),
   classificationScope: 'confirmed_final_classification',
   excludeDuplicates: true,
   sourceReference: 'https://s3.sa-east-1.amazonaws.com/ckan.saude.gov.br/SINAN/Chikungunya/parquet/CHIKBR25.parquet.zip'

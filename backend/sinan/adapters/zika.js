@@ -3,7 +3,8 @@ import { readParquetZip } from '../parquet.js';
 export const ZIKA_CONFIG = Object.freeze({
   datasetKey: 'zika', agravos: new Set(['A928']),
   classifications: new Set(['1']),
-  classificationScope: 'classi_fin_1_only_pending_specific_dictionary',
+  criteria: new Set(['1', '2']),
+  classificationScope: 'confirmed_final_classification',
   excludeDuplicates: true,
   sourceReference: 'https://s3.sa-east-1.amazonaws.com/ckan.saude.gov.br/SINAN/Zikavirus/parquet/ZIKABR24.parquet.zip'
 });

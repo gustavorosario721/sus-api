@@ -19,6 +19,7 @@ function eligible(row, config) {
   if (text(row.TP_NOT) !== '2') return 'notification_type';
   if (!config.agravos.has(text(row.ID_AGRAVO).replace('.', ''))) return 'disease_code';
   if (!config.classifications.has(text(row.CLASSI_FIN))) return 'classification';
+  if (config.criteria && !config.criteria.has(text(row.CRITERIO))) return 'criterion';
   if (config.excludeDuplicates && text(row.NDUPLIC_N) === '2') return 'duplicate';
   return null;
 }
@@ -46,6 +47,8 @@ export function createSinanAccumulator(config, options = {}) {
   const groups = new Map();
   const rejected = Object.create(null);
   const municipalityResolution = Object.create(null);
+  const rejectedClassificationValues = Object.create(null);
+  const rejectedCriterionValues = Object.create(null);
   const unresolvedMunicipalityCodes = new Map();
   let rowsSeen = 0;
   let acceptedRows = 0;
@@ -74,6 +77,14 @@ export function createSinanAccumulator(config, options = {}) {
     const reason = eligible(row, config);
     if (reason) {
       rejected[reason] = (rejected[reason] || 0) + 1;
+      if (reason === 'classification') {
+        const value = text(row.CLASSI_FIN) || '(blank)';
+        rejectedClassificationValues[value] = (rejectedClassificationValues[value] || 0) + 1;
+      }
+      if (reason === 'criterion') {
+        const value = text(row.CRITERIO) || '(blank)';
+        rejectedCriterionValues[value] = (rejectedCriterionValues[value] || 0) + 1;
+      }
       return;
     }
     const year = validYear(row.NU_ANO);
@@ -173,6 +184,8 @@ export function createSinanAccumulator(config, options = {}) {
       acceptedRecordCount: acceptedRows,
       rejectedRecordCount: rowsSeen - acceptedRows,
       rejectedByReason: { ...rejected },
+      rejectedClassificationValues: { ...rejectedClassificationValues },
+      rejectedCriterionValues: { ...rejectedCriterionValues },
       municipalityResolution: { ...municipalityResolution },
       unresolvedMunicipalityCodes: [...unresolvedMunicipalityCodes.entries()].map(([key, recordCount]) => {
         const separator = key.indexOf(':');

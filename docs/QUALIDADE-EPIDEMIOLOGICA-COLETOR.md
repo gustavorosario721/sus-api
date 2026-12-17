@@ -14,7 +14,8 @@
 |---|---|---|
 | Tipo de notificação | `TP_NOT` | Somente `2` (individual). |
 | Agravo | `ID_AGRAVO` | Dengue `A90`; Chikungunya `A92.0/A920`; Zika `A92.8/A928`. |
-| Classificação final | `CLASSI_FIN` | Dengue `10/11/12`; Chikungunya `13`; Zika somente `1`, sem extrapolar para `8`. |
+| Classificação final | `CLASSI_FIN` | Dengue `10/11/12`; Chikungunya `13`; Zika `1` (confirmado na ficha SINAN Net). |
+| Critério | `CRITERIO` | Dengue/Chikungunya: `1` laboratório e `2` clínico-epidemiológico; `3` em investigação e não entra na contagem confirmada. Zika: a ficha de conclusão define `1/2`; outros valores ficam fora. |
 | Duplicidade | `NDUPLIC_N` | `2` é duplicidade e não conta; `1` não é duplicidade e permanece. |
 | Ano de notificação | `NU_ANO` | Ano derivado pelo SINAN da data de notificação. |
 | Semana de notificação | `SEM_NOT` | Semana epidemiológica da notificação, formato `AAAASS`; deve ter o mesmo ano de `NU_ANO` e semana entre 1 e 53. |
@@ -23,7 +24,7 @@
 
 O dicionário SINAN Online de Dengue descreve `DT_NOTIFIC` como data de preenchimento da ficha, `SEM_NOT` como semana epidemiológica da notificação preenchida a partir dessa data e `NU_ANO` como ano da notificação. O mesmo dicionário distingue `DT_SIN_PRI` (início dos sintomas) e `DT_ENCERRA` (encerramento). Os adaptadores usam `NU_ANO` e `SEM_NOT`; não substituem período de notificação por início de sintomas ou encerramento. O schema Parquet conhece esses campos de data, mas eles não são lidos pelo acumulador atual; por isso não há validação direta do conteúdo de `DT_NOTIFIC`, `DT_SIN_PRI` ou `DT_ENCERRA`. A validação temporal atual é de formato e coerência entre ano/semana.
 
-A implementação não calcula a definição ampla de “caso provável”. Dengue e Chikungunya usam apenas classificações finais configuradas acima. Zika mantém o recorte `CLASSI_FIN=1` já existente, mas o escopo é rotulado `classi_fin_1_only_pending_specific_dictionary`: não se atribui significado adicional ao código 8 nem a valores desconhecidos.
+A implementação não calcula a definição ampla de “caso provável”. Dengue e Chikungunya usam classificações finais 10/11/12 e 13, com `CRITERIO=1/2`; `CRITERIO=3` significa “em investigação” e é rejeitado. Zika usa `CLASSI_FIN=1` como confirmado, conforme a Ficha de Notificação/Conclusão vinculada à página oficial de Zika; o código 2 é descartado.
 
 ## Código municipal e crosswalk
 
@@ -47,11 +48,11 @@ A implementação não calcula a definição ampla de “caso provável”. Deng
 
 ## Classificação 8 de Zika
 
-A página oficial SINAN de Zika disponibiliza “Dicionário de Dados”, mas o material recuperado é o dicionário geral SINAN Net. Esse dicionário não apresenta uma tabela específica de classificação final para Zika que permita provar o significado de `CLASSI_FIN=8`. Portanto:
-- `8` permanece não interpretado e não é contado pelo adaptador;
-- valores desconhecidos também são rejeitados da contagem;
-- `1` continua sendo o único valor configurado, sem usar a semântica de Dengue/Chikungunya para reinterpretar Zika;
-- a limitação permanece aberta até surgir documentação oficial específica da ficha/versão Zika.
+A página oficial de Zika vincula o dicionário geral SINAN Net e a Ficha de Notificação/Conclusão. A ficha lista `1 - Confirmado` e `2 - Descartado`, além dos critérios `1 - Laboratorial` e `2 - Clínico-Epidemiológico`. O dicionário geral informa que `CLASSI_FIN` segue o Anexo I e que agravos com investigação devem seguir seu dicionário específico; não há uma entrada de Zika no Anexo I recuperado que defina `8`. Portanto:
+- `CLASSI_FIN=1` é contado como confirmado;
+- `CLASSI_FIN=2` é descartado;
+- `CLASSI_FIN=8` permanece sem interpretação e não é contado;
+- valores desconhecidos também são rejeitados e contabilizados por código, sem guardar a linha individual.
 
 ## Auditoria dos agregados e leitura incremental
 
@@ -59,7 +60,7 @@ A página oficial SINAN de Zika disponibiliza “Dicionário de Dados”, mas o 
 - A mesma contagem pode compor um agregado municipal e outro estadual quando o crosswalk resolve o município. O código estadual é o código IBGE numérico de dois dígitos exigido pelo SQL, não a sigla da UF. Esses níveis são rollups sobrepostos e não devem ser somados entre si.
 - `sourceRecordCount`, aceitos, rejeitados por motivo, resolução municipal, fallback estadual e grupos suprimidos são reportados separadamente.
 - Grupos de 1 a 4 são suprimidos antes da saída; somente grupos com pelo menos cinco casos são emitidos. Não são criados zeros para ausência de dados.
-- Os agregados representam contagem de notificações com classificação final configurada, não incidência, taxa ou total de casos prováveis.
+- Os agregados representam contagem de notificações com classificação final configurada, não incidência, taxa ou total de casos prováveis. `CRITERIO=3` e códigos de critério desconhecidos são rejeitados e suas quantidades ficam em `rejectedCriterionValues`; classificações rejeitadas (inclusive Zika `8`) ficam em `rejectedClassificationValues`.
 - A saída não carrega nomes, CNS, CPF, telefones, datas de nascimento, endereço ou dados demográficos individuais.
 - A leitura Parquet seleciona apenas colunas explicitamente aprovadas. O montador aguarda todos os blocos de colunas da mesma faixa, rejeita coluna duplicada, faixa incompleta, faixa sobreposta e lacuna; compara o total de linhas às metainformações quando disponível.
 - O acumulador é único por arquivo e recebe os blocos sequencialmente; os grupos são atualizados no mesmo mapa, evitando reinicialização/duplicação de contagem entre callbacks.

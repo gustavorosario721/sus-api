@@ -65,9 +65,9 @@ Os perfis de valores foram calculados por coluna, sem exportar linhas individuai
 - CLASSI_FIN observado: Dengue 10, 11, 12, 8, 0 e vazio; Chikungunya 13, 5, 8, 0 e vazio; Zika 1, 2, 8, 0 e vazio.
 - CRITERIO contém códigos 1, 2, 3, 0 e vazio. EVOLUCAO contém códigos 1, 2, 3, 4, 9, 0 e vazio. Os adaptadores não derivam óbitos desses campos nesta etapa.
 
-A implementação não calcula a definição ampla de “caso provável”. Dengue usa as classificações finais 10/11/12 e Chikungunya usa 13, conforme o dicionário SINAN Online; portanto, o escopo emitido é classificação final confirmada, não o conjunto de todas as suspeitas não descartadas. Zika permanece limitado a CLASSI_FIN=1, sem atribuir significado adicional a 8 ou a códigos desconhecidos: a página oficial específica de Zika aponta para o dicionário geral SINAN Net, que não contém uma entrada específica de Zika suficiente para validar a categoria 8.
+A implementação não calcula a definição ampla de “caso provável”. Dengue/Chikungunya também exigem CRITERIO=1 (laboratorial) ou 2 (clínico-epidemiológico); CRITERIO=3 (em investigação) é rejeitado da contagem confirmada. Dengue usa as classificações finais 10/11/12 e Chikungunya usa 13, conforme o dicionário SINAN Online; portanto, o escopo emitido é classificação final confirmada, não o conjunto de todas as suspeitas não descartadas. Zika usa CLASSI_FIN=1 como confirmado e 2 como descartado, conforme a Ficha de Notificação/Conclusão vinculada à página oficial da doença. O código 8 não aparece na ficha nem possui entrada específica de Zika no Anexo I recuperado; permanece sem interpretação e fora da contagem.
 
-NDUPLIC_N segue a semântica documentada pelo SINAN: 1 significa “não é duplicidade (não listar)” e permanece na contagem; 2 significa “duplicidade (não contar)” e é excluído. A regra foi aplicada aos três adaptadores.
+NDUPLIC_N segue a semântica documentada pelo SINAN: 1 significa “não é duplicidade (não listar)” e permanece na contagem; 2 significa “duplicidade (não contar)” e é excluído. A regra foi aplicada aos três adaptadores. Os valores de CRITERIO e CLASSI_FIN rejeitados são contabilizados por código, sem persistir as linhas.
 
 ## Privacidade observada
 
