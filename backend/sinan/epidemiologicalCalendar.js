@@ -72,27 +72,29 @@ export function getEpidemiologicalWeek(dateValue) {
 export function resolveEpidemiologicalPeriod(dateValue, yearValue, weekValue, options = {}) {
   const yearText = String(yearValue ?? '').trim();
   const weekText = String(weekValue ?? '').trim();
+  if (!yearText) return { ok: false, reason: 'temporal_year_missing' };
   if (!/^\d{4}$/.test(yearText) || Number(yearText) < 1900 || Number(yearText) > 2100) {
-    return { ok: false, reason: 'temporal_year' };
+    return { ok: false, reason: 'temporal_year_invalid' };
   }
+  if (!weekText) return { ok: false, reason: 'epidemiological_week_missing' };
   const match = /^(\d{4})(\d{2})$/.exec(weekText);
-  if (!match || match[1] !== yearText) {
-    return { ok: false, reason: 'epidemiological_week' };
-  }
+  if (!match) return { ok: false, reason: 'epidemiological_week_invalid' };
+  if (match[1] !== yearText) return { ok: false, reason: 'epidemiological_week_year_mismatch' };
   const weekNumber = Number(match[2]);
   const firstWeekStart = firstEpidemiologicalWeekStart(Number(yearText));
   const nextYearStart = firstEpidemiologicalWeekStart(Number(yearText) + 1);
   const weekCount = (nextYearStart - firstWeekStart) / (7 * DAY_MS);
   if (!Number.isInteger(weekNumber) || weekNumber < 1 || weekNumber > weekCount) {
-    return { ok: false, reason: 'epidemiological_week' };
+    return { ok: false, reason: 'epidemiological_week_out_of_range' };
   }
 
   const hasDate = dateValue !== null && dateValue !== undefined && String(dateValue).trim() !== '';
+  if (!hasDate && options.allowMissingDate !== true) return { ok: false, reason: 'notification_date_missing' };
   if (!hasDate && options.allowMissingDate === true) {
     return { ok: true, year: yearText, period: `${yearText}-W${String(weekNumber).padStart(2, '0')}`, dateValidated: false };
   }
   const resolvedDate = getEpidemiologicalWeek(dateValue);
-  if (!resolvedDate) return { ok: false, reason: 'notification_date' };
+  if (!resolvedDate) return { ok: false, reason: 'notification_date_invalid' };
   if (resolvedDate.year !== yearText || resolvedDate.week !== weekNumber) {
     return { ok: false, reason: 'date_week_mismatch' };
   }
