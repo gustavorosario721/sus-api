@@ -4,98 +4,98 @@ import { adaptDengueRows } from './adapters/dengue.js';
 import { adaptChikungunyaRows } from './adapters/chikungunya.js';
 import { adaptZikaRows } from './adapters/zika.js';
 import { getSinanSchema, validateSinanSchema } from './schemas.js';
-
+const crosswalk = new Map([['292740', { status: 'matched', ibgeCode: '2927408', ufCode: '29' }]]);
 function sinanRow(overrides = {}) {
   return {
-    TP_NOT: '2',
-    ID_AGRAVO: 'A90',
-    NU_ANO: '2026',
-    SEM_NOT: '202601',
-    SG_UF: '29',
-    ID_MN_RESI: '292740',
-    CLASSI_FIN: '10',
-    CRITERIO: '1',
-    NDUPLIC_N: '0',
-    NM_PACIENT: 'NOME TESTE',
-    NU_CNS: '000000000000000',
-    ...overrides
+    TP_NOT: '2', ID_AGRAVO: 'A90', NU_ANO: '2026', SEM_NOT: '202601',
+    SG_UF: '29', ID_MN_RESI: '292740', CLASSI_FIN: '10',
+    CRITERIO: '1', NDUPLIC_N: '0', NM_PACIENT: 'NOME TESTE',
+    NU_CNS: '000000000000000', ...overrides
   };
 }
-
-test('Dengue usa ano e semana dos registros, não o ano no nome do arquivo', async () => {
-  const rows = Array.from({ length: 5 }, () => sinanRow());
-  const result = await adaptDengueRows(rows);
+test('Dengue usa ano e semana de notificação, com município IBGE validado', async () => {
+  const result = await adaptDengueRows(Array.from({ length: 5 }, () => sinanRow()), { crosswalk });
   assert.equal(result.sourceRecordCount, 5);
   assert.equal(result.acceptedRecordCount, 5);
   assert.equal(result.records.length, 2);
   assert.deepEqual(result.records.map(row => row.reference_year), [2026, 2026]);
   assert.deepEqual(result.records.map(row => row.reference_period), ['2026-W01', '2026-W01']);
-  assert.ok(result.records.some(row => row.territory_level === 'municipality' && row.territory_code === '292740'));
-  assert.ok(result.records.some(row => row.territory_level === 'state' && row.territory_code === 'BA'));
+  assert.ok(result.records.some(row => row.territory_level === 'municipality' && row.territory_code === '2927408'));
+  assert.ok(result.records.some(row => row.territory_level === 'state' && row.territory_code === '29'));
+  const municipality = result.records.find(row => row.territory_level === 'municipality');
+  assert.equal(municipality.dimensions.period_basis, 'notification');
+  assert.deepEqual(municipality.source_metadata.source_municipality_codes, ['292740']);
 });
-
-test('Dengue rejeita classificações descartadas ou não documentadas', async () => {
-  const rows = [
-    ...Array.from({ length: 5 }, () => sinanRow()),
-    sinanRow({ CLASSI_FIN: '5' }),
-    sinanRow({ CLASSI_FIN: '8' })
-  ];
-  const result = await adaptDengueRows(rows);
+test('Dengue exclui somente duplicidades marcadas para não contar', async () => {
+  const rows = [...Array.from({ length: 5 }, () => sinanRow({ NDUPLIC_N: '1' })), sinanRow({ NDUPLIC_N: '2' })];
+  const result = await adaptDengueRows(rows, { crosswalk });
   assert.equal(result.acceptedRecordCount, 5);
-  assert.equal(result.rejectedByReason.classification, 2);
-});
-
-test('Chikungunya aceita CID A92.0 e classificação final 13', async () => {
-  const rows = Array.from({ length: 5 }, () => sinanRow({
-    ID_AGRAVO: 'A92.0', CLASSI_FIN: '13'
-  }));
-  const result = await adaptChikungunyaRows(rows);
-  assert.equal(result.acceptedRecordCount, 5);
-  assert.equal(result.records.length, 2);
-  assert.ok(result.records.every(row => row.dataset_key === 'chikungunya'));
-});
-
-test('Zika conta apenas classificação confirmada documentada e exclui descartados/duplicidades', async () => {
-  const rows = [
-    ...Array.from({ length: 5 }, () => sinanRow({
-      ID_AGRAVO: 'A92.8', CLASSI_FIN: '1'
-    })),
-    sinanRow({ ID_AGRAVO: 'A92.8', CLASSI_FIN: '8' }),
-    sinanRow({ ID_AGRAVO: 'A92.8', CLASSI_FIN: '2' }),
-    sinanRow({ ID_AGRAVO: 'A92.8', CLASSI_FIN: '1', NDUPLIC_N: '2' })
-  ];
-  const result = await adaptZikaRows(rows);
-  assert.equal(result.acceptedRecordCount, 5);
-  assert.equal(result.rejectedByReason.classification, 2);
   assert.equal(result.rejectedByReason.duplicate, 1);
 });
-
-test('supressão de pequenos grupos usa o mínimo de cinco registros', async () => {
-  const result = await adaptDengueRows(Array.from({ length: 4 }, () => sinanRow()));
+test('Dengue rejeita classificações descartadas ou não documentadas', async () => {
+  const rows = [...Array.from({ length: 5 }, () => sinanRow()), sinanRow({ CLASSI_FIN: '5' }), sinanRow({ CLASSI_FIN: '8' }), sinanRow({ CLASSI_FIN: '99' })];
+  const result = await adaptDengueRows(rows, { crosswalk });
+  assert.equal(result.acceptedRecordCount, 5);
+  assert.equal(result.rejectedByReason.classification, 3);
+});
+test('Chikungunya aceita CID A92.0/classificação 13 e exclui somente duplicidade 2', async () => {
+  const rows = [...Array.from({ length: 5 }, () => sinanRow({ ID_AGRAVO: 'A92.0', CLASSI_FIN: '13', NDUPLIC_N: '1' })), sinanRow({ ID_AGRAVO: 'A920', CLASSI_FIN: '13', NDUPLIC_N: '2' })];
+  const result = await adaptChikungunyaRows(rows, { crosswalk });
+  assert.equal(result.acceptedRecordCount, 5);
+  assert.equal(result.rejectedByReason.duplicate, 1);
+  assert.ok(result.records.every(row => row.dataset_key === 'chikungunya'));
+});
+test('Zika mantém NDUPLIC_N=1, exclui somente 2 e não interpreta CLASSI_FIN=8', async () => {
+  const rows = [
+    ...Array.from({ length: 5 }, () => sinanRow({ ID_AGRAVO: 'A92.8', CLASSI_FIN: '1', NDUPLIC_N: '1' })),
+    sinanRow({ ID_AGRAVO: 'A92.8', CLASSI_FIN: '8' }),
+    sinanRow({ ID_AGRAVO: 'A92.8', CLASSI_FIN: '2' }),
+    sinanRow({ ID_AGRAVO: 'A92.8', CLASSI_FIN: '99' }),
+    sinanRow({ ID_AGRAVO: 'A92.8', CLASSI_FIN: '1', NDUPLIC_N: '2' })
+  ];
+  const result = await adaptZikaRows(rows, { crosswalk });
+  assert.equal(result.acceptedRecordCount, 5);
+  assert.equal(result.rejectedByReason.classification, 3);
+  assert.equal(result.rejectedByReason.duplicate, 1);
+});
+test('supressão de grupos pequenos usa mínimo de cinco', async () => {
+  const result = await adaptDengueRows(Array.from({ length: 4 }, () => sinanRow()), { crosswalk });
   assert.equal(result.records.length, 0);
   assert.equal(result.suppressedGroups, 2);
   assert.equal(result.privacy.minimumGroupSize, 5);
 });
-
-test('período inconsistente com NU_ANO e território inválido são rejeitados', async () => {
-  const rows = Array.from({ length: 5 }, () => sinanRow({ SEM_NOT: '202501', ID_MN_RESI: '' }));
-  const result = await adaptDengueRows(rows);
+test('período inconsistente com NU_ANO é rejeitado', async () => {
+  const result = await adaptDengueRows(Array.from({ length: 5 }, () => sinanRow({ SEM_NOT: '202501' })));
   assert.equal(result.acceptedRecordCount, 0);
   assert.equal(result.rejectedByReason.temporal, 5);
 });
-
-test('saídas não contêm PII nem campos demográficos individuais', async () => {
+test('código sem crosswalk não vira município: UF é preservada e pendência contabilizada', async () => {
   const result = await adaptDengueRows(Array.from({ length: 5 }, () => sinanRow()));
+  assert.equal(result.acceptedRecordCount, 5);
+  assert.equal(result.unresolvedMunicipalityRecordCount, 5);
+  assert.equal(result.stateFallbackRecordCount, 5);
+  assert.deepEqual(result.records.map(row => row.territory_level), ['state']);
+  assert.deepEqual(result.records[0].source_metadata.unresolved_source_municipality_codes, [
+    { status: 'crosswalk_unavailable', source_code: '292740', record_count: 5 }
+  ]);
+  assert.deepEqual(result.unresolvedMunicipalityCodes, [
+    { status: 'crosswalk_unavailable', source_code: '292740', record_count: 5 }
+  ]);
+});
+test('saídas não contêm PII nem campos demográficos individuais', async () => {
+  const result = await adaptDengueRows(Array.from({ length: 5 }, () => sinanRow()), { crosswalk });
   const serialized = JSON.stringify(result);
   assert.doesNotMatch(serialized, /NM_PACIENT|NU_CNS|cpf|telefone|nome teste|000000000000000/i);
   for (const record of result.records) {
-    assert.deepEqual(Object.keys(record).sort(), [
+    const expected = [
       'dataset_key', 'dimensions', 'measures', 'record_key', 'reference_period',
       'reference_year', 'source_key', 'source_reference', 'territory_code', 'territory_level'
-    ].sort());
+    ];
+    if (record.territory_level === 'municipality') expected.push('source_metadata');
+    assert.deepEqual(Object.keys(record).sort(), expected.sort());
+    assert.equal(record.record_key.length, 64);
   }
 });
-
 test('esquemas inspecionados são estritos e compatíveis entre anos confirmados', () => {
   const chik2025 = getSinanSchema('chikungunya', '2025');
   const chik2026 = getSinanSchema('chikungunya', '2026');
@@ -109,26 +109,22 @@ test('esquemas inspecionados são estritos e compatíveis entre anos confirmados
   assert.throws(() => validateSinanSchema('zika', '2024', changedType), /Tipo de coluna/);
   assert.throws(() => validateSinanSchema('dengue', '2024', []), /não inspecionada/);
 });
-
-test('município ausente usa somente a UF de residência, sem inventar município', async () => {
-  const rows = Array.from({ length: 5 }, () => sinanRow({ ID_MN_RESI: '' }));
-  const result = await adaptDengueRows(rows);
-  assert.equal(result.acceptedRecordCount, 5);
-  assert.equal(result.records.length, 1);
-  assert.equal(result.records[0].territory_level, 'state');
-  assert.equal(result.records[0].territory_code, 'BA');
-});
-
 test('ano/semana ausentes e ausência de todo território são rejeitados', async () => {
-  const missingTime = await adaptDengueRows(
-    Array.from({ length: 5 }, () => sinanRow({ NU_ANO: '', SEM_NOT: '' }))
-  );
+  const missingTime = await adaptDengueRows(Array.from({ length: 5 }, () => sinanRow({ NU_ANO: '', SEM_NOT: '' })));
   assert.equal(missingTime.acceptedRecordCount, 0);
   assert.equal(missingTime.rejectedByReason.temporal, 5);
-
-  const missingTerritory = await adaptDengueRows(
-    Array.from({ length: 5 }, () => sinanRow({ ID_MN_RESI: '', SG_UF: '' }))
-  );
+  const missingTerritory = await adaptDengueRows(Array.from({ length: 5 }, () => sinanRow({ ID_MN_RESI: '', SG_UF: '' })));
   assert.equal(missingTerritory.acceptedRecordCount, 0);
   assert.equal(missingTerritory.rejectedByReason.territory, 5);
+});
+test('acumulação permanece contínua entre blocos e não duplica agregações', async () => {
+  async function* chunks() {
+    yield Array.from({ length: 2 }, () => sinanRow());
+    yield Array.from({ length: 3 }, () => sinanRow());
+  }
+  const result = await adaptDengueRows(chunks(), { crosswalk });
+  assert.equal(result.sourceRecordCount, 5);
+  assert.equal(result.acceptedRecordCount, 5);
+  assert.equal(result.records.find(row => row.territory_level === 'municipality').measures.cases, 5);
+  assert.equal(result.records.find(row => row.territory_level === 'state').measures.cases, 5);
 });

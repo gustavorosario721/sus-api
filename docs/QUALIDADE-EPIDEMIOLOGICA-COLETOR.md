@@ -1,0 +1,89 @@
+# AcolheSUS — Qualidade epidemiológica e preparação do coletor
+
+## Estado da revisão
+
+- Repositório: `gustavorosario721/sus-api`, branch `main`.
+- Base auditada: `52a437a9234670c5f837f21dbf94041e686641b5` (implementação principal `90708263dde4d65b8091913051109f96e56fc40a`).
+- A revisão não ativa chamadas reais ao Supabase e não lê variáveis de ambiente.
+- DEMAS continua como fonte padrão e fallback; `backend/app.js`, interface e gateway não fazem parte desta mudança.
+- A camada de integração é apenas um contrato injetável; nenhum RPC real foi executado.
+
+## Campos SINAN e semântica epidemiológica
+
+| Uso | Campo | Regra |
+|---|---|---|
+| Tipo de notificação | `TP_NOT` | Somente `2` (individual). |
+| Agravo | `ID_AGRAVO` | Dengue `A90`; Chikungunya `A92.0/A920`; Zika `A92.8/A928`. |
+| Classificação final | `CLASSI_FIN` | Dengue `10/11/12`; Chikungunya `13`; Zika somente `1`, sem extrapolar para `8`. |
+| Duplicidade | `NDUPLIC_N` | `2` é duplicidade e não conta; `1` não é duplicidade e permanece. |
+| Ano de notificação | `NU_ANO` | Ano derivado pelo SINAN da data de notificação. |
+| Semana de notificação | `SEM_NOT` | Semana epidemiológica da notificação, formato `AAAASS`; deve ter o mesmo ano de `NU_ANO` e semana entre 1 e 53. |
+| UF de residência | `SG_UF` | Código IBGE de UF; não usar UF de notificação. |
+| Município de residência | `ID_MN_RESI` | Código SINAN de seis dígitos; exige crosswalk exato antes de gerar território municipal. |
+
+O dicionário SINAN Online de Dengue descreve `DT_NOTIFIC` como data de preenchimento da ficha, `SEM_NOT` como semana epidemiológica da notificação preenchida a partir dessa data e `NU_ANO` como ano da notificação. O mesmo dicionário distingue `DT_SIN_PRI` (início dos sintomas) e `DT_ENCERRA` (encerramento). Os adaptadores usam `NU_ANO` e `SEM_NOT`; não substituem período de notificação por início de sintomas ou encerramento. O schema Parquet conhece esses campos de data, mas eles não são lidos pelo acumulador atual; por isso não há validação direta do conteúdo de `DT_NOTIFIC`, `DT_SIN_PRI` ou `DT_ENCERRA`. A validação temporal atual é de formato e coerência entre ano/semana.
+
+A implementação não calcula a definição ampla de “caso provável”. Dengue e Chikungunya usam apenas classificações finais configuradas acima. Zika mantém o recorte `CLASSI_FIN=1` já existente, mas o escopo é rotulado `classi_fin_1_only_pending_specific_dictionary`: não se atribui significado adicional ao código 8 nem a valores desconhecidos.
+
+## Código municipal e crosswalk
+
+### Evidência oficial
+
+1. O dicionário SINAN Online de Dengue descreve `ID_MN_RESI` como `char(6)`, tabela de códigos e nomes padronizados pelo IBGE, município de residência do caso. A UF de residência é outro campo (`SG_UF`).
+2. A nota técnica do IBGE informa que o código municipal oficial tem sete dígitos: dois da UF, quatro de identificação do município e um dígito verificador. Também informa que códigos de municípios extintos não são atribuídos novamente.
+3. A fonte operacional para a tabela corrente é a API oficial IBGE Localidades: `https://servicodados.ibge.gov.br/api/v1/localidades/municipios?orderBy=nome`.
+
+### Regra implementada
+
+- A chave SINAN de seis dígitos é comparada exatamente com os seis primeiros dígitos do código IBGE de sete dígitos; o último é o dígito verificador.
+- Não há busca aproximada por nome, fuzzy matching ou associação por geografia presumida.
+- O crosswalk valida formato, UF codificada e unicidade. Uma chave ambígua é recusada.
+- UF de residência divergente do prefixo IBGE é recusada.
+- Códigos ausentes, inválidos, desconhecidos, ambíguos, com UF inválida/divergente e crosswalk indisponível têm estados distintos.
+- Códigos antigos/descontinuados que não estejam na tabela corrente permanecem não resolvidos; sem uma tabela histórica oficial explícita, não são classificados como município atual nem associados a sucessores.
+- Quando o município não é resolvido, a linha não é descartada se a UF de residência for válida: contribui somente para o agregado estadual. A situação e a quantidade são contabilizadas por estado e por código de origem. Os códigos não resolvidos são preservados em metadados privados dos agregados estaduais quando o grupo passa pela supressão; a lista completa não é enviada a `begin_sync`, cujo limite de metadados é 32 KiB. Se não houver município resolvido nem UF válida, a linha é rejeitada por território.
+- Quando há associação, os códigos SINAN originais são preservados em `source_metadata.source_municipality_codes` no agregado municipal. Os códigos não resolvidos são apresentados no relatório local do adaptador e, quando aplicável, em `source_metadata` privado dos agregados estaduais. `begin_sync` recebe somente contagens por situação, respeitando o limite SQL de 32 KiB; a lista de códigos não é enviada em seus metadados.
+- O artefato gerado não é commitado automaticamente. Gere e revise com `npm run build:ibge-crosswalk`; o arquivo padrão é `backend/sinan/data/ibge-municipality-crosswalk.json`. A rotina de verificação usa o artefato se ele existir; sem ele, emite apenas agregados estaduais e informa `crosswalk_unavailable`.
+
+## Classificação 8 de Zika
+
+A página oficial SINAN de Zika disponibiliza “Dicionário de Dados”, mas o material recuperado é o dicionário geral SINAN Net. Esse dicionário não apresenta uma tabela específica de classificação final para Zika que permita provar o significado de `CLASSI_FIN=8`. Portanto:
+- `8` permanece não interpretado e não é contado pelo adaptador;
+- valores desconhecidos também são rejeitados da contagem;
+- `1` continua sendo o único valor configurado, sem usar a semântica de Dengue/Chikungunya para reinterpretar Zika;
+- a limitação permanece aberta até surgir documentação oficial específica da ficha/versão Zika.
+
+## Auditoria dos agregados e leitura incremental
+
+- Cada notificação elegível incrementa `acceptedRecordCount` uma única vez.
+- A mesma contagem pode compor um agregado municipal e outro estadual quando o crosswalk resolve o município. O código estadual é o código IBGE numérico de dois dígitos exigido pelo SQL, não a sigla da UF. Esses níveis são rollups sobrepostos e não devem ser somados entre si.
+- `sourceRecordCount`, aceitos, rejeitados por motivo, resolução municipal, fallback estadual e grupos suprimidos são reportados separadamente.
+- Grupos de 1 a 4 são suprimidos antes da saída; somente grupos com pelo menos cinco casos são emitidos. Não são criados zeros para ausência de dados.
+- Os agregados representam contagem de notificações com classificação final configurada, não incidência, taxa ou total de casos prováveis.
+- A saída não carrega nomes, CNS, CPF, telefones, datas de nascimento, endereço ou dados demográficos individuais.
+- A leitura Parquet seleciona apenas colunas explicitamente aprovadas. O montador aguarda todos os blocos de colunas da mesma faixa, rejeita coluna duplicada, faixa incompleta, faixa sobreposta e lacuna; compara o total de linhas às metainformações quando disponível.
+- O acumulador é único por arquivo e recebe os blocos sequencialmente; os grupos são atualizados no mesmo mapa, evitando reinicialização/duplicação de contagem entre callbacks.
+- ZIP inválido, CRC incorreto, Parquet incompleto e esquema ausente/extra/tipo incompatível falham sem registrar conteúdo da linha.
+
+## Contrato com o núcleo Supabase
+
+A camada `backend/sinan/collectorContract.js` traduz o resultado do adaptador para os argumentos de:
+
+1. `begin_sync`: conjunto, origem, referência, timestamp opcional, chave idempotente SHA-256, contagem esperada e metadados sem PII.
+2. `append_sync_batch`: somente os campos aceitos pelo SQL (`reference_year`, `reference_period`, `territory_level`, `territory_code`, `dimensions`, `measures`, `source_metadata`); lotes limitados a 500 linhas e 1 MiB.
+3. `validate_sync`: chamado somente após envio de lotes, ou como replay de estado validado.
+4. `publish_sync`: chamado somente após validação confirmada.
+5. `record_sync_failure`: mensagem fixa, código controlado e apenas a fase da falha; mensagem do provedor não é propagada.
+
+O `source_key` é normalizado para `sinan`, pois o SQL exige identificador minúsculo. O `record_key` SHA-256 de 64 caracteres do adaptador não é enviado ao SQL. O núcleo calcula sua própria chave MD5 de 32 caracteres com base em conjunto, ano, período, território e dimensões. `dataset_key`, `source_key` e `source_reference` são parâmetros da execução, não campos de cada linha. O tradutor também exige município IBGE de sete dígitos, contagem inteira mínima de cinco e valores escalares nas dimensões.
+
+A função `executeSupabaseSyncPlan` recebe um transporte RPC injetado. Os testes usam mocks que reproduzem os nomes, argumentos e sequência dos contratos; não há cliente Supabase, credencial, variável de ambiente ou chamada de rede nesta etapa. Nenhum teste faz escrita real.
+
+## Limitações ainda abertas
+
+- O crosswalk corrente precisa ser gerado a partir da API IBGE no ambiente de validação e revisado; códigos históricos/descontinuados sem tabela oficial histórica permanecem sem correspondência.
+- Não foi encontrada documentação oficial específica suficiente para classificar `CLASSI_FIN=8` de Zika.
+- Zika continua limitado a `CLASSI_FIN=1`; sua interpretação final precisa de confirmação documental específica.
+- Datas físicas `DT_NOTIFIC`, `DT_SIN_PRI` e `DT_ENCERRA` não são lidas pelo adaptador; a dimensão temporal usa exclusivamente `NU_ANO` e `SEM_NOT`.
+- Os dados agregados não devem ser apresentados como incidência nem como série de casos prováveis.
+- A integração com Supabase continua desativada: nenhuma escrita, credencial ou permissão foi alterada.

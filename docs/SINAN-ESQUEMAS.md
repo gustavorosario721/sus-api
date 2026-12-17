@@ -65,9 +65,9 @@ Os perfis de valores foram calculados por coluna, sem exportar linhas individuai
 - CLASSI_FIN observado: Dengue 10, 11, 12, 8, 0 e vazio; Chikungunya 13, 5, 8, 0 e vazio; Zika 1, 2, 8, 0 e vazio.
 - CRITERIO contém códigos 1, 2, 3, 0 e vazio. EVOLUCAO contém códigos 1, 2, 3, 4, 9, 0 e vazio. Os adaptadores não derivam óbitos desses campos nesta etapa.
 
-As páginas oficiais definem casos prováveis de Dengue e Chikungunya como notificações suspeitas exceto descartadas. O dicionário Dengue/Chikungunya documenta CLASSI_FIN=5 como descartado, 10/11/12 para Dengue e 13 para Chikungunya. Para Zika, o dicionário geral do SINAN Net não forneceu, na inspeção realizada, uma tabela específica suficiente para atribuir com segurança todos os códigos observados; por isso o adaptador Zika só conta CLASSI_FIN=1 (confirmado) e não interpreta 8 ou outros valores como prováveis. Isso é deliberadamente conservador.
+A implementação não calcula a definição ampla de “caso provável”. Dengue usa as classificações finais 10/11/12 e Chikungunya usa 13, conforme o dicionário SINAN Online; portanto, o escopo emitido é classificação final confirmada, não o conjunto de todas as suspeitas não descartadas. Zika permanece limitado a CLASSI_FIN=1, sem atribuir significado adicional a 8 ou a códigos desconhecidos: a página oficial específica de Zika aponta para o dicionário geral SINAN Net, que não contém uma entrada específica de Zika suficiente para validar a categoria 8.
 
-No Zika, NDUPLIC_N é usado conforme o dicionário SINAN Net: valores 1 e 2 são excluídos da contagem.
+NDUPLIC_N segue a semântica documentada pelo SINAN: 1 significa “não é duplicidade (não listar)” e permanece na contagem; 2 significa “duplicidade (não contar)” e é excluído. A regra foi aplicada aos três adaptadores.
 
 ## Privacidade observada
 
@@ -77,9 +77,9 @@ O leitor seleciona apenas nove colunas necessárias ao processamento; não carre
 
 ## Adaptadores implementados
 
-- Dengue: ID_AGRAVO=A90, TP_NOT=2, CLASSI_FIN=10/11/12.
-- Chikungunya: ID_AGRAVO=A92.0/A920, TP_NOT=2, CLASSI_FIN=13.
-- Zika: ID_AGRAVO=A92.8/A928, TP_NOT=2, CLASSI_FIN=1; duplicidades SINAN Net NDUPLIC_N=1/2 excluídas.
+- Dengue: ID_AGRAVO=A90, TP_NOT=2, CLASSI_FIN=10/11/12; NDUPLIC_N=2 excluído.
+- Chikungunya: ID_AGRAVO=A92.0/A920, TP_NOT=2, CLASSI_FIN=13; NDUPLIC_N=2 excluído.
+- Zika: ID_AGRAVO=A92.8/A928, TP_NOT=2, somente CLASSI_FIN=1; NDUPLIC_N=2 excluído e NDUPLIC_N=1 mantido.
 - Ano vem de NU_ANO, nunca do nome do ZIP. Semana vem de SEM_NOT; ano/semana inconsistentes são rejeitados.
 - Território vem do município/UF de residência; a saída mantém o código SINAN de seis dígitos.
 - Agregação semanal municipal e estadual, com supressão mínima de cinco.
@@ -114,3 +114,8 @@ As linhas aceitas passaram pela classificação documentada, tipo de notificaç�
 3. Zika só suporta 2024 e 2026; a classificação 8 permanece fora da contagem até documentação específica.
 4. Códigos municipais SINAN de seis dígitos ainda não são convertidos para o código IBGE de sete dígitos.
 5. Não existe coletor Render, credencial de escrita, sincronização real ou publicação Supabase nesta etapa.
+
+
+## Qualidade epidemiológica e contrato do coletor
+
+A revisão complementar está registrada em `docs/QUALIDADE-EPIDEMIOLOGICA-COLETOR.md`. `NU_ANO` e `SEM_NOT` são ano/semana de notificação; `DT_SIN_PRI` e `DT_ENCERRA` não são usados como período de referência. O código municipal SINAN de seis dígitos só será emitido como território municipal após correspondência exata com código IBGE de sete dígitos. Sem crosswalk, o adaptador mantém apenas o nível estadual e contabiliza a pendência. A classificação 8 de Zika permanece sem interpretação. A camada de integração traduz o agregado ao contrato SQL e deixa de enviar a chave SHA-256 interna, pois o banco calcula sua própria chave MD5 de 32 caracteres.

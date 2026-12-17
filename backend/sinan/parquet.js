@@ -129,12 +129,12 @@ function metadataFields(metadata) {
   }));
 }
 
-function rowsFromChunks(pending, chunk, onRows) {
+function rowsFromChunks(pending, completedRanges, chunk, onRows) {
   const { columnName, columnData } = chunk;
   if (!SINAN_READ_COLUMNS.includes(columnName)) return;
   const rowStart = Number(chunk.rowStart);
   const rowEnd = Number(chunk.rowEnd);
-  if (!Number.isInteger(rowStart) || !Number.isInteger(rowEnd) || rowEnd < rowStart) {
+  if (!Number.isInteger(rowStart) || !Number.isInteger(rowEnd) || rowEnd <= rowStart) {
     throw new Error('Faixa de linhas Parquet inválida.');
   }
   const key = `${rowStart}:${rowEnd}`;
@@ -150,6 +150,9 @@ function rowsFromChunks(pending, chunk, onRows) {
       throw new Error('Bloco Parquet incompleto.');
     }
   }
+  if (completedRanges.some(([start, end]) => rowStart < end && rowEnd > start)) {
+    throw new Error('Faixas Parquet sobrepostas; possível duplicidade de linhas.');
+  }
   const rows = new Array(length);
   for (let index = 0; index < length; index += 1) {
     const row = {};
@@ -157,7 +160,32 @@ function rowsFromChunks(pending, chunk, onRows) {
     rows[index] = row;
   }
   pending.delete(key);
+  completedRanges.push([rowStart, rowEnd]);
   onRows(rows);
+}
+
+export function createParquetChunkAssembler(onRows, expectedRowCount = null) {
+  if (typeof onRows !== 'function') throw new TypeError('Callback de processamento é obrigatório.');
+  const pending = new Map();
+  const completedRanges = [];
+  return {
+    add(chunk) {
+      rowsFromChunks(pending, completedRanges, chunk, onRows);
+    },
+    finish() {
+      if (pending.size) throw new Error('Leitura Parquet terminou com blocos incompletos.');
+      const ranges = [...completedRanges].sort((a, b) => a[0] - b[0]);
+      let cursor = 0;
+      for (const [start, end] of ranges) {
+        if (start !== cursor) throw new Error('Leitura Parquet contém lacunas ou faixas duplicadas.');
+        cursor = end;
+      }
+      if (expectedRowCount !== null && cursor !== expectedRowCount) {
+        throw new Error('Quantidade de linhas lidas difere dos metadados Parquet.');
+      }
+      return cursor;
+    }
+  };
 }
 
 export async function readParquetZip(zipPath, { disease, schemaVersion, onRows }) {
@@ -169,14 +197,16 @@ export async function readParquetZip(zipPath, { disease, schemaVersion, onRows }
     const file = await asyncBufferFromFile(parquetPath);
     const metadata = await parquetMetadataAsync(file);
     const schemaInfo = validateSinanSchema(disease, schemaVersion, metadataFields(metadata));
-    const pending = new Map();
+    const expectedRows = metadata.num_rows !== undefined && metadata.num_rows !== null
+      && Number.isInteger(Number(metadata.num_rows)) ? Number(metadata.num_rows) : null;
+    const assembler = createParquetChunkAssembler(onRows, expectedRows);
     await parquetRead({
       file,
       columns: SINAN_READ_COLUMNS,
       compressors,
-      onChunk: chunk => rowsFromChunks(pending, chunk, onRows)
+      onChunk: chunk => assembler.add(chunk)
     });
-    if (pending.size) throw new Error('Leitura Parquet terminou com blocos incompletos.');
+    assembler.finish();
     return schemaInfo;
   } finally {
     await rm(temporaryDirectory, { recursive: true, force: true });

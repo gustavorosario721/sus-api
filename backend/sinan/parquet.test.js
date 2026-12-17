@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { mkdtemp, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { readParquetZip } from './parquet.js';
+import { readParquetZip, createParquetChunkAssembler } from './parquet.js';
+import { SINAN_READ_COLUMNS } from './schemas.js';
 import { fileURLToPath } from 'node:url';
 import { dirname } from 'node:path';
 import { adaptDengueZip } from './adapters/dengue.js';
@@ -22,11 +23,10 @@ test('lê fixtures Parquet sintéticas com os esquemas oficiais inspecionados', 
     const result = await adapter(join(fixtureDirectory, name), { schemaVersion });
     assert.equal(result.sourceRecordCount, 5);
     assert.equal(result.acceptedRecordCount, 5);
-    assert.equal(result.records.length, 2);
+    assert.equal(result.records.length, 1);
     assert.ok(result.records.every(record => record.reference_year === 2026));
   }
 });
-
 
 test('arquivo ZIP corrompido é rejeitado sem expor conteúdo', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'sinan-invalid-'));
@@ -40,4 +40,40 @@ test('arquivo ZIP corrompido é rejeitado sem expor conteúdo', async () => {
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
+});
+
+test('monta blocos Parquet em lotes sem perder nem duplicar linhas', () => {
+  const rows = [];
+  const assembler = createParquetChunkAssembler(batch => rows.push(...batch), 4);
+  for (const [rowStart, rowEnd] of [[0, 2], [2, 4]]) {
+    for (const columnName of SINAN_READ_COLUMNS) {
+      assembler.add({
+        rowStart, rowEnd, columnName,
+        columnData: Array.from({ length: rowEnd - rowStart }, (_, index) => `${columnName}-${rowStart + index}`)
+      });
+    }
+  }
+  assert.equal(assembler.finish(), 4);
+  assert.equal(rows.length, 4);
+  assert.equal(new Set(rows.map(row => row.TP_NOT)).size, 4);
+});
+
+test('rejeita faixas Parquet sobrepostas ou com lacunas', () => {
+  const overlapping = createParquetChunkAssembler(() => {});
+  for (const columnName of SINAN_READ_COLUMNS) {
+    overlapping.add({ rowStart: 0, rowEnd: 2, columnName, columnData: ['a', 'b'] });
+  }
+  for (const columnName of SINAN_READ_COLUMNS.slice(0, -1)) {
+    overlapping.add({ rowStart: 1, rowEnd: 3, columnName, columnData: ['c', 'd'] });
+  }
+  const finalColumn = SINAN_READ_COLUMNS.at(-1);
+  assert.throws(() => overlapping.add({
+    rowStart: 1, rowEnd: 3, columnName: finalColumn, columnData: ['c', 'd']
+  }), /sobrepostas/);
+
+  const gap = createParquetChunkAssembler(() => {}, 4);
+  for (const columnName of SINAN_READ_COLUMNS) {
+    gap.add({ rowStart: 1, rowEnd: 3, columnName, columnData: ['a', 'b'] });
+  }
+  assert.throws(() => gap.finish(), /lacunas/);
 });

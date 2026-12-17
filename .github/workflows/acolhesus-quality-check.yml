@@ -1,0 +1,39 @@
+name: AcolheSUS quality validation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/sinan/**"
+      - "docs/**"
+      - "scripts/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/acolhesus-quality-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run build:ibge-crosswalk
+      - name: Verify all five official SINAN Parquet files
+        run: npm run verify:sinan | tee sinan-results.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: acolhesus-quality-evidence
+          path: |
+            sinan-results.json
+            backend/sinan/data/ibge-municipality-crosswalk.json
+          retention-days: 2

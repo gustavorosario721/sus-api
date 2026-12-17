@@ -3,3 +3,8 @@ export { adaptChikungunyaRows, adaptChikungunyaZip } from './adapters/chikunguny
 export { adaptZikaRows, adaptZikaZip } from './adapters/zika.js';
 export { readParquetZip } from './parquet.js';
 export { getSinanSchema, validateSinanSchema, SINAN_SCHEMAS } from './schemas.js';
+export {
+  buildIbgeMunicipalityCrosswalk, resolveSinanMunicipalityCode,
+  IBGE_LOCALITIES_API, IBGE_CROSSWALK_SOURCE, IBGE_CROSSWALK_VERSION
+} from './municipalityCrosswalk.js';
+export { createSupabaseSyncPlan, executeSupabaseSyncPlan } from './collectorContract.js';
