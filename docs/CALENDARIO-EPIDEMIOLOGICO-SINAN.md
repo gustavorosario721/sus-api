@@ -3,7 +3,7 @@
 ## Fontes oficiais consultadas
 
 - [Calendário Epidemiológico SINAN 2024](https://portalsinan.saude.gov.br/images/documentos/Calendario/2024.pdf)
-- [Calendário Epidemiológico SINAN 2025](https://portalsinan.saude.gov.br/calendario-epidemiologico-2025)
+- [Calendário Epidemiológico SINAN 2025](https://portalsinan.saude.gov.br/sinan/43-institucional/175-calendario-epidemiologico-2025)
 - [Calendário Epidemiológico SINAN 2026](https://portalsinan.saude.gov.br/calendario-epidemiologico)
 
 Os documentos oficiais definem semanas de domingo a sábado. A primeira semana do ano é a que contém a maioria dos dias de janeiro; a última é a que contém a maioria dos dias de dezembro. Exemplos observados nas tabelas oficiais:
