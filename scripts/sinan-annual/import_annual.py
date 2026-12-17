@@ -175,7 +175,7 @@ def empty(): return {"notification_count":0,"probable_cases":0,"confirmed_cases"
 def finish(disease,year,aggregates,report):
  records=[]; suppressed=0
  for (level,code),counts in aggregates.items():
-  if any(0<n<5 for n in counts.values()): suppressed+=1; continue
+  if counts["notification_count"] < 5: suppressed+=1; continue
   state=code if level=="state" else code[:2]
   records.append({"reference_year":year,"reference_period":"annual","territory_level":level,"territory_code":code,
    "dimensions":{"period_type":"annual","period_basis":"notification_year","territory_code_system":"IBGE_UF_2_DIGIT" if level=="state" else "IBGE_7_DIGIT","state_uf":UF[state]},
