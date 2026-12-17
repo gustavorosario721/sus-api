@@ -139,10 +139,6 @@ function App() {
             <Suspense fallback={<Loading label="Carregando módulo…" />}>
               <Routes>
                 <Route path="/" element={<DashboardPage onOpenAuth={() => setAuthOpen(true)} />} />
-                <Route path="/mapa" element={<MapPage user={user} onOpenAuth={() => setAuthOpen(true)} />} />
-                <Route path="/rede" element={<NetworkPage user={user} onOpenAuth={() => setAuthOpen(true)} />} />
-                <Route path="/epidemiologia" element={<EpidemiologyPage user={user} onOpenAuth={() => setAuthOpen(true)} />} />
-                <Route path="/vacinacao" element={<VaccinationPage user={user} onOpenAuth={() => setAuthOpen(true)} />} />
                 <Route path="/analises" element={<RenderErrorBoundary><AnalyticsPage /></RenderErrorBoundary>} />
                 <Route path="/fontes" element={<SourcesPage />} />
                 <Route path="/salvos" element={<SavedQueriesPage user={user} onOpenAuth={() => setAuthOpen(true)} />} />
