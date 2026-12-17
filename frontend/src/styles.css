@@ -1022,3 +1022,50 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 @media print {
   .assistant-dock,.assistant-launcher,.vaccination-mascot-button { display: none !important; }
 }
+
+
+/* Comparação entre dois anos no infográfico epidemiológico */
+.infographic-year-comparison-controls {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 18px;
+  margin-top: 18px;
+  padding: 16px;
+  border: 1px solid var(--border-color, rgba(23,123,148,.2));
+  border-radius: 14px;
+  background: var(--surface-muted, rgba(23,123,148,.045));
+}
+.infographic-year-comparison-controls > div:first-child { display: grid; gap: 4px; }
+.infographic-year-comparison-controls > div:first-child b { color: var(--text-primary, inherit); }
+.infographic-year-comparison-controls > div:first-child small,
+.infographic-year-comparison-result small { color: var(--text-muted, #64748b); }
+.infographic-year-selects { display: flex; align-items: end; gap: 10px; flex-wrap: wrap; }
+.infographic-year-selects label { display: grid; gap: 5px; min-width: 105px; font-size: .78rem; font-weight: 650; }
+.infographic-year-selects .btn-primary-custom { min-height: 40px; }
+.infographic-year-comparison-result {
+  margin: 18px 0;
+  padding: 20px;
+  border: 1px solid var(--border-color, rgba(23,123,148,.2));
+  border-radius: 16px;
+  background: var(--surface-card, #fff);
+  box-shadow: 0 8px 24px rgba(20,55,70,.06);
+}
+.infographic-year-comparison-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.infographic-year-comparison-heading h3 { margin: 3px 0 0; font-size: 1.15rem; }
+.infographic-year-comparison-values { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; }
+.infographic-year-comparison-values article { display: grid; gap: 7px; padding: 15px; border-radius: 12px; background: var(--surface-muted, #f3f8fa); }
+.infographic-year-comparison-values article span { color: var(--text-muted, #64748b); font-size: .8rem; font-weight: 650; }
+.infographic-year-comparison-values article strong { color: var(--text-primary, #173747); font-size: clamp(1.25rem,3vw,1.8rem); font-variant-numeric: tabular-nums; }
+.infographic-year-comparison-result > p { margin: 14px 0 0; color: var(--text-muted, #64748b); font-size: .8rem; }
+:root[data-theme="dark"] .infographic-year-comparison-controls,
+:root[data-theme="dark"] .infographic-year-comparison-result { background: rgba(15,43,59,.88); border-color: rgba(110,180,198,.2); }
+:root[data-theme="dark"] .infographic-year-comparison-values article { background: rgba(26,64,82,.75); }
+:root[data-theme="dark"] .infographic-year-comparison-values article strong { color: #e5f3f7; }
+@media (max-width: 680px) {
+  .infographic-year-comparison-controls { align-items: stretch; flex-direction: column; }
+  .infographic-year-selects { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .infographic-year-selects .btn-primary-custom { grid-column: 1 / -1; }
+  .infographic-year-comparison-values { grid-template-columns: 1fr; }
+  .infographic-year-comparison-heading { align-items: flex-start; flex-direction: column; }
+}
