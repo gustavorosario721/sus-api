@@ -5,6 +5,11 @@ on:
     branches: [main]
   workflow_dispatch:
     inputs:
+      connection_check:
+        description: 'Validar conexão PostgreSQL Supabase sem escrita'
+        required: true
+        type: boolean
+        default: false
       publish:
         description: 'Executar sincronização real e publicação no Supabase'
         required: true
