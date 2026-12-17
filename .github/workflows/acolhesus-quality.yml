@@ -65,8 +65,8 @@ jobs:
       - name: Verify real Supabase PostgreSQL connection (read-only)
         if: github.event_name == 'workflow_dispatch' && inputs.connection_check
         env:
-          ACOLHESUS_DATABASE_URL: \${{ secrets.ACOLHESUS_DATABASE_URL }}
-          ACOLHESUS_DB_CA_CERT: \${{ secrets.ACOLHESUS_DB_CA_CERT }}
+          ACOLHESUS_DATABASE_URL: ${{ secrets.ACOLHESUS_DATABASE_URL }}
+          ACOLHESUS_DB_CA_CERT: ${{ secrets.ACOLHESUS_DB_CA_CERT }}
         run: npm run check:supabase-connection
       - name: Publish validated aggregates to Supabase
         if: github.event_name == 'workflow_dispatch' && inputs.publish
