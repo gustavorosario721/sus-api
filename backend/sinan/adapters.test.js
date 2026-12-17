@@ -70,11 +70,11 @@ test('Zika mantém NDUPLIC_N=1, exclui somente 2 e não interpreta CLASSI_FIN=8'
 test('DT_NOTIFIC ausente, inválida ou incompatível com NU_ANO é tratada explicitamente', async () => {
   const invalidDate = await adaptDengueRows(Array.from({ length: 5 }, () => sinanRow({ DT_NOTIFIC: '2026-02-31' })));
   assert.equal(invalidDate.acceptedRecordCount, 0);
-  assert.equal(invalidDate.rejectedByReason.notification_date, 5);
+  assert.equal(invalidDate.rejectedByReason.notification_date_invalid, 5);
 
   const missingDate = await adaptDengueRows(Array.from({ length: 5 }, () => sinanRow({ DT_NOTIFIC: null })));
   assert.equal(missingDate.acceptedRecordCount, 0);
-  assert.equal(missingDate.rejectedByReason.notification_date, 5);
+  assert.equal(missingDate.rejectedByReason.notification_date_missing, 5);
 
   const mismatchedYear = await adaptDengueRows(Array.from({ length: 5 }, () => sinanRow({ DT_NOTIFIC: new Date('2025-12-31T00:00:00.000Z') })));
   assert.equal(mismatchedYear.acceptedRecordCount, 0);
@@ -110,7 +110,7 @@ test('supressão de grupos pequenos usa mínimo de cinco', async () => {
 test('período inconsistente com NU_ANO é rejeitado', async () => {
   const result = await adaptDengueRows(Array.from({ length: 5 }, () => sinanRow({ SEM_NOT: '202501' })));
   assert.equal(result.acceptedRecordCount, 0);
-  assert.equal(result.rejectedByReason.epidemiological_week, 5);
+  assert.equal(result.rejectedByReason.epidemiological_week_year_mismatch, 5);
 });
 test('código sem crosswalk não vira município: UF é preservada e pendência contabilizada', async () => {
   const result = await adaptDengueRows(Array.from({ length: 5 }, () => sinanRow()));
