@@ -2,6 +2,8 @@
 """Importa agregados anuais SINAN (2019-2026); dry-run por padrão."""
 from __future__ import annotations
 import argparse, csv, hashlib, io, json, os, re, shutil, sys, tempfile, urllib.parse, urllib.request, zipfile
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from urllib.error import HTTPError
 import xml.etree.ElementTree as ET
 from collections import defaultdict
 from datetime import date, datetime, timezone
@@ -12,9 +14,9 @@ UF={"11":"RO","12":"AC","13":"AM","14":"RR","15":"PA","16":"AP","17":"TO","21":"
 UF_INV={v:k for k,v in UF.items()}
 FIELDS={"TP_NOT","ID_AGRAVO","DT_NOTIFIC","NU_ANO","SG_UF","ID_MN_RESI","CLASSI_FIN","CRITERIO","NDUPLIC_N"}
 SOURCES={
- "dengue":{"package":"arboviroses-dengue","prefix":"DENGBR","title":"Sinan Online — Dengue","url":"https://dadosabertos.saude.gov.br/dataset/arboviroses-dengue","agravos":{"A90"},"discarded":{"5"},"confirmed":{"10","11","12"}},
- "chikungunya":{"package":"arboviroses-febre-de-chikungunya","prefix":"CHIKBR","title":"Sinan Online — Febre de Chikungunya","url":"https://dadosabertos.saude.gov.br/dataset/arboviroses-febre-de-chikungunya","agravos":{"A920"},"discarded":{"5"},"confirmed":{"13"}},
- "zika":{"package":"arboviroses-zika-virus","prefix":"ZIKABR","title":"Sinan Net — Zika Vírus","url":"https://dadosabertos.saude.gov.br/dataset/arboviroses-zika-virus","agravos":{"A928"},"discarded":{"2"},"confirmed":{"1"}},
+ "dengue":{"package":"arboviroses-dengue","folder":"Dengue","prefix":"DENGBR","title":"Sinan Online — Dengue","url":"https://dadosabertos.saude.gov.br/dataset/arboviroses-dengue","agravos":{"A90"},"discarded":{"5"},"confirmed":{"10","11","12"}},
+ "chikungunya":{"package":"arboviroses-febre-de-chikungunya","folder":"Chikungunya","prefix":"CHIKBR","title":"Sinan Online — Febre de Chikungunya","url":"https://dadosabertos.saude.gov.br/dataset/arboviroses-febre-de-chikungunya","agravos":{"A920"},"discarded":{"5"},"confirmed":{"13"}},
+ "zika":{"package":"arboviroses-zika-virus","folder":"Zikavirus","prefix":"ZIKABR","title":"Sinan Net — Zika Vírus","url":"https://dadosabertos.saude.gov.br/dataset/arboviroses-zika-virus","agravos":{"A928"},"discarded":{"2"},"confirmed":{"1"}},
 }
 FORMATS={"parquet":0,"csv":1,"json":2,"xml":3}
 UA="AcolheSUS-SINAN-Annual/1.0"
@@ -41,40 +43,106 @@ def notification_date(v):
  try: return datetime.fromisoformat(s.replace("Z","+00:00")).date()
  except ValueError: return None
 
-def discover():
+def s3_candidate(disease, year, fmt):
+ cfg=SOURCES[disease]
+ suffix=f"{cfg['prefix']}{str(year)[-2:]}.{fmt}.zip"
+ return {
+  "name":f"{cfg['title']} - {year}",
+  "url":f"https://s3.sa-east-1.amazonaws.com/ckan.saude.gov.br/SINAN/{cfg['folder']}/{fmt}/{suffix}",
+  "format":fmt,
+ }
+
+def probe_s3_resource(candidate):
+ url=candidate["url"]
+ for method in ("HEAD","GET"):
+  headers={"User-Agent":"Mozilla/5.0 (compatible; AcolheSUS/1.0)","Accept":"*/*"}
+  if method=="GET": headers["Range"]="bytes=0-0"
+  request=urllib.request.Request(url,headers=headers,method=method)
+  try:
+   with urllib.request.urlopen(request,timeout=18) as response:
+    if response.status not in (200,206): return None
+    item=dict(candidate)
+    item["last_modified"]=response.headers.get("Last-Modified")
+    return item
+  except HTTPError as error:
+   if error.code==404: return None
+   if error.code in (403,405,501) and method=="HEAD": continue
+   if error.code in (403,405,501): return None
+   raise
+ return None
+
+def discover_from_s3():
+ candidates=[
+  (disease,year,fmt,s3_candidate(disease,year,fmt))
+  for disease in SOURCES for year in YEARS for fmt in FORMATS
+ ]
+ found=defaultdict(list); failures=[]
+ with ThreadPoolExecutor(max_workers=16) as executor:
+  futures={executor.submit(probe_s3_resource,item): (disease,year,fmt)
+           for disease,year,fmt,item in candidates}
+  for future in as_completed(futures):
+   disease,year,fmt=futures[future]
+   try:
+    item=future.result()
+    if item:
+     found[(disease,year)].append((FORMATS[fmt],str(item.get("last_modified") or ""),item,fmt))
+   except Exception as error:
+    failures.append(type(error).__name__)
  result={}
- for disease,cfg in SOURCES.items():
-  endpoint="https://dadosabertos.saude.gov.br/api/3/action/package_show?"+urllib.parse.urlencode({"id":cfg["package"]})
-  payload=get_json(endpoint)
-  if not payload.get("success"): raise RuntimeError("Catálogo oficial indisponível: "+cfg["package"])
-  by_year=defaultdict(list)
-  for item in payload["result"].get("resources",[]):
-   resource_url=str(item.get("url") or "")
-   if not resource_url.startswith("https://"): continue
-   filename_path=urllib.parse.urlparse(resource_url).path.lower()
-   name=str(item.get("name") or "")
-   match=re.search(cfg["prefix"]+r"(\d{2})",resource_url,re.I)
-   if match:
-    year=2000+int(match.group(1))
-   else:
-    year_match=re.search(r"\b(20(?:19|20|21|22|23|24|25|26))\b",name)
-    if not year_match: continue
-    year=int(year_match.group(1))
-   raw_format=clean(item.get("format")).lower()
-   fmt=raw_format if raw_format in FORMATS else next(
-    (candidate for candidate in FORMATS if f"/{candidate}/" in filename_path
-     or re.search(rf"\.{candidate}(?:\.zip)?$",filename_path)),None)
-   if year in YEARS and fmt:
-    by_year[year].append((FORMATS[fmt],str(item.get("last_modified") or item.get("metadata_modified") or ""),item,fmt))
+ missing=[]
+ for disease in SOURCES:
   result[disease]={}
   for year in YEARS:
-   choices=by_year[year]
-   if not choices: raise RuntimeError(f"Recurso anual ausente no catálogo: {disease}/{year}")
-   best_rank=min(item[0] for item in choices)
-   choices=[item for item in choices if item[0]==best_rank]
-   choices.sort(key=lambda item:item[1],reverse=True)
+   choices=found.get((disease,year),[])
+   if not choices:
+    missing.append(f"{disease}/{year}")
+    continue
+   choices.sort(key=lambda item:(item[0],item[1]),reverse=False)
    result[disease][year]=(choices[0][2],choices[0][3])
+ if missing:
+  suffix=f"; erros de rede: {sorted(set(failures))}" if failures else ""
+  raise RuntimeError("Recursos anuais não localizados no armazenamento oficial S3: "+", ".join(missing)+suffix)
  return result
+
+def discover():
+ result={}
+ try:
+  for disease,cfg in SOURCES.items():
+   endpoint="https://dadosabertos.saude.gov.br/api/3/action/package_show?"+urllib.parse.urlencode({"id":cfg["package"]})
+   payload=get_json(endpoint)
+   if not payload.get("success"): raise RuntimeError("Catálogo oficial indisponível: "+cfg["package"])
+   by_year=defaultdict(list)
+   for item in payload["result"].get("resources",[]):
+    resource_url=str(item.get("url") or "")
+    if not resource_url.startswith("https://"): continue
+    filename_path=urllib.parse.urlparse(resource_url).path.lower()
+    name=str(item.get("name") or "")
+    match=re.search(cfg["prefix"]+r"(\\d{2})",resource_url,re.I)
+    if match:
+     year=2000+int(match.group(1))
+    else:
+     year_match=re.search(r"\\b(20(?:19|20|21|22|23|24|25|26))\\b",name)
+     if not year_match: continue
+     year=int(year_match.group(1))
+    raw_format=clean(item.get("format")).lower()
+    fmt=raw_format if raw_format in FORMATS else next(
+     (candidate for candidate in FORMATS if f"/{candidate}/" in filename_path
+      or re.search(rf"\\.{candidate}(?:\\.zip)?$",filename_path)),None)
+    if year in YEARS and fmt:
+     by_year[year].append((FORMATS[fmt],str(item.get("last_modified") or item.get("metadata_modified") or ""),item,fmt))
+   result[disease]={}
+   for year in YEARS:
+    choices=by_year[year]
+    if not choices: raise RuntimeError(f"Recurso anual ausente no catálogo: {disease}/{year}")
+    best_rank=min(item[0] for item in choices)
+    choices=[item for item in choices if item[0]==best_rank]
+    choices.sort(key=lambda item:item[1],reverse=True)
+    result[disease][year]=(choices[0][2],choices[0][3])
+  return result
+ except Exception:
+  # O portal CKAN pode bloquear clientes automatizados; os objetos S3 são
+  # testados diretamente, mantendo a origem oficial e a seleção de formatos.
+  return discover_from_s3()
 
 def download(url,path):
  req=urllib.request.Request(url,headers={"User-Agent":UA})
@@ -267,9 +335,13 @@ def process(disease,year,archive,url,updated,mapping,tmp):
 def timestamp(v):
  if not v: return None
  try:
-  d=datetime.fromisoformat(str(v).replace("Z","+00:00"))
+  try:
+   d=datetime.fromisoformat(str(v).replace("Z","+00:00"))
+  except ValueError:
+   from email.utils import parsedate_to_datetime
+   d=parsedate_to_datetime(str(v))
   return (d if d.tzinfo else d.replace(tzinfo=timezone.utc)).astimezone(timezone.utc).isoformat()
- except ValueError: return None
+ except (TypeError,ValueError,OverflowError): return None
 
 def publish(disease,records,reports,resources):
  try: import psycopg
