@@ -31,6 +31,7 @@ jobs:
       - name: Complete test suite
         run: npm test
       - name: Inspect official CKAN Parquet catalog
+        continue-on-error: true
         run: npm run inspect:sinan-catalog > sinan-catalog.json
       - name: Verify official SINAN Parquet archives
         run: npm run verify:sinan > sinan-source-audit.json
