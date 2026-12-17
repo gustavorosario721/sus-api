@@ -23,7 +23,7 @@
 | UF de residência | `SG_UF` | Código IBGE de UF; não usar UF de notificação. |
 | Município de residência | `ID_MN_RESI` | Código SINAN de seis dígitos; exige crosswalk exato antes de gerar território municipal. |
 
-O dicionário SINAN Online de Dengue descreve `DT_NOTIFIC` como data de preenchimento da ficha, `SEM_NOT` como semana epidemiológica da notificação preenchida a partir dessa data e `NU_ANO` como ano da notificação. O mesmo dicionário distingue `DT_SIN_PRI` (início dos sintomas) e `DT_ENCERRA` (encerramento). O adaptador lê `DT_NOTIFIC`, rejeita datas ausentes/inválidas e exige que seu ano coincida com `NU_ANO`; também exige que `SEM_NOT` tenha formato válido e o mesmo ano. Não recalcula o número da semana a partir da data porque o algoritmo/calendário epidemiológico oficial específico não foi incorporado. `DT_SIN_PRI` e `DT_ENCERRA` não são lidos nem usados como período de referência.
+O dicionário SINAN Online de Dengue descreve `DT_NOTIFIC` como data de preenchimento da ficha, `SEM_NOT` como semana epidemiológica da notificação preenchida a partir dessa data e `NU_ANO` como ano da notificação. O mesmo dicionário distingue `DT_SIN_PRI` (início dos sintomas) e `DT_ENCERRA` (encerramento). O adaptador lê `DT_NOTIFIC`, rejeita datas ausentes/inválidas e valida se a data pertence ao intervalo oficial domingo–sábado codificado em `SEM_NOT`. `NU_ANO` deve coincidir com o ano epidemiológico de `SEM_NOT`, não necessariamente com o ano civil de `DT_NOTIFIC`. A regra oficial e os limites de 2024–2026 estão em `docs/CALENDARIO-EPIDEMIOLOGICO-SINAN.md`. O número da semana é conferido contra a convenção do calendário oficial SINAN; não é presumido quando a data ou o ano/semana estiver ausente. `DT_SIN_PRI` e `DT_ENCERRA` não são lidos nem usados como período de referência.
 
 A implementação não calcula a definição ampla de “caso provável”. Dengue e Chikungunya usam classificações finais 10/11/12 e 13, com `CRITERIO=1/2`; `CRITERIO=3` significa “em investigação” e é rejeitado. Zika usa `CLASSI_FIN=1` como confirmado, conforme a Ficha de Notificação/Conclusão vinculada à página oficial de Zika; o código 2 é descartado.
 
@@ -89,3 +89,12 @@ A função `executeSupabaseSyncPlan` recebe um transporte RPC injetado. Os teste
 - `DT_NOTIFIC` é validada e seu ano é comparado com `NU_ANO`; a semana `SEM_NOT` é validada sintaticamente e pelo ano, mas seu número não é recalculado a partir da data. `DT_SIN_PRI` e `DT_ENCERRA` não são lidas.
 - Os dados agregados não devem ser apresentados como incidência nem como série de casos prováveis.
 - A integração com Supabase continua desativada: nenhuma escrita, credencial ou permissão foi alterada.
+
+
+## Coletor em modo dry-run
+
+O módulo `backend/sinan/dryRunCollector.js` executa a extração dos cinco ZIPs oficiais (ou arquivos sintéticos locais nos testes), leitura Parquet, adaptadores, agregação, validação temporal, supressão, criação do plano de lotes e simulação de begin/append/validate/publish. A simulação usa um ledger em memória para provar replay idempotente; não é armazenamento persistente.
+
+Comando: `npm run dry-run:sinan`.
+
+A saída contém contagens e motivos de rejeição, reconciliação e estado simulado, sem linhas individuais ou PII. O resultado declara `supabaseWritesEnabled=false` e `realRpcInvocations=0`. Nenhuma variável de ambiente ou credencial Supabase é lida. A integração RPC real permanece separada e não é chamada pelo dry-run.
