@@ -58,8 +58,12 @@ export const getGeoStates = () => request('/geo/estados');
 export const getGeoMunicipalities = codes => request(`/geo/municipios?codigos=${encodeURIComponent(codes.join(','))}`);
 export const getGeoStateMunicipalities = uf => request(`/geo/estados/${encodeURIComponent(uf)}/municipios`);
 
+export const getAnnualEpidemiology = (params = {}, options = {}) => {
+  const search = new URLSearchParams(params);
+  return request('/epidemiologia/anual' + (search.size ? '?' + search.toString() : ''), options);
+};
+
 export const getDengueAnnualEpidemiology = (params = {}, options = {}) => {
   const search = new URLSearchParams(params);
   return request('/epidemiologia/dengue' + (search.size ? '?' + search.toString() : ''), options);
 };
-
