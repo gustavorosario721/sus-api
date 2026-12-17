@@ -80,7 +80,7 @@ test('the table page keeps the single-page contract: six notifications with limi
 test('the infographic combines pages, applies the threshold once, and reports full coverage', async () => {
   await withDirectUpstream(async () => {
     const requests = installTransport({ total: 6 });
-    // Four pages are allowed: the fourth returns no rows, which is the only end signal this source gives.
+    // Offset pagination ends when the final page contains fewer rows than the requested limit.
     const result = await fetchResource('dengue', { limit: '2' }, { analyticsPages: 4 });
     assert.deepEqual(result.analytics.byState, [{ name: 'BA', value: 6 }]);
     assert.deepEqual(result.analytics.byYear, [{ name: '2001', value: 6 }]);
@@ -248,7 +248,7 @@ test('the infographic automatically reads every page until the source confirms t
     const result = await fetchResource('dengue', { limit: '2' }, { analyticsPages: 1000 });
     assert.equal(result.scope.rowsRead, 13);
     assert.equal(result.scope.complete, true);
-    assert.deepEqual(requests.map(request => request.offset), [0, 2, 4, 6, 8, 10, 12, 14]);
+    assert.deepEqual(requests.map(request => request.offset), [0, 2, 4, 6, 8, 10, 12]);
   });
 });
 
