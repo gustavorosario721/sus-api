@@ -176,7 +176,19 @@ app.get('/api/indicadores/epidemiologia', async (req, res, next) => {
     delete params.fonte;
     if (requestedSource === 'sinan') {
       const published = await fetchPublishedEpidemiology(resource, params);
-      if (published) return res.json(published);
+      if (published?.records?.length) return res.json(published);
+
+      // Never combine partial Supabase pages with DEMAS. A failed or absent
+      // snapshot causes one complete DEMAS query with an explicit source marker.
+      const demas = await fetchResource(resource, params);
+      return res.json({
+        ...demas,
+        sourceFallback: {
+          requested: 'SINAN',
+          used: 'DEMAS',
+          reason: published?.fallbackReason || 'snapshot_not_published'
+        }
+      });
     }
     res.json(await fetchResource(resource, params));
   } catch (error) { next(error); }
