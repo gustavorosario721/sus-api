@@ -10,7 +10,7 @@ from pathlib import Path
 YEARS=tuple(range(2019,2027))
 UF={"11":"RO","12":"AC","13":"AM","14":"RR","15":"PA","16":"AP","17":"TO","21":"MA","22":"PI","23":"CE","24":"RN","25":"PB","26":"PE","27":"AL","28":"SE","29":"BA","31":"MG","32":"ES","33":"RJ","35":"SP","41":"PR","42":"SC","43":"RS","50":"MS","51":"MT","52":"GO","53":"DF"}
 UF_INV={v:k for k,v in UF.items()}
-FIELDS={"TP_NOT","ID_AGRAVO","DT_NOTIFIC","NU_ANO","SG_UF","ID_MN_RESI","CLASSI_FIN","NDUPLIC_N"}
+FIELDS={"TP_NOT","ID_AGRAVO","DT_NOTIFIC","NU_ANO","SG_UF","ID_MN_RESI","CLASSI_FIN","CRITERIO","NDUPLIC_N"}
 SOURCES={
  "dengue":{"package":"arboviroses-dengue","prefix":"DENGBR","title":"Sinan Online — Dengue","url":"https://dadosabertos.saude.gov.br/dataset/arboviroses-dengue","agravos":{"A90"},"discarded":{"5"},"confirmed":{"10","11","12"}},
  "chikungunya":{"package":"arboviroses-febre-de-chikungunya","prefix":"CHIKBR","title":"Sinan Online — Febre de Chikungunya","url":"https://dadosabertos.saude.gov.br/dataset/arboviroses-febre-de-chikungunya","agravos":{"A920"},"discarded":{"5"},"confirmed":{"13"}},
@@ -49,12 +49,22 @@ def discover():
   if not payload.get("success"): raise RuntimeError("Catálogo oficial indisponível: "+cfg["package"])
   by_year=defaultdict(list)
   for item in payload["result"].get("resources",[]):
-   text=" ".join(str(item.get(k) or "") for k in ("name","description","url","format"))
-   m=re.search(cfg["prefix"]+r"(\d{2})",text,re.I)
-   if not m: continue
-   year=2000+int(m.group(1))
-   fmt=next((f for f in FORMATS if re.search(rf"\b{f}\b|\.{f}(?:\?|$)|\.{f}\.zip",text.lower())),None)
-   if year in YEARS and fmt and str(item.get("url","")).startswith("https://"):
+   resource_url=str(item.get("url") or "")
+   if not resource_url.startswith("https://"): continue
+   filename_path=urllib.parse.urlparse(resource_url).path.lower()
+   name=str(item.get("name") or "")
+   match=re.search(cfg["prefix"]+r"(\d{2})",resource_url,re.I)
+   if match:
+    year=2000+int(match.group(1))
+   else:
+    year_match=re.search(r"\b(20(?:19|20|21|22|23|24|25|26))\b",name)
+    if not year_match: continue
+    year=int(year_match.group(1))
+   raw_format=clean(item.get("format")).lower()
+   fmt=raw_format if raw_format in FORMATS else next(
+    (candidate for candidate in FORMATS if f"/{candidate}/" in filename_path
+     or re.search(rf"\.{candidate}(?:\.zip)?$",filename_path)),None)
+   if year in YEARS and fmt:
     by_year[year].append((FORMATS[fmt],str(item.get("last_modified") or item.get("metadata_modified") or ""),item,fmt))
   result[disease]={}
   for year in YEARS:
@@ -144,7 +154,15 @@ def process_csv(disease,year,path,url,updated,mapping):
   ok=df.NDUPLIC_N.ne("2"); diag["duplicates"]+=int((active & ~ok).sum()); active &= ok
   df=df.loc[active].copy()
   if df.empty: continue
-  c=df.CLASSI_FIN; df["_discarded"]=c.isin(cfg["discarded"]).astype("int64"); df["_confirmed"]=c.isin(cfg["confirmed"]).astype("int64"); df["_probable"]=(1-df["_discarded"]).astype("int64")
+  c=df.CLASSI_FIN; criterion=df.CRITERIO
+  valid_criterion=criterion.isin({"1","2"})
+  df["_discarded"]=c.isin(cfg["discarded"]).astype("int64")
+  df["_confirmed"]=(c.isin(cfg["confirmed"]) & valid_criterion).astype("int64")
+  df["_probable"]=(1-df["_discarded"]).astype("int64")
+  diag["confirmed_classification_without_valid_criterion"]+=int((c.isin(cfg["confirmed"]) & ~valid_criterion).sum())
+  diag["criterion_missing"]+=int(criterion.eq("").sum())
+  diag["criterion_under_investigation"]+=int(criterion.eq("3").sum())
+  diag["criterion_unknown"]+=int((criterion.ne("") & ~criterion.isin({"1","2","3"})).sum())
   diag["classification_missing_included_as_suspected"]+=int(c.eq("").sum())
   diag["other_or_inconclusive_included_as_suspected"]+=int((c.ne("") & ~c.isin(cfg["discarded"]|cfg["confirmed"])).sum())
   df["_uf"]=df.SG_UF.map(uf_code).fillna("")
@@ -177,15 +195,31 @@ def rows_other(path,fmt):
  elif fmt=="json":
   try: import ijson
   except ImportError as e: raise RuntimeError("Instale ijson para JSON: pip install ijson") from e
+  prefix=None; candidate=None; candidate_keys=set()
   with path.open("rb") as f:
-   prefix=next((p+".item" if p else "item" for p,event,_ in ijson.parse(f) if event=="start_array"),None)
-  if not prefix: raise RuntimeError("JSON sem array de registros.")
+   for event_prefix,event,value in ijson.parse(f):
+    if event=="start_map" and (event_prefix=="item" or event_prefix.endswith(".item")):
+     candidate=event_prefix; candidate_keys=set()
+    elif candidate and event=="map_key" and event_prefix.startswith(candidate+"."):
+     key=event_prefix[len(candidate)+1:]
+     if "." not in key: candidate_keys.add(key.upper())
+    elif candidate and event=="end_map" and event_prefix==candidate:
+     if FIELDS<=candidate_keys:
+      prefix=candidate; break
+     candidate=None; candidate_keys=set()
+  if not prefix: raise RuntimeError("JSON não contém array de registros com os campos SINAN obrigatórios.")
   with path.open("rb") as f:
    yield from (item for item in ijson.items(f,prefix) if isinstance(item,dict))
  elif fmt=="xml":
-  for _,element in ET.iterparse(path,events=("end",)):
+  context=ET.iterparse(path,events=("start","end"))
+  _,root=next(context)
+  for event,element in context:
+   if event!="end": continue
    row={child.tag.rsplit("}",1)[-1].upper():child.text or "" for child in list(element)}
-   if FIELDS<=set(row): yield row; element.clear()
+   if FIELDS<=set(row):
+    yield row
+    element.clear()
+    root.clear()
  else: raise RuntimeError("Formato não suportado: "+fmt)
 
 def process_other(disease,year,path,fmt,url,updated,mapping):
@@ -248,7 +282,7 @@ def publish(disease,records,reports,resources):
  resmeta=[{"year":y,"url":r.get("url"),"format":fmt,"updated_at":timestamp(r.get("last_modified") or r.get("metadata_modified"))} for y,(r,fmt) in sorted(resources.items())]
  updated=max((x["updated_at"] for x in resmeta if x["updated_at"]),default=None)
  metadata={"processor":"scripts/sinan-annual/import_annual.py","reference_years":list(YEARS),"aggregation":"annual_notification_year_by_residence","resources":resmeta,"privacy_min_group_size":5,"es_coverage_note":"A partir de 2020, ES utiliza e-SUS Vigilância em Saúde; SINAN pode não conter toda a cobertura estadual.","reports":reports}
- sources=[{"source_key":key,"dataset_key":disease,"publisher":"Ministério da Saúde","dataset_title":cfg["title"],"dataset_url":cfg["url"],"documentation_url":cfg["url"],"case_definition":"Casos prováveis: notificações individuais não duplicadas, exceto classificações descartadas; confirmados conforme classificação final do agravo.","is_active":True}]
+ sources=[{"source_key":key,"dataset_key":disease,"publisher":"Ministério da Saúde","dataset_title":cfg["title"],"dataset_url":cfg["url"],"documentation_url":cfg["url"],"case_definition":"Casos prováveis: todas as notificações individuais não duplicadas, exceto classificações descartadas; confirmados somente quando CLASSI_FIN corresponde ao agravo e CRITERIO é 1 (laboratorial) ou 2 (clínico-epidemiológico).","is_active":True}]
  try:
   with psycopg.connect(dsn,connect_timeout=30) as con:
    with con.cursor() as cur:
