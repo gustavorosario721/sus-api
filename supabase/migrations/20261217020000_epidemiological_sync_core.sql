@@ -586,10 +586,15 @@ declare
   v_published_count bigint;
   v_published_at timestamptz;
 begin
-  select * into v_run from private.epi_sync_runs where sync_id = p_sync_id for update;
+  select * into v_run from private.epi_sync_runs where sync_id = p_sync_id;
   if not found then
     raise exception using errcode = 'P0002', message = 'sincronização não encontrada';
   end if;
+
+  -- Ordem global de bloqueio: advisory por conjunto, depois linha da execução.
+  -- begin_sync usa a mesma ordem para evitar deadlocks entre início/publicação.
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('acolhesus:' || v_run.dataset_key, 0));
+  select * into v_run from private.epi_sync_runs where sync_id = p_sync_id for update;
   select * into v_version from private.epi_dataset_versions where sync_id = p_sync_id for update;
 
   if v_run.status = 'published' then
@@ -603,8 +608,6 @@ begin
   if v_run.status <> 'validated' or v_version.status <> 'validated' then
     raise exception using errcode = '55000', message = 'somente uma versão validada pode ser publicada';
   end if;
-
-  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('acolhesus:' || v_run.dataset_key, 0));
 
   select count(*) into v_published_count
   from private.epi_records
