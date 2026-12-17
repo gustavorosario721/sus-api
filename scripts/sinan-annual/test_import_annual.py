@@ -66,6 +66,16 @@ class AnnualImporterTests(unittest.TestCase):
         self.assertEqual(discovered["zika"][2019][1], "json")
         self.assertEqual(discovered["dengue"][2025][1], "parquet")
 
+    def test_ibge_reference_falls_back_when_official_api_is_blocked(self):
+        mirror_rows = [{"id": 1100015}] * 5000
+        with patch.object(IMPORTER, "get_json", side_effect=[
+            RuntimeError("HTTP Error 403: Forbidden"), mirror_rows
+        ]) as fetch:
+            rows, endpoint = IMPORTER.municipality_reference()
+        self.assertEqual(len(rows), 5000)
+        self.assertIn("espelho público", endpoint)
+        self.assertEqual(fetch.call_count, 2)
+
     def test_csv_aggregation_uses_residence_and_official_case_rules(self):
         rows = (
             [make_row() for _ in range(5)]
