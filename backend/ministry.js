@@ -417,10 +417,10 @@ async function fetchScopedAnalytics({ resource, resourceId, schema, queryParams,
   const scoped = buildScopedAnalytics(resource, resourceId, pageRows, {
     totalRecordsReported: total,
     complete,
-    requestedPages: cappedPages,
+    requestedPages: pagesToRead,
     duplicatePageDetected,
     duplicatePageNumber,
-    interruptionReason: interruptionReason || (!complete && pageRows.length >= cappedPages ? 'page_limit' : null)
+    interruptionReason: interruptionReason || (!complete && pageRows.length >= pagesToRead ? 'page_limit' : null)
   });
   const pageView = sanitizeRawRows(resource, firstRows, total);
   const pageParamsForMeta = new URLSearchParams(queryParams);
