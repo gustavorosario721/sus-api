@@ -434,7 +434,7 @@ async function fetchScopedAnalytics({ resource, resourceId, schema, queryParams,
     analytics: scoped.analytics,
     privacy: scoped.privacy || { aggregated: false, fieldsFiltered: true },
     scope: scoped.scope,
-    sourceStatus: 'online'
+    sourceStatus: scoped.scope.complete ? 'online' : 'partial'
   };
   // Keep partials briefly so repeated visits do not hammer DEMAS. A user-triggered
   // refresh bypasses this entry; complete results retain the normal cache lifetime.
