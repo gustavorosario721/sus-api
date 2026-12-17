@@ -117,17 +117,17 @@ def discover():
     if not resource_url.startswith("https://"): continue
     filename_path=urllib.parse.urlparse(resource_url).path.lower()
     name=str(item.get("name") or "")
-    match=re.search(cfg["prefix"]+r"(\\d{2})",resource_url,re.I)
+    match=re.search(cfg["prefix"]+r"(\d{2})",resource_url,re.I)
     if match:
      year=2000+int(match.group(1))
     else:
-     year_match=re.search(r"\\b(20(?:19|20|21|22|23|24|25|26))\\b",name)
+     year_match=re.search(r"\b(20(?:19|20|21|22|23|24|25|26))\b",name)
      if not year_match: continue
      year=int(year_match.group(1))
     raw_format=clean(item.get("format")).lower()
     fmt=raw_format if raw_format in FORMATS else next(
      (candidate for candidate in FORMATS if f"/{candidate}/" in filename_path
-      or re.search(rf"\\.{candidate}(?:\\.zip)?$",filename_path)),None)
+      or re.search(rf"\.{candidate}(?:\.zip)?$",filename_path)),None)
     if year in YEARS and fmt:
      by_year[year].append((FORMATS[fmt],str(item.get("last_modified") or item.get("metadata_modified") or ""),item,fmt))
    result[disease]={}
