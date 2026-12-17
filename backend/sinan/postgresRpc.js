@@ -61,12 +61,16 @@ export function validateSupavisorConnectionString(connectionString) {
 
 export async function createSupabasePostgresRpc({
   databaseUrl = process.env.ACOLHESUS_DATABASE_URL,
-  ClientClass = Client
+  ClientClass = Client,
+  caCertificate = process.env.ACOLHESUS_DB_CA_CERT
 } = {}) {
   validateSupavisorConnectionString(databaseUrl);
+  if (typeof caCertificate !== 'string' || !caCertificate.includes('-----BEGIN CERTIFICATE-----')) {
+    throw new Error('Certificado raiz do Supabase ausente; configure ACOLHESUS_DB_CA_CERT.');
+  }
   const client = new ClientClass({
     connectionString: databaseUrl,
-    ssl: { rejectUnauthorized: true },
+    ssl: { ca: caCertificate, rejectUnauthorized: true },
     connectionTimeoutMillis: 15000,
     statement_timeout: 120000,
     query_timeout: 120000,
