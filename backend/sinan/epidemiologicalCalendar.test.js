@@ -25,7 +25,7 @@ test('calendário epidemiológico oficial: transições de ano e semanas 52/53',
 test('NU_ANO civil pode diferir do ano epidemiológico de SEM_NOT', () => {
   const result = resolveEpidemiologicalPeriod('2024-12-29', '2024', '202501');
   assert.deepEqual(result, {
-    ok: true, year: '2025', period: '2025-W01', dateValidated: true
+    ok: true, year: '2025', period: '2025-W01', sourceSemNot: '202501', notificationCivilYear: '2024', dateValidated: true
   });
   const nextYear = resolveEpidemiologicalPeriod('2026-01-03', '2026', '202553');
   assert.equal(nextYear.ok, true);
@@ -70,7 +70,7 @@ test('ausência de DT_NOTIFIC só é permitida em fixtures explicitamente marcad
     ok: false, reason: 'notification_date_missing'
   });
   assert.deepEqual(resolveEpidemiologicalPeriod(null, '2026', '202601', { allowMissingDate: true }), {
-    ok: true, year: '2026', period: '2026-W01', dateValidated: false
+    ok: true, year: '2026', period: '2026-W01', sourceSemNot: '202601', notificationCivilYear: '2026', dateValidated: false
   });
 });
 
