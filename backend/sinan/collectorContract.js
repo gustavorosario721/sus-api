@@ -169,7 +169,11 @@ export function createSupabaseSyncPlan(result, options = {}) {
 
 async function invokeRpc(rpc, name, args) {
   const response = await rpc(name, args);
-  if (response?.error) throw new Error('RPC retornou erro.');
+  if (response?.error) {
+    const error = new Error('RPC retornou erro.');
+    error.permanent = response.error.permanent === true;
+    throw error;
+  }
   return response?.data ?? response;
 }
 
@@ -210,10 +214,21 @@ export async function executeSupabaseSyncPlan(plan, rpc) {
           p_error_message: 'Falha controlada durante a sincronização epidemiológica.',
           p_details: { phase }
         });
+      } catch (error) {
+    // Transport/timeouts are retryable: leave the run collecting so the same
+    // idempotency key can resume from PostgreSQL-confirmed batch checkpoints.
+    if (syncId && error?.permanent === true) {
+      try {
+        await invokeRpc(rpc, 'record_sync_failure', {
+          p_sync_id: syncId,
+          p_error_code: 'COLLECTOR_SYNC_FAILED',
+          p_error_message: 'Falha definitiva durante a sincronização epidemiológica.',
+          p_details: { phase }
+        });
       } catch {
         // Never replace the original failure with provider details.
       }
     }
-    throw new Error(`Falha na etapa ${phase}; detalhes internos foram omitidos por segurança.`);
+    throw new Error(`Falha na etapa ${phase}; execução preservada para retomada segura quando recuperável.`);
   }
 }
