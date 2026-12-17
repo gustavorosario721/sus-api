@@ -163,3 +163,13 @@ test('não persiste PII e preserva proveniência do arquivo selecionado', () => 
   assert.equal(result.privacy.piiFieldsPersisted, false);
   assert.equal(result.privacy.minimumGroupSize, 5);
 });
+
+test('bloqueia consolidação se qualquer arquivo não reconciliar as linhas de origem', () => {
+  const valid = makeSnapshot({ key: 'dengue_2025', version: 2025, year: 2025, records: [makeRecord(2025, '29', 12)] });
+  const invalid = {
+    ...valid,
+    resource: { ...valid.resource, key: 'dengue_2026', version: '2026' },
+    result: { ...valid.result, reconciliation: { sourceRowsBalanced: false } }
+  };
+  assert.throws(() => consolidateSinanSnapshots('dengue', [valid, invalid]), /reconciliação de linhas/);
+});
