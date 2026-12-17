@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Activity, AlertCircle, Download, Filter } from 'lucide-react';
 import { getAnnualEpidemiology, getGeoStates } from '../../api.js';
-import { LegacyEpidemiologicalMap } from '../maps/EpidemiologicalMap.jsx';
+import EpidemiologicalMap2D from '../maps/EpidemiologicalMap2D.jsx';
 import { UF_CODE_BY_SIGLA } from '../../geo3d/territories.js';
 import { PageHeading, Loading } from '../../components/ui.jsx';
 import { formatNumber } from '../../lib/data.js';
@@ -136,7 +136,7 @@ export default function AnnualEpidemiologyPage() {
       {error && <div className="error-panel" role="alert"><AlertCircle size={18} /><div><b>Não foi possível consultar os dados anuais</b><p>{error}</p><small>Verifique se a migração e a publicação anual foram concluídas.</small></div></div>}
     </section>
     {loading && <Loading label="Consultando os agregados anuais publicados…" />}
-    <section className="epidemiology-map-card annual-epidemiology-map-card"><div className="map-result-heading"><span>Distribuição territorial · mapa 2D</span><span className="status-pill status-muted">IBGE</span></div><div className="epidemiology-map-scope"><b>Casos prováveis por UF</b><span>O mapa usa os totais agregados da consulta atual. Nenhum endereço individual ou ponto turístico é exibido.</span></div>{geoError && <div className="methodology-warning" role="alert">{geoError}</div>}{geojson && <LegacyEpidemiologicalMap geojson={geojson} totals={mapTotals} maxValue={mapMax} indicatorLabel="casos prováveis" unitLabel="casos prováveis" />}{!geojson && !geoError && <Loading label="Carregando malha territorial do IBGE…" />}{!rows.length && <div className="empty-state"><b>O mapa será preenchido após a consulta</b><span>Selecione doença, ano e abrangência territorial.</span></div>}</section>
+    <section className="epidemiology-map-card annual-epidemiology-map-card"><div className="map-result-heading"><span>Distribuição territorial · mapa 2D</span><span className="status-pill status-muted">IBGE</span></div><div className="epidemiology-map-scope"><b>Casos prováveis por UF</b><span>O mapa usa os totais agregados da consulta atual. Nenhum endereço individual ou ponto turístico é exibido.</span></div>{geoError && <div className="methodology-warning" role="alert">{geoError}</div>}{geojson && <EpidemiologicalMap2D geojson={geojson} totals={mapTotals} maxValue={mapMax} unitLabel="casos prováveis" />}{!geojson && !geoError && <Loading label="Carregando malha territorial do IBGE…" />}{!rows.length && <div className="empty-state"><b>O mapa será preenchido após a consulta</b><span>Selecione doença, ano e abrangência territorial.</span></div>}</section>
     {result && <>
       <div className="infographic-provenance">
         <span>Fonte</span><b>{result.source?.publisher || 'Ministério da Saúde — SINAN'}</b>
