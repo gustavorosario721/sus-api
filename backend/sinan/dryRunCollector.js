@@ -115,10 +115,22 @@ export async function runSinanDryRun(options = {}) {
           sourceRecordCount: adapted.sourceRecordCount,
           acceptedRecordCount: adapted.acceptedRecordCount,
           rejectedRecordCount: adapted.rejectedRecordCount,
+          rejectedByReason: adapted.rejectedByReason,
+          rejectedClassificationValues: adapted.rejectedClassificationValues,
+          rejectedCriterionValues: adapted.rejectedCriterionValues,
+          classificationBreakdown: adapted.classificationBreakdown,
+          criterionBreakdown: adapted.criterionBreakdown,
+          missingFieldCounts: adapted.missingFieldCounts,
+          municipalityResolution: adapted.municipalityResolution,
+          unresolvedMunicipalityRecordCount: adapted.unresolvedMunicipalityRecordCount,
+          stateFallbackRecordCount: adapted.stateFallbackRecordCount,
           referenceYears: adapted.referenceYears,
           publishedGroupCount: adapted.records.length,
           suppressedGroups: adapted.suppressedGroups,
-          suppressedGroupsByYear: adapted.suppressedGroupsByYear
+          suppressedGroupsByYear: adapted.suppressedGroupsByYear,
+          suppressedCasesByTerritoryLevelByYear: adapted.suppressedCasesByTerritoryLevelByYear,
+          aggregateCountsByTerritoryLevel: adapted.aggregateCountsByTerritoryLevel,
+          aggregateCasesByTerritoryLevel: adapted.aggregateCasesByTerritoryLevel
         });
       } catch {
         group.failed.push(resource.key);
@@ -156,6 +168,7 @@ export async function runSinanDryRun(options = {}) {
             acceptedRecordCount: consolidated.acceptedRecordCount,
             rejectedRecordCount: consolidated.rejectedRecordCount,
             referenceYears: consolidated.referenceYears,
+            publishedAggregatesByYear: consolidated.publishedAggregatesByYear,
             reconciliation: consolidated.reconciliation,
             publishedRecordCount: 0,
             batchCount: 0
@@ -178,6 +191,7 @@ export async function runSinanDryRun(options = {}) {
           acceptedRecordCount: consolidated.acceptedRecordCount,
           rejectedRecordCount: consolidated.rejectedRecordCount,
           referenceYears: consolidated.referenceYears,
+          publishedAggregatesByYear: consolidated.publishedAggregatesByYear,
           archiveManifest: consolidated.archiveManifest,
           suppressedGroups: consolidated.suppressedGroups,
           suppressedGroupsByYear: consolidated.suppressedGroupsByYear,
