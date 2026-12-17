@@ -79,6 +79,8 @@ test('consolida anos disjuntos em uma única versão histórica com proveniênci
   assert.equal(plan.beginArgs.p_dataset_key, 'dengue');
   assert.equal(plan.beginArgs.p_source_reference, result.records[0].source_reference);
   assert.equal(plan.aggregateCount, 2);
+  assert.equal(plan.beginArgs.p_metadata.privacy.piiFieldsPersisted, false);
+  assert.equal(plan.beginArgs.p_metadata.privacy.minimumGroupSize, 5);
 });
 
 test('sobreposição escolhe snapshot mais recente por ano e nunca soma snapshots concorrentes', () => {
