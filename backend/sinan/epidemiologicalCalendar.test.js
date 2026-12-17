@@ -28,7 +28,7 @@ test('a semana 53 só é aceita nos anos cujo calendário oficial a contém', ()
     ok: false, reason: 'epidemiological_week_out_of_range'
   });
   assert.deepEqual(resolveEpidemiologicalPeriod('2026-12-27', '2026', '202653'), {
-    ok: false, reason: 'epidemiological_week'
+    ok: false, reason: 'epidemiological_week_out_of_range'
   });
 });
 
@@ -37,7 +37,7 @@ test('rejeita data inválida, ano epidemiológico divergente e semana incompatí
     ok: false, reason: 'notification_date_invalid'
   });
   assert.deepEqual(resolveEpidemiologicalPeriod('2026-01-04', '2025', '202601'), {
-    ok: false, reason: 'epidemiological_week'
+    ok: false, reason: 'epidemiological_week_year_mismatch'
   });
   assert.deepEqual(resolveEpidemiologicalPeriod('2025-12-31', '2026', '202601'), {
     ok: false, reason: 'date_week_mismatch'
@@ -54,7 +54,7 @@ test('aceita Date32[day] do Parquet e datas ISO com dia validado', () => {
 
 test('ausência de DT_NOTIFIC só é permitida em fixtures explicitamente marcadas', () => {
   assert.deepEqual(resolveEpidemiologicalPeriod(null, '2026', '202601'), {
-    ok: false, reason: 'notification_date'
+    ok: false, reason: 'notification_date_missing'
   });
   assert.deepEqual(resolveEpidemiologicalPeriod(null, '2026', '202601', { allowMissingDate: true }), {
     ok: true, year: '2026', period: '2026-W01', dateValidated: false
