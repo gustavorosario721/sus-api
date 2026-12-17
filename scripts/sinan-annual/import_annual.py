@@ -160,16 +160,29 @@ def extract(path,tmp):
   with z.open(info) as src,out.open("wb") as dst: shutil.copyfileobj(src,dst,1024*1024)
  return out,out.suffix.lower().lstrip(".")
 
+def municipality_reference():
+ official="https://servicodados.ibge.gov.br/api/v1/localidades/municipios?orderBy=nome"
+ mirror="https://raw.githubusercontent.com/CaiqueDourado/municipios-e-estados-do-brasil/main/raw/enrichment/ibge_localidades_municipios.json"
+ try:
+  items=get_json(official); endpoint="IBGE API de Localidades"
+ except Exception as official_error:
+  try:
+   items=get_json(mirror); endpoint="espelho público dos dados de Localidades do IBGE (GitHub)"
+  except Exception as mirror_error:
+   raise RuntimeError(f"Não foi possível obter a referência municipal do IBGE (API: {official_error}; espelho: {mirror_error}).") from mirror_error
+ if not isinstance(items,list) or len(items)<5000:
+  raise RuntimeError("Referência municipal do IBGE incompleta.")
+ return items,endpoint
+
 def crosswalk():
- items=get_json("https://servicodados.ibge.gov.br/api/v1/localidades/municipios?orderBy=nome")
+ items,endpoint=municipality_reference()
  candidates=defaultdict(list)
  for item in items:
   code=str(item.get("id",""))
   if re.fullmatch(r"\d{7}",code) and code[:2] in UF: candidates[code[:6]].append((code,code[:2]))
  mapping={k:v[0] for k,v in candidates.items() if len(v)==1}
  if len(mapping)<5000: raise RuntimeError("Cruzamento IBGE incompleto; interrompendo importação.")
- return mapping,{"ibge_municipalities":len(items),"unique_crosswalk_codes":len(mapping),"source":"IBGE API de Localidades"}
-
+ return mapping,{"ibge_municipalities":len(items),"unique_crosswalk_codes":len(mapping),"source":"IBGE Localidades","retrieval_endpoint":endpoint}
 def empty(): return {"notification_count":0,"probable_cases":0,"confirmed_cases":0,"discarded_cases":0}
 
 def finish(disease,year,aggregates,report):
@@ -363,7 +376,7 @@ def publish(disease,records,reports,resources):
  try:
   with psycopg.connect(dsn,connect_timeout=30) as con:
    with con.cursor() as cur:
-    ibge=get_json("https://servicodados.ibge.gov.br/api/v1/localidades/municipios?orderBy=nome")
+    ibge,_=municipality_reference()
     municipalities=[]
     for item in ibge:
      code=str(item.get("id","")); micro=item.get("microrregiao") or {}; meso=micro.get("mesorregiao") or {}; state=meso.get("UF") or {}; state_code=str(state.get("id","")); region=(state.get("regiao") or {}).get("sigla","")
