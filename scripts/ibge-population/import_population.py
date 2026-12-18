@@ -27,7 +27,7 @@ SIDRA_BASE = "https://apisidra.ibge.gov.br/values"
 LEVELS = {
     "country": {"query": "n1", "code_length": 1, "minimum": 1, "maximum": 1},
     "state": {"query": "n3", "code_length": 2, "minimum": 27, "maximum": 27},
-    "municipality": {"query": "n6", "code_length": 7, "minimum": 5500, "maximum": 6000},
+    "municipality": {"query": "n6", "code_length": 7, "minimum": 5570, "maximum": 6000},
 }
 UF_CODES = {
     "11", "12", "13", "14", "15", "16", "17", "21", "22", "23", "24",
@@ -41,7 +41,7 @@ def sidra_url(level: str, years=YEARS) -> str:
     if level not in LEVELS:
         raise ValueError(f"Nível territorial inválido: {level}")
     if not years or any(year not in YEARS for year in years):
-        raise ValueError("Ano sem estimativa disponível na tabela SIDRA 6579.")
+        raise ValueError("A tabela SIDRA 6579 não contém estimativas para um ou mais anos solicitados.")
     periods = ",".join(str(year) for year in years)
     return (
         f"{SIDRA_BASE}/t/{TABLE}/{LEVELS[level]['query']}/all/"
@@ -104,6 +104,8 @@ def parse_sidra_rows(payload, level: str, years=YEARS) -> list[dict]:
         code = code_values[0]
         if level == "state" and code not in UF_CODES:
             raise RuntimeError(f"Código de UF não reconhecido pelo IBGE: {code}.")
+        if level == "municipality" and code[:2] not in UF_CODES:
+            raise RuntimeError(f"Código municipal IBGE com prefixo estadual inválido: {code}.")
         if level == "country" and code != "1":
             raise RuntimeError(f"Código nacional inesperado no SIDRA: {code}.")
 
