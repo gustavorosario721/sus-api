@@ -364,7 +364,7 @@ export default function AnnualEpidemiologyPage() {
           setTrendError(reason.message || 'Não foi possível carregar a evolução histórica.');
         }
       })
-      .finally(() => setTrendLoading(false));
+      .finally(() => { if (!current.signal.aborted) setTrendLoading(false); });
     return () => current.abort();
   }, [analysisMode, result, mapTerritory]);
 
