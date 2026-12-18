@@ -37,6 +37,6 @@
 /* Evolução histórica: SVG próprio para evitar conflito de camadas do renderer de gráficos. */
 .annual-trend-chart{position:relative;isolation:isolate;overflow:visible}
 .annual-trend-chart .annual-trend-plot{position:relative;z-index:1;display:block;overflow:visible}
-.annual-trend-svg{position:relative;z-index:2;display:block;width:100%;height:auto;min-height:220px;overflow:visible}
+.annual-trend-svg{position:relative;z-index:2;display:block;width:100%;height:auto;overflow:visible;aspect-ratio:900/330}
 .annual-trend-svg text{font-family:inherit;user-select:none}
 .annual-trend-svg .annual-trend-series{isolation:isolate}
