@@ -24,4 +24,4 @@ jobs:
         env:
           ACOLHESUS_DATABASE_URL: \${{ secrets.ACOLHESUS_DATABASE_URL }}
           ACOLHESUS_DB_CA_CERT: \${{ secrets.ACOLHESUS_DB_CA_CERT }}
-        run: python scripts/population/import_population.py --publish
+        run: python scripts/ibge-population/import_population.py --publish
