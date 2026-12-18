@@ -103,17 +103,35 @@ export default function AnnualEpidemiologyPage() {
             && Number(row.reference_year) === firstYear && row.territory_level === 'state'
             && row.probable_cases !== null && row.probable_cases !== undefined
             && Number.isFinite(Number(row.probable_cases))).length;
-          // Só busca os municípios quando a fonte não publicou as 27 UFs diretamente.
-          if (publishedStateCount < 27) {
+          const selectedUf = targetTerritory?.level === 'state'
+            ? String(targetTerritory.uf || UF_TABLE.find(item => item.code === String(targetTerritory.code || ''))?.sigla || '').toUpperCase()
+            : '';
+
+          // Ao abrir uma UF, carrega os valores municipais mesmo quando as 27 UFs
+          // já têm totais publicados: o mapa detalhado e sua escala precisam desses dados.
+          // Na visão nacional, mantém o fallback municipal apenas se faltarem UFs.
+          if (selectedUf || publishedStateCount < 27) {
             try {
-              const municipalityResult = await fetchCompleteAnnualPages(getAnnualEpidemiology, {
-                doenca: firstDisease, ano: String(firstYear), nivel: 'municipality',
-                pagina: '1', limite: String(QUERY_PAGE_SIZE)
-              }, { signal: current.signal });
+              const municipalityParams = {
+                doenca: firstDisease,
+                ano: String(firstYear),
+                nivel: 'municipality',
+                pagina: '1',
+                limite: String(QUERY_PAGE_SIZE)
+              };
+              if (selectedUf) municipalityParams.uf = selectedUf;
+              const municipalityResult = await fetchCompleteAnnualPages(
+                getAnnualEpidemiology,
+                municipalityParams,
+                { signal: current.signal }
+              );
               municipalityMapData = municipalityResult.data;
+              municipalityMapUf = selectedUf;
             } catch (mapError) {
               if (mapError.name === 'AbortError') throw mapError;
-              mapDataError = mapError.message || 'Não foi possível carregar os agregados municipais para completar o mapa estadual.';
+              mapDataError = mapError.message || (selectedUf
+                ? 'Não foi possível carregar os agregados municipais de ' + selectedUf + ' para o mapa.'
+                : 'Não foi possível carregar os agregados municipais para completar o mapa estadual.');
             }
           }
         }
@@ -301,7 +319,7 @@ export default function AnnualEpidemiologyPage() {
     {analysisMode === 'comparison' && <AnnualComparisonPanel key="annual-state-comparison" initialFilters={appliedFilters} initialTerritory={null} onMapData={context => setComparisonMapContext(context)} />}
     {loading && <Loading label="Consultando os agregados anuais publicados…" />}
     {hasUnappliedChanges && <div className="methodology-warning" role="status">Os filtros foram alterados, mas os resultados exibidos ainda correspondem à última consulta aplicada. Clique em “Consultar série anual” para atualizar mapa, indicadores, gráficos e tabela.</div>}
-    <section className="epidemiology-map-card annual-epidemiology-map-card"><div className="map-result-heading"><span>Distribuição territorial · mapa 2D</span><span className="status-pill status-muted">IBGE</span></div><div className="epidemiology-map-scope"><b>Mapa do recorte: {DISEASES.find(item => item[0] === mapDisease)?.[1]} · {mapYear}</b><span>{analysisMode === 'comparison' ? 'No comparativo exclusivo entre UFs, o mapa apresenta somente os estados selecionados nas séries.' : 'As cores representam casos prováveis por UF. A escala usa faixas relativas à distribuição dos valores publicados; população não determina a cor. Ausência de dado não significa zero.'}</span></div>{geoError && <div className="methodology-warning" role="alert">{geoError}</div>}{analysisMode === 'comparison' && comparisonMapContext?.error && <div className="methodology-warning" role="status">{comparisonMapContext.error}</div>}{analysisMode === 'query' && mapDataError && <div className="methodology-warning" role="status">{mapDataError} As UFs sem valor publicado ou agregado completo permanecem sem dado.</div>}{geojson && <EpidemiologicalMap2D selectionResetKey={selectionResetKey} selectedTerritory={analysisMode === 'query' ? mapTerritory : null} geojson={mapGeojson} totals={mapData.states} municipalityTotals={mapData.municipalities} maxValue={mapMax} municipalityMaxValue={municipalityMapMax} stateScaleBreaks={stateScaleBreaks} municipalityScaleBreaks={municipalityScaleBreaks} unitLabel="casos prováveis" onTerritorySelect={analysisMode === 'query' ? handleMapTerritorySelect : undefined} />}{!geojson && !geoError && <Loading label="Carregando malha territorial do IBGE…" />}{!mapData.states.size && !mapData.municipalities.size && <div className="empty-state"><b>Sem dados territoriais para este recorte</b><span>Verifique se há agregados publicados para a doença e o ano selecionados.</span></div>}</section>
+    <section className="epidemiology-map-card annual-epidemiology-map-card"><div className="map-result-heading"><span>Distribuição territorial · mapa 2D</span><span className="status-pill status-muted">IBGE</span></div><div className="epidemiology-map-scope"><b>Mapa do recorte: {DISEASES.find(item => item[0] === mapDisease)?.[1]} · {mapYear}</b><span>{analysisMode === 'comparison' ? 'No comparativo exclusivo entre UFs, o mapa apresenta somente os estados selecionados nas séries.' : 'As cores representam casos prováveis por UF. A escala usa faixas relativas à distribuição dos valores publicados; população não determina a cor. Ausência de dado não significa zero.'}</span></div>{geoError && <div className="methodology-warning" role="alert">{geoError}</div>}{analysisMode === 'comparison' && comparisonMapContext?.error && <div className="methodology-warning" role="status">{comparisonMapContext.error}</div>}{analysisMode === 'query' && mapDataError && <div className="methodology-warning" role="status">{mapDataError} As UFs sem valor publicado ou agregado completo permanecem sem dado.</div>}{geojson && <EpidemiologicalMap2D selectionResetKey={selectionResetKey} selectedTerritory={analysisMode === 'query' ? mapTerritory : null} dataLoading={analysisMode === 'query' && loading} geojson={mapGeojson} totals={mapData.states} municipalityTotals={mapData.municipalities} maxValue={mapMax} municipalityMaxValue={municipalityMapMax} stateScaleBreaks={stateScaleBreaks} municipalityScaleBreaks={municipalityScaleBreaks} unitLabel="casos prováveis" onTerritorySelect={analysisMode === 'query' ? handleMapTerritorySelect : undefined} />}{!geojson && !geoError && <Loading label="Carregando malha territorial do IBGE…" />}{!mapData.states.size && !mapData.municipalities.size && <div className="empty-state"><b>Sem dados territoriais para este recorte</b><span>Verifique se há agregados publicados para a doença e o ano selecionados.</span></div>}</section>
     {analysisMode === 'query' && result && <>
       <div className="infographic-provenance">
         <span>Fonte</span><b>{result.source?.publisher || 'Ministério da Saúde — SINAN'}</b>
