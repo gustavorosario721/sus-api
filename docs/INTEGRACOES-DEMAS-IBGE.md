@@ -8,9 +8,19 @@ A lista de recursos públicos é mantida em `backend/resources.js` e enriquecida
 
 ## SINAN anual
 
-`scripts/sinan-annual/import-annual.mjs` consulta os catálogos públicos do Ministério da Saúde para dengue, chikungunya e Zika, de 2019 a 2026. O importador é Node.js puro e lê CSV/ZIP com leitura incremental. Ele valida agravo, ano, data de notificação e duplicidade, identifica UF e residência municipal, agrega por ano e território e suprime grupos pequenos.
+`scripts/sinan-annual/import_annual.py` consulta os conjuntos oficiais de dengue, chikungunya e Zika, de 2019 a 2026. O importador Python valida agravo, ano, data de notificação e duplicidade, cruza códigos municipais com o IBGE, agrega por ano e território e suprime grupos pequenos. O modo padrão é dry-run; a publicação dos agregados exige a opção explícita e usa as funções privadas versionadas do Supabase. Nenhum microdado individual é publicado.
 
-A tabela municipal é cruzada com o endpoint oficial IBGE Localidades. Se o serviço oficial estiver bloqueado, o importador tenta o espelho público configurado no próprio código e valida a cobertura antes de permitir a publicação. O modo padrão `npm run data:sinan` é apenas dry-run. A gravação exige `npm run data:sinan:publish`, conexão do coletor (`ACOLHESUS_DATABASE_URL`) e cliente `psql`; a publicação é encaminhada às funções privadas de sincronização do Supabase. Não é gerado snapshot JSON local como fonte paralela.
+## Estimativas populacionais IBGE
+
+`scripts/ibge-population/import_population.py` consulta a API oficial de Agregados do IBGE/SIDRA, tabela 6579, variável 9324 (População residente estimada), para os níveis N3 (UFs) e N6 (municípios). A referência populacional é 1º de julho de cada ano.
+
+A tabela 6579 possui dados para 2019, 2020, 2021, 2024, 2025 e 2026, mas não para 2022 e 2023. O importador valida a cobertura antes de publicar e mantém os anos ausentes sem denominador: não interpola e não mistura a população censitária de 2022 com a série de estimativas.
+
+- Dry-run: `npm run data:ibge-population`.
+- Testes: `npm run data:ibge-population:test`.
+- Publicação explícita: `npm run data:ibge-population:publish`.
+
+A publicação utiliza a função restrita `private.upsert_territory_population`, disponível somente à role `acolhesus_collector`, e grava exclusivamente `public.territory_population`. A view anual existente calcula a incidência por 100 mil habitantes quando há denominador compatível; quando não há, retorna `null`.
 
 ## Supabase
 
