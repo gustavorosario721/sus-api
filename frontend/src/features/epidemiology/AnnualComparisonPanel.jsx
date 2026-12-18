@@ -146,19 +146,32 @@ export default function AnnualComparisonPanel({ initialFilters = {}, initialTerr
       if (controller.current !== current) return;
       setResults(output);
 
-      // O mapa mantém uma distribuição estadual coerente com a primeira série,
-      // mesmo quando a série comparada representa Brasil ou um município.
-      const first = series[0];
-      const mapConfig = { disease: first.disease, year: first.year, territory: 'country', uf: '' };
-      try {
-        const mapRows = await fetchSeries(mapConfig, current.signal);
-        if (controller.current === current) onMapData?.({ rows: mapRows, disease: mapConfig.disease, year: String(mapConfig.year) });
-      } catch (mapError) {
-        if (mapError.name === 'AbortError') throw mapError;
+      // Em comparações compostas exclusivamente por UFs, o mapa deve focar
+      // somente nos estados efetivamente comparados (incluindo repetição temporal).
+      const stateOnly = series.every(item => item.territory === 'state' && item.uf);
+      if (stateOnly) {
+        const selectedUfs = [...new Set(series.map(item => item.uf.toUpperCase()))];
+        const mapRows = output.flatMap(item => item.detailRows || []);
         if (controller.current === current) onMapData?.({
-          rows: [], disease: mapConfig.disease, year: String(mapConfig.year),
-          error: mapError.message || 'Não foi possível carregar os valores estaduais para o mapa.'
+          rows: mapRows,
+          disease: series[0].disease,
+          year: String(series[0].year),
+          selectedUfs
         });
+      } else {
+        // Brasil ou município mantém a distribuição nacional como contexto.
+        const first = series[0];
+        const mapConfig = { disease: first.disease, year: first.year, territory: 'country', uf: '' };
+        try {
+          const mapRows = await fetchSeries(mapConfig, current.signal);
+          if (controller.current === current) onMapData?.({ rows: mapRows, disease: mapConfig.disease, year: String(mapConfig.year), selectedUfs: null });
+        } catch (mapError) {
+          if (mapError.name === 'AbortError') throw mapError;
+          if (controller.current === current) onMapData?.({
+            rows: [], disease: mapConfig.disease, year: String(mapConfig.year), selectedUfs: null,
+            error: mapError.message || 'Não foi possível carregar os valores estaduais para o mapa.'
+          });
+        }
       }
     } catch (reason) {
       if (reason.name !== 'AbortError' && controller.current === current) {
