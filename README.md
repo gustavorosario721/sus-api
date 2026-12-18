@@ -58,11 +58,11 @@ Publicação explícita dos agregados no Supabase: npm run data:sinan:publish
 
 ### Estimativas populacionais IBGE
 
-Dry-run (consulta e valida os 27 estados e ao menos 5.500 municípios por ano, sem gravar no banco): `npm run data:ibge-population`.
+Dry-run (consulta e valida os 27 estados e os 5.570 municípios por ano, sem gravar no banco): `npm run data:ibge-population`.
 
 Testes e compilação: `npm run data:ibge-population:test` e `npm run data:ibge-population:check`.
 
-Carga explícita em `public.territory_population`: `npm run data:ibge-population:publish`. O comando exige `ACOLHESUS_DATABASE_URL`, a migration `20261218000100_ibge_population_reference.sql` aplicada e `psycopg` (já listado em `scripts/sinan-annual/requirements.txt`). A carga usa a função restrita `private.upsert_territory_population`, em lotes idempotentes; não altera tabelas de casos, não publica microdados e não executa migrations. A view anual existente passa a preencher `population` e `incidence_rate_per_100k` automaticamente após a carga. A tabela 6579 não tem observações para 2022 e 2023, portanto a incidência nesses anos continuará `null` até existir uma fonte oficial compatível.
+Carga explícita em `public.territory_population`: `npm run data:ibge-population:publish`. O comando exige `ACOLHESUS_DATABASE_URL`, a migration `20261218160000_ibge_population_denominators.sql` aplicada e `psycopg` (já listado em `scripts/sinan-annual/requirements.txt`). A carga usa a função restrita `private.upsert_territory_population`, em lotes idempotentes; não altera tabelas de casos, não publica microdados e não executa migrations. A view anual existente passa a preencher `population` e `incidence_rate_per_100k` automaticamente após a carga. A tabela 6579 não tem observações para 2022 e 2023, portanto a incidência nesses anos continuará `null` até existir uma fonte oficial compatível.
 
 A publicação exige ACOLHESUS_DATABASE_URL apontando para a conexão Supabase do coletor autorizado, com acesso às funções versionadas private.begin_sync, private.append_sync_batch, private.validate_sync e private.publish_sync. Opcionalmente, configure ACOLHESUS_DB_CA_CERT. A biblioteca psycopg realiza a conexão; não é necessário instalar o cliente psql. A publicação só é iniciada com --publish.
 
