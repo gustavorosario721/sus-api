@@ -1,0 +1,72 @@
+import { aggregateAnnualRate } from './annualMetricUtils.js';
+
+const DISEASE_LABELS = { dengue: 'Dengue', chikungunya: 'Chikungunya', zika: 'Zika' };
+const STATE_LABELS = {
+  AC:'Acre', AL:'Alagoas', AP:'Amapá', AM:'Amazonas', BA:'Bahia', CE:'Ceará', DF:'Distrito Federal', ES:'Espírito Santo', GO:'Goiás',
+  MA:'Maranhão', MT:'Mato Grosso', MS:'Mato Grosso do Sul', MG:'Minas Gerais', PA:'Pará', PB:'Paraíba', PR:'Paraná', PE:'Pernambuco', PI:'Piauí',
+  RJ:'Rio de Janeiro', RN:'Rio Grande do Norte', RS:'Rio Grande do Sul', RO:'Rondônia', RR:'Roraima', SC:'Santa Catarina', SP:'São Paulo', SE:'Sergipe', TO:'Tocantins'
+};
+const asNumber = value => value === null || value === undefined || value === '' || !Number.isFinite(Number(value)) ? null : Number(value);
+
+export function annualComparisonSeriesLabel(config) {
+  const territory = config.territory === 'country' ? 'Brasil'
+    : config.territory === 'state' ? (STATE_LABELS[config.uf] || config.uf || 'UF não selecionada')
+      : config.municipalityName || (config.uf ? `Municípios de ${config.uf}` : 'Municípios do Brasil');
+  return `${DISEASE_LABELS[config.disease] || config.disease} · ${territory} · ${config.year}`;
+}
+
+export function buildAnnualComparisonParams(config) {
+  const params = {
+    doenca: config.disease,
+    ano: String(config.year),
+    nivel: config.territory === 'municipality' ? 'municipality' : 'state',
+    pagina: '1',
+    limite: '500'
+  };
+  if (config.territory === 'state') params.uf = config.uf;
+  if (config.territory === 'municipality') {
+    if (config.municipalityCode) params.codigo_municipio = config.municipalityCode;
+    else if (config.uf) params.uf = config.uf;
+  }
+  return params;
+}
+
+export function summarizeAnnualComparisonSeries(config, rows = []) {
+  // A resposta de uma requisição deve respeitar doença e ano solicitados;
+  // esta segunda barreira impede misturas caso a API devolva linhas fora do recorte.
+  let selected = rows.filter(row => String(row.disease || '').toLowerCase() === String(config.disease || '').toLowerCase()
+    && String(row.reference_year || '') === String(config.year || ''));
+  if (config.territory === 'state') selected = selected.filter(row => row.territory_level === 'state'
+    && String(row.state_uf || '').toUpperCase() === String(config.uf || '').toUpperCase());
+  if (config.territory === 'municipality' && config.municipalityCode) {
+    selected = selected.filter(row => row.territory_level === 'municipality'
+      && (String(row.territory_code) === config.municipalityCode || String(row.ibge_municipality_code) === config.municipalityCode));
+  }
+  if (config.territory === 'municipality' && !config.municipalityCode && config.uf) {
+    selected = selected.filter(row => row.territory_level === 'municipality'
+      && String(row.state_uf || '').toUpperCase() === String(config.uf || '').toUpperCase());
+  }
+  if (!selected.length) return {
+    ...config, label: annualComparisonSeriesLabel(config), status: 'empty', probable_cases: null,
+    population: null, incidence_rate_per_100k: null, records: 0, missingPopulation: 0
+  };
+
+  const missingCases = selected.filter(row => asNumber(row.probable_cases) === null).length;
+  const missingPopulation = selected.filter(row => asNumber(row.population) === null || asNumber(row.population) <= 0).length;
+  const sumField = field => {
+    const values = selected.map(row => asNumber(row[field]));
+    return values.some(value => value === null) ? null : values.reduce((sum, value) => sum + value, 0);
+  };
+  const rate = aggregateAnnualRate(selected);
+  return {
+    ...config,
+    label: annualComparisonSeriesLabel(config),
+    status: missingCases ? 'partial' : 'ready',
+    probable_cases: missingCases ? null : sumField('probable_cases'),
+    population: missingPopulation ? null : sumField('population'),
+    incidence_rate_per_100k: rate.complete ? rate.value : null,
+    missingCases,
+    missingPopulation,
+    records: selected.length
+  };
+}

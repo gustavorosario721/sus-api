@@ -12,6 +12,7 @@ import {
 } from './territorySearch.js';
 import { aggregateRegionTotals, municipalityValue } from './territoryScope.js';
 import { formatNumber } from '../../lib/data.js';
+import { quantileLabelRanges } from './mapScale.js';
 
 const noValue = value => value === null || value === undefined || value === '' || !Number.isFinite(Number(value));
 const REGIONS = ['Norte', 'Nordeste', 'Centro-Oeste', 'Sudeste', 'Sul'];
@@ -31,12 +32,13 @@ const territoryName = feature => {
 };
 const asFeatureCollection = features => ({ type: 'FeatureCollection', features: features || [] });
 
-function colorForValue(value, maxValue) {
+function colorForValue(value, breaks) {
   if (noValue(value)) return '#dce7ed';
-  const ratio = Math.max(0, Math.min(1, Number(value) / Math.max(1, maxValue)));
-  if (ratio < 0.2) return '#d5edf0';
-  if (ratio < 0.45) return '#9bd4dc';
-  if (ratio < 0.7) return '#56adbd';
+  const [low = 0, middle = 0, upper = 0] = breaks || [];
+  const numeric = Number(value);
+  if (numeric <= low) return '#d5edf0';
+  if (numeric <= middle) return '#9bd4dc';
+  if (numeric <= upper) return '#56adbd';
   return '#12677f';
 }
 
@@ -104,7 +106,8 @@ function MapFocusControls({ selectedFeature, countryFeatures, level }) {
 
 export default function EpidemiologicalMap2D({
   geojson, totals = new Map(), municipalityTotals = new Map(), maxValue = 1,
-  municipalityMaxValue = maxValue, unitLabel = 'registros', onTerritorySelect, selectionResetKey = 0
+  municipalityMaxValue = maxValue, stateScaleBreaks = [0, 0, 0, 0], municipalityScaleBreaks = stateScaleBreaks,
+  unitLabel = 'registros', onTerritorySelect, selectionResetKey = 0, selectedTerritory = null
 }) {
   const [selectedRegion, setSelectedRegion] = useState('');
   const [selectedState, setSelectedState] = useState('');
@@ -161,6 +164,60 @@ export default function EpidemiologicalMap2D({
     setLoadingMunicipalities(false);
     setError('');
   }, [selectionResetKey]);
+
+  // A seleção territorial do componente pai é a referência compartilhada da tela.
+  // O estado local abaixo existe apenas para controlar busca, foco e geometria do mapa.
+  useEffect(() => {
+    if (!selectedTerritory) {
+      setSelectedRegion('');
+      setSelectedState('');
+      setSelectedMunicipality(null);
+      setMunicipalities(null);
+      setLoadingMunicipalities(false);
+      setSearch('');
+      return;
+    }
+    if (selectedTerritory.level === 'region') {
+      setSelectedRegion(selectedTerritory.code || selectedTerritory.name || '');
+      setSelectedState('');
+      setSelectedMunicipality(null);
+      setLoadingMunicipalities(false);
+      setSearch(selectedTerritory.name || '');
+      return;
+    }
+    const stateInfo = selectedTerritory.uf
+      ? UF_TABLE.find(item => item.sigla === String(selectedTerritory.uf).toUpperCase())
+      : UF_TABLE.find(item => item.code === String(selectedTerritory.code || ''));
+    if (!stateInfo) return;
+    setSelectedState(stateInfo.code);
+    setSelectedRegion(regionForUf(stateInfo.sigla));
+    if (selectedTerritory.level === 'municipality') {
+      setSelectedMunicipality(current => current?.code === String(selectedTerritory.code)
+        ? current
+        : { code: String(selectedTerritory.code), name: selectedTerritory.name || '', uf: stateInfo.sigla, region: regionForUf(stateInfo.sigla) });
+      setSearch(selectedTerritory.name || '');
+    } else {
+      setSelectedMunicipality(null);
+      setSearch(selectedTerritory.name || stateInfo.nome);
+    }
+    if (selectedState !== stateInfo.code) {
+      const cached = municipalityCache.current.get(stateInfo.code);
+      if (cached) setMunicipalities(cached);
+      else {
+        const sequence = ++requestId.current;
+        setLoadingMunicipalities(true);
+        getGeoStateMunicipalities(stateInfo.code).then(collection => {
+          if (sequence !== requestId.current) return;
+          municipalityCache.current.set(stateInfo.code, collection);
+          setMunicipalities(collection);
+        }).catch(reason => {
+          if (sequence === requestId.current) setError(reason.message || 'Não foi possível carregar os municípios do IBGE.');
+        }).finally(() => {
+          if (sequence === requestId.current) setLoadingMunicipalities(false);
+        });
+      }
+    }
+  }, [selectedTerritory, selectedState]);
 
   const loadState = useCallback(async (stateCode, stateName = '') => {
     const sequence = ++requestId.current;
@@ -434,7 +491,6 @@ export default function EpidemiologicalMap2D({
     : selectedState
       ? totals.get(selectedState)
       : selectedRegion ? regionAggregation?.total : null;
-  const scaleMax = selectedState ? municipalityMaxValue : maxValue;
 
   latestMapState.current = {
     selectedState,
@@ -445,6 +501,8 @@ export default function EpidemiologicalMap2D({
     municipalityTotals,
     maxValue,
     municipalityMaxValue,
+    stateScaleBreaks,
+    municipalityScaleBreaks,
     unitLabel,
     loadState,
     onTerritorySelect
@@ -468,7 +526,7 @@ export default function EpidemiologicalMap2D({
         color: selected ? '#082e45' : '#ffffff',
         weight: selected ? 3 : (isMunicipality ? 0.85 : 1.7),
         opacity: 1,
-        fillColor: colorForValue(value, state.selectedState ? state.municipalityMaxValue : state.maxValue),
+        fillColor: colorForValue(value, state.selectedState ? state.municipalityScaleBreaks : state.stateScaleBreaks),
         fillOpacity: noValue(value) ? 0.82 : 0.94,
         dashArray: noValue(value) ? '3 2' : undefined
       };
@@ -685,7 +743,7 @@ export default function EpidemiologicalMap2D({
               color: isSelected ? '#082e45' : '#ffffff',
               weight: isSelected ? 3 : (isMunicipality ? 0.85 : 1.7),
               opacity: 1,
-              fillColor: colorForValue(value, selectedState ? municipalityMaxValue : maxValue),
+              fillColor: colorForValue(value, selectedState ? municipalityScaleBreaks : stateScaleBreaks),
               fillOpacity: noValue(value) ? 0.82 : 0.94,
               dashArray: noValue(value) ? '3 2' : undefined
             };
@@ -700,13 +758,10 @@ export default function EpidemiologicalMap2D({
     </div>
 
     <div className="epidemiological-map-legend" aria-label="Legenda do indicador">
-      <div className="epidemiological-map-legend-title"><strong>Intensidade do indicador</strong><small>Escala relativa ao maior valor do recorte</small></div>
+      <div className="epidemiological-map-legend-title"><strong>Casos prováveis por território</strong><small>Faixas por quantis: cada cor representa uma faixa da distribuição de valores publicados.</small></div>
       <span><i className="is-no-data" /> Sem dado divulgado</span>
-      <span><i className="is-low" /> 0–20% · até {formatNumber(scaleMax * 0.2)}</span>
-      <span><i className="is-mid" /> 20–45% · até {formatNumber(scaleMax * 0.45)}</span>
-      <span><i className="is-upper-mid" /> 45–70% · até {formatNumber(scaleMax * 0.7)}</span>
-      <span><i className="is-high" /> 70–100% · até {formatNumber(scaleMax)}</span>
-      <small>Valores em {unitLabel}. Territórios sem dado permanecem neutros e não representam zero.</small>
+      {quantileLabelRanges(selectedState ? municipalityScaleBreaks : stateScaleBreaks, formatNumber).map((label, index) => <span key={`${index}-${label}`}><i className={['is-low','is-mid','is-upper-mid','is-high'][index]} /> {label}</span>)}
+      <small>Valores em {unitLabel}. {selectedState ? `${municipalityTotals.size} municípios com valor publicado.` : `${totals.size} de 27 UFs com valor publicado.`} Territórios sem dado permanecem neutros e não representam zero.</small>
     </div>
 
     {(selectedMunicipality || selectedState || selectedRegion) && <aside className="epidemiological-territory-detail" aria-live="polite">
