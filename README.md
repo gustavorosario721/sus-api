@@ -27,7 +27,7 @@ Plataforma acadêmica de inteligência epidemiológica e exploração de dados p
 - Favoritos, filtros, histórico de pesquisa, visualizações do mapa e preferência de tema sincronizada são guardados nas tabelas Supabase com RLS por usuário.
 - O importador anual é executado em **Python**. Suas dependências ficam isoladas em scripts/sinan-annual/requirements.txt. Por padrão ele executa apenas dry-run. A gravação no Supabase exige o comando explícito npm run data:sinan:publish e a credencial do coletor.
 - A importação processa CSVs oficiais de dengue, chikungunya e Zika (2019–2026), cruza códigos municipais com o IBGE e conserva apenas agregados territoriais. Grupos municipais com menos de cinco notificações são suprimidos. O importador não grava microdados.
-- A incidência anual é calculada na view `public.epidemiological_annual` a partir da população oficial carregada em `public.territory_population`. A fonte populacional é o IBGE/SIDRA (tabela 6579, variável 9324), com estimativas anuais de 1º de julho para municípios e UFs. Se faltar denominador compatível, população e incidência permanecem `null`, nunca zero. O ano epidemiológico de 2026 é parcial.
+- A incidência anual é calculada na view `public.epidemiological_annual` a partir da população oficial carregada em `public.territory_population`. A fonte é o IBGE/SIDRA (tabela 6579, variável 9324), com estimativas de 1º de julho. A série tem dados em 2019, 2020, 2021, 2024, 2025 e 2026; a tabela não possui estimativas para 2022 e 2023. Esses anos permanecem sem denominador, sem interpolação ou mistura com a contagem do Censo. Se faltar denominador compatível, população e incidência permanecem `null`, nunca zero. O ano epidemiológico de 2026 é parcial.
 - Não são exibidos pontos de pacientes. Camadas de calor usam apenas coordenadas efetivamente publicadas de estabelecimentos e não representam incidência de doenças.
 
 ## Preparar e executar
@@ -58,11 +58,11 @@ Publicação explícita dos agregados no Supabase: npm run data:sinan:publish
 
 ### Estimativas populacionais IBGE
 
-Dry-run (consulta e valida os 27 estados e os municípios, sem gravar no banco): `npm run data:ibge-population`.
+Dry-run (consulta e valida os 27 estados e ao menos 5.500 municípios por ano, sem gravar no banco): `npm run data:ibge-population`.
 
 Testes e compilação: `npm run data:ibge-population:test` e `npm run data:ibge-population:check`.
 
-Carga explícita em `public.territory_population`: `npm run data:ibge-population:publish`. O comando exige `ACOLHESUS_DATABASE_URL` e `psycopg` (já listado em `scripts/sinan-annual/requirements.txt`). A carga faz upsert somente dos denominadores populacionais de 2019 a 2026; não altera tabelas de casos, não publica microdados e não executa migrations. A view anual existente passa a preencher `population` e `incidence_rate_per_100k` automaticamente após a carga.
+Carga explícita em `public.territory_population`: `npm run data:ibge-population:publish`. O comando exige `ACOLHESUS_DATABASE_URL`, a migration `20261218000100_ibge_population_reference.sql` aplicada e `psycopg` (já listado em `scripts/sinan-annual/requirements.txt`). A carga usa a função restrita `private.upsert_territory_population`, em lotes idempotentes; não altera tabelas de casos, não publica microdados e não executa migrations. A view anual existente passa a preencher `population` e `incidence_rate_per_100k` automaticamente após a carga. A tabela 6579 não tem observações para 2022 e 2023, portanto a incidência nesses anos continuará `null` até existir uma fonte oficial compatível.
 
 A publicação exige ACOLHESUS_DATABASE_URL apontando para a conexão Supabase do coletor autorizado, com acesso às funções versionadas private.begin_sync, private.append_sync_batch, private.validate_sync e private.publish_sync. Opcionalmente, configure ACOLHESUS_DB_CA_CERT. A biblioteca psycopg realiza a conexão; não é necessário instalar o cliente psql. A publicação só é iniciada com --publish.
 
