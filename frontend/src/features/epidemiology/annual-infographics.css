@@ -20,12 +20,6 @@
 .annual-infographic-notes{display:grid;grid-template-columns:auto 1fr;gap:12px;margin-top:13px;padding:12px 14px;border-left:3px solid var(--blue);border-radius:8px;background:var(--soft-blue);font-size:11px;line-height:1.55}
 .annual-infographic-notes b{color:var(--text)}
 .annual-infographic-notes span{color:var(--muted)}
-.annual-chart-limitations{margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}
-.annual-chart-limitations h3{margin:0 0 10px;font-size:13px;color:var(--text)}
-.annual-chart-limitations>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.annual-chart-limitations article{display:grid;gap:4px;padding:10px 12px;border:1px dashed var(--line);border-radius:10px}
-.annual-chart-limitations b{font-size:11px;color:var(--text)}
-.annual-chart-limitations span{font-size:10px;line-height:1.45;color:var(--muted)}
 .annual-infographic-partial-note{margin:12px 0 0;color:var(--muted);font-size:11px}
 .annual-custom-chart{max-width:900px;margin:0 auto;padding:10px}
 .annual-custom-chart svg{display:block;width:100%;height:auto;max-height:210px;overflow:visible}
@@ -55,7 +49,7 @@
 .annual-infographic-chart .recharts-default-tooltip{border:1px solid var(--line)!important;border-radius:10px!important;background:var(--surface)!important;box-shadow:var(--shadow)!important}
 :root[data-theme="dark"] .annual-heatmap-table td span{color:#eff9fc}
 @media(max-width:900px){.annual-infographic-controls{grid-template-columns:repeat(2,minmax(0,1fr))}.annual-infographic-header{display:block}.annual-infographic-count{display:inline-block;margin-top:10px}}
-@media(max-width:600px){.annual-infographic-suite{padding:15px;border-radius:16px}.annual-infographic-controls{grid-template-columns:1fr}.annual-infographic-chart-heading{display:block}.annual-infographic-chart-heading>span:last-child{display:block;margin-top:7px}.annual-chart-limitations>div{grid-template-columns:1fr}.annual-infographic-notes{grid-template-columns:1fr;gap:3px}.annual-dotplot>div{grid-template-columns:minmax(88px,1fr) minmax(60px,1.2fr) auto 24px;gap:6px}.annual-dotplot{font-size:10px}.annual-infographic-chart{padding:10px 4px}}
+@media(max-width:600px){.annual-infographic-suite{padding:15px;border-radius:16px}.annual-infographic-controls{grid-template-columns:1fr}.annual-infographic-chart-heading{display:block}.annual-infographic-chart-heading>span:last-child{display:block;margin-top:7px}.annual-infographic-notes{grid-template-columns:1fr;gap:3px}.annual-dotplot>div{grid-template-columns:minmax(88px,1fr) minmax(60px,1.2fr) auto 24px;gap:6px}.annual-dotplot{font-size:10px}.annual-infographic-chart{padding:10px 4px}}
 
 .annual-infographic-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:16px 0 18px}
 .annual-infographic-kpis article{display:grid;gap:6px;min-width:0;padding:13px 14px;border:1px solid var(--line);border-radius:13px;background:var(--surface)}
