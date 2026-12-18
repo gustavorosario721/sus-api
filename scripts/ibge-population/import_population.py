@@ -180,7 +180,10 @@ def parse_sidra_rows(payload, level: str, years=YEARS, missing_rows=None) -> lis
 def fetch_population(years=YEARS, fetcher=get_json):
     rows = []
     provenance = {}
-    for level in LEVELS:
+    # A tabela de destino aceita apenas níveis state e municipality.
+    # A estimativa nacional não é necessária para as taxas epidemiológicas
+    # e não pertence ao contrato de public.territory_population.
+    for level in ("state", "municipality"):
         url = aggregates_v3_url(level, years)
         payload = fetcher(url)
         missing_rows = []
