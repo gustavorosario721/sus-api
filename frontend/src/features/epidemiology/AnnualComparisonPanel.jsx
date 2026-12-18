@@ -205,6 +205,16 @@ export default function AnnualComparisonPanel({ initialFilters = {}, initialTerr
       });
       if (controller.current !== current) return;
       setResults(output);
+      const comparisonRows = output.flatMap((item, index) =>
+        (item.detailRows || []).map(row => ({
+          ...row,
+          comparison_series_index: index + 1,
+          comparison_series_label: item.label,
+          comparison_disease: series[index].disease,
+          comparison_year: String(series[index].year),
+          comparison_territory: series[index].territory
+        }))
+      );
 
       // Em comparações compostas exclusivamente por UFs, o mapa deve focar
       // somente nos estados efetivamente comparados (incluindo repetição temporal).
@@ -234,6 +244,7 @@ export default function AnnualComparisonPanel({ initialFilters = {}, initialTerr
           disease: series[0].disease,
           year: String(series[0].year),
           selectedUfs,
+          comparisonRows,
           seriesConfigs
         });
       } else if (series.every(item => item.territory !== 'country')) {
@@ -276,6 +287,7 @@ export default function AnnualComparisonPanel({ initialFilters = {}, initialTerr
           year: String(first.year),
           selectedUfs,
           selectedMunicipalities,
+          comparisonRows,
           seriesConfigs: [...firstSeriesByUf.values()]
         });
       } else {
@@ -284,11 +296,11 @@ export default function AnnualComparisonPanel({ initialFilters = {}, initialTerr
         const mapConfig = { disease: first.disease, year: first.year, territory: 'country', uf: '' };
         try {
           const mapRows = await fetchSeries(mapConfig, current.signal);
-          if (controller.current === current) onMapData?.({ rows: mapRows, disease: mapConfig.disease, year: String(mapConfig.year), selectedUfs: null });
+          if (controller.current === current) onMapData?.({ rows: mapRows, disease: mapConfig.disease, year: String(mapConfig.year), selectedUfs: null, comparisonRows });
         } catch (mapError) {
           if (mapError.name === 'AbortError') throw mapError;
           if (controller.current === current) onMapData?.({
-            rows: [], disease: mapConfig.disease, year: String(mapConfig.year), selectedUfs: null,
+            rows: [], disease: mapConfig.disease, year: String(mapConfig.year), selectedUfs: null, comparisonRows,
             error: mapError.message || 'Não foi possível carregar os valores estaduais para o mapa.'
           });
         }
