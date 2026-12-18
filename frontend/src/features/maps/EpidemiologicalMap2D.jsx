@@ -18,7 +18,9 @@ const noValue = value => value === null || value === undefined || value === '' |
 const REGIONS = ['Norte', 'Nordeste', 'Centro-Oeste', 'Sudeste', 'Sul'];
 const isGeoSearchTerm = value => {
   const term = String(value || '').trim();
-  return /^\d{6,7}$/.test(term) || term.length >= 3;
+  return /^\d{6,7}$/.test(term)
+    || term.length >= 3
+    || UF_TABLE.some(state => state.sigla === term.toUpperCase());
 };
 
 const stateForMunicipality = code => UF_TABLE.find(item => item.code === String(code || '').slice(0, 2));
