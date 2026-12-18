@@ -18,7 +18,11 @@
     "data:sinan": "python scripts/sinan-annual/import_annual.py",
     "data:sinan:publish": "python scripts/sinan-annual/import_annual.py --publish",
     "data:sinan:test": "python scripts/sinan-annual/test_import_annual.py -v",
-    "data:sinan:check": "python -m py_compile scripts/sinan-annual/import_annual.py"
+    "data:sinan:check": "python -m py_compile scripts/sinan-annual/import_annual.py",
+    "data:ibge-population": "python scripts/ibge-population/import_population.py",
+    "data:ibge-population:publish": "python scripts/ibge-population/import_population.py --publish",
+    "data:ibge-population:test": "python scripts/ibge-population/test_import_population.py -v",
+    "data:ibge-population:check": "python -m py_compile scripts/ibge-population/import_population.py"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.119.2",
