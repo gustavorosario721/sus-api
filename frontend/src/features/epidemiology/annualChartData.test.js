@@ -45,3 +45,21 @@ test('caso publicado igual a zero continua sendo um valor válido no ranking', (
   assert.equal(model.ranked.length, 1);
   assert.equal(model.ranked[0].value, 0);
 });
+
+test('ranking municipal identifica o município com a sigla da UF pelo código IBGE', () => {
+  const municipalRow = {
+    disease: 'dengue', reference_year: 2025, territory_level: 'municipality',
+    territory_code: '2927408', municipality_name: 'Salvador', probable_cases: 120, population: 2500000
+  };
+  const model = buildAnnualChartModel([municipalRow]);
+  assert.equal(model.ranked[0].name, 'Salvador · BA');
+});
+
+test('ranking municipal prioriza a UF publicada quando disponível', () => {
+  const municipalRow = {
+    disease: 'dengue', reference_year: 2025, territory_level: 'municipality',
+    territory_code: '2927408', municipality_name: 'Salvador', state_uf: 'BA', probable_cases: 120
+  };
+  const model = buildAnnualChartModel([municipalRow]);
+  assert.equal(model.ranked[0].name, 'Salvador · BA');
+});
