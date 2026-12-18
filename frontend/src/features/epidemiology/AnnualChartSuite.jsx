@@ -7,6 +7,7 @@ import { ChartNoAxesCombined, Info } from 'lucide-react';
 import { formatNumber } from '../../lib/data.js';
 import { INCIDENCE_METRIC } from './annualMetricUtils.js';
 import { buildAnnualChartModel } from './annualChartData.js';
+import AnnualTrendChart from './AnnualTrendChart.jsx';
 import './annual-charts.css';
 
 const DISEASES = {
@@ -33,7 +34,7 @@ function EmptyChart({ children }) {
   return <div className="annual-chart-empty"><Info size={18} /><span>{children}</span></div>;
 }
 
-export default function AnnualChartSuite({ rows = [], filters = {}, sourceLabel = 'Ministério da Saúde — SINAN', scopeLabel = 'Território consultado' }) {
+export default function AnnualChartSuite({ rows = [], filters = {}, sourceLabel = 'Ministério da Saúde — SINAN', scopeLabel = 'Território consultado', trendSeries = [], trendLoading = false, trendError = '' }) {
   const [metric, setMetric] = useState('probable_cases');
   const selectedMetric = METRICS.find(item => item.key === metric) || METRICS[0];
   const metricLabel = selectedMetric.label;
@@ -54,6 +55,8 @@ export default function AnnualChartSuite({ rows = [], filters = {}, sourceLabel 
     </header>
     <div className="annual-chart-context"><b>{context}</b><span>Indicador: {metricLabel.toLowerCase()} · Unidade: {unit}. Dados ausentes permanecem sem valor e não são convertidos em zero.</span></div>
     {!hasRows ? <EmptyChart>Não há registros disponíveis para construir gráficos neste recorte.</EmptyChart> : !hasAnyValue ? <EmptyChart>Os registros foram carregados, mas não há valores publicados para o indicador principal.</EmptyChart> : <div className="annual-chart-grid">
+      <AnnualTrendChart series={trendSeries} loading={trendLoading} error={trendError} />
+
       {combinations.length === 1 && <ChartCard title={metric === INCIDENCE_METRIC ? "Territórios com maior incidência" : "Territórios com mais casos prováveis"} subtitle={`${seriesWithLabels[0]?.label || ''} · ${scopeLabel}. Exibidos até 15 territórios com valor publicado.`}>
         <div className="annual-chart-plot annual-chart-ranking">
           {ranked.slice(0, 15).map((item, index) => {
