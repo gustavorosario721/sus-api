@@ -40,3 +40,10 @@
 .annual-trend-svg{position:relative;z-index:2;display:block;width:100%;height:auto;overflow:visible;aspect-ratio:900/330}
 .annual-trend-svg text{font-family:inherit;user-select:none}
 .annual-trend-svg .annual-trend-series{isolation:isolate}
+
+
+/* Gráficos multi-ano da consulta: SVG responsivo sem dependência de Recharts. */
+.annual-svg-chart-wrap{min-width:0;overflow:hidden}
+.annual-svg-chart{display:block;width:100%;height:auto;overflow:visible;aspect-ratio:900/330}
+.annual-svg-chart text{font-family:inherit;user-select:none}
+.annual-svg-chart path,.annual-svg-chart line,.annual-svg-chart rect,.annual-svg-chart circle{vector-effect:non-scaling-stroke}
