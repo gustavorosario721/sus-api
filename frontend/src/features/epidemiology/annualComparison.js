@@ -11,7 +11,7 @@ const asNumber = value => value === null || value === undefined || value === '' 
 export function annualComparisonSeriesLabel(config) {
   const territory = config.territory === 'country' ? 'Brasil'
     : config.territory === 'state' ? (STATE_LABELS[config.uf] || config.uf || 'UF não selecionada')
-      : config.municipalityName || (config.uf ? `Municípios de ${config.uf}` : 'Municípios do Brasil');
+      : config.municipalityName || (config.uf ? `Municípios de ${config.uf}` : 'Município não selecionado');
   return `${DISEASE_LABELS[config.disease] || config.disease} · ${territory} · ${config.year}`;
 }
 
@@ -28,27 +28,31 @@ export function buildAnnualComparisonParams(config) {
     if (config.municipalityCode) params.codigo_municipio = config.municipalityCode;
     else if (config.uf) params.uf = config.uf;
   }
+  // Brasil é agregado a partir das 27 UFs; não existe nível country na tabela.
   return params;
 }
 
 export function summarizeAnnualComparisonSeries(config, rows = []) {
-  // A resposta de uma requisição deve respeitar doença e ano solicitados;
-  // esta segunda barreira impede misturas caso a API devolva linhas fora do recorte.
   let selected = rows.filter(row => String(row.disease || '').toLowerCase() === String(config.disease || '').toLowerCase()
     && String(row.reference_year || '') === String(config.year || ''));
-  if (config.territory === 'state') selected = selected.filter(row => row.territory_level === 'state'
-    && String(row.state_uf || '').toUpperCase() === String(config.uf || '').toUpperCase());
-  if (config.territory === 'municipality' && config.municipalityCode) {
+
+  if (config.territory === 'country') {
+    selected = selected.filter(row => row.territory_level === 'state');
+  } else if (config.territory === 'state') {
+    selected = selected.filter(row => row.territory_level === 'state'
+      && String(row.state_uf || '').toUpperCase() === String(config.uf || '').toUpperCase());
+  } else if (config.territory === 'municipality' && config.municipalityCode) {
     selected = selected.filter(row => row.territory_level === 'municipality'
-      && (String(row.territory_code) === config.municipalityCode || String(row.ibge_municipality_code) === config.municipalityCode));
-  }
-  if (config.territory === 'municipality' && !config.municipalityCode && config.uf) {
+      && (String(row.territory_code) === String(config.municipalityCode)
+        || String(row.ibge_municipality_code) === String(config.municipalityCode)));
+  } else if (config.territory === 'municipality' && config.uf) {
     selected = selected.filter(row => row.territory_level === 'municipality'
       && String(row.state_uf || '').toUpperCase() === String(config.uf || '').toUpperCase());
   }
+
   if (!selected.length) return {
     ...config, label: annualComparisonSeriesLabel(config), status: 'empty', probable_cases: null,
-    population: null, incidence_rate_per_100k: null, records: 0, missingPopulation: 0
+    population: null, incidence_rate_per_100k: null, records: 0, missingPopulation: 0, missingCases: 0
   };
 
   const missingCases = selected.filter(row => asNumber(row.probable_cases) === null).length;
