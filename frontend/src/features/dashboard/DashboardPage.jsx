@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import { Database, RefreshCw, ShieldCheck, CalendarDays, ArrowRight } from 'lucide-react';
 import { getHealth } from '../../api.js';
 import { StatusPill, PageHeading } from '../../components/ui.jsx';
-import { useAssistantPageContext } from '../assistant/AssistantContext.jsx';
 import AnnualEpidemiologyPage from '../epidemiology/AnnualEpidemiologyPage.jsx';
 
 export function DashboardPage() {
@@ -17,7 +16,6 @@ export function DashboardPage() {
     getHealth().then(value => { if (active) setHealth(value); }).catch(() => { if (active) setHealth({ status: 'error' }); });
     return () => { active = false; };
   }, []);
-  useAssistantPageContext({ page: 'Visão geral', resourceLabel: 'Epidemiologia anual', sourceLabel: 'Ministério da Saúde — SINAN', referencePeriod: '2019–2026', hasResult: false, filters: [] });
   return <>
     <PageHeading eyebrow="VISÃO GERAL · BRASIL" title="Inteligência pública em saúde" description="Explore a evolução epidemiológica de Dengue, Chikungunya e Zika e sua distribuição territorial no Brasil." right={<div className="heading-date"><CalendarDays size={15} /> {new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date())}</div>} />
     <section className="hero-panel dashboard-hero" aria-labelledby="dashboard-hero-title">
