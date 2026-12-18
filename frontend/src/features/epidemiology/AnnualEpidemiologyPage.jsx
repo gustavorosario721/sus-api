@@ -53,6 +53,7 @@ export default function AnnualEpidemiologyPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const controller = useRef(null);
+  const comparisonMapRequest = useRef(null);
   const [geojson, setGeojson] = useState(null);
   const [geoError, setGeoError] = useState('');
   const [mapDataError, setMapDataError] = useState('');
@@ -194,7 +195,88 @@ export default function AnnualEpidemiologyPage() {
     }
   }, [filters, result, result?.municipalityMapUf, run]);
 
-  useEffect(() => () => controller.current?.abort(), []);
+  const handleComparisonMapTerritorySelect = useCallback(async territory => {
+    if (!territory || !['state', 'municipality'].includes(territory.level)) {
+      comparisonMapRequest.current?.abort();
+      comparisonMapRequest.current = null;
+      setComparisonMapContext(current => current ? {
+        ...current,
+        municipalityRows: [],
+        selectedMapUf: '',
+        municipalityDisease: '',
+        municipalityYear: '',
+        municipalityLoading: false,
+        municipalityError: ''
+      } : current);
+      return;
+    }
+
+    const uf = String(territory.uf || UF_TABLE.find(item => item.code === String(territory.code || ''))?.sigla || '').toUpperCase();
+    if (!/^[A-Z]{2}$/.test(uf)) return;
+
+    const context = comparisonMapContext;
+    const matchingSeries = context?.seriesConfigs?.find(item => item.uf === uf);
+    const disease = matchingSeries?.disease || context?.disease || 'dengue';
+    const year = String(matchingSeries?.year || context?.year || '2025');
+    if (context?.selectedMapUf === uf
+      && context?.municipalityDisease === disease
+      && String(context?.municipalityYear || '') === year
+      && Array.isArray(context?.municipalityRows)
+      && context.municipalityRows.length > 0
+      && !context.municipalityLoading) return;
+
+    comparisonMapRequest.current?.abort();
+    const request = new AbortController();
+    comparisonMapRequest.current = request;
+    setComparisonMapContext(current => current ? {
+      ...current,
+      municipalityRows: [],
+      selectedMapUf: uf,
+      municipalityDisease: disease,
+      municipalityYear: year,
+      municipalityLoading: true,
+      municipalityError: ''
+    } : current);
+
+    try {
+      const result = await fetchCompleteAnnualPages(getAnnualEpidemiology, {
+        doenca: disease,
+        ano: year,
+        nivel: 'municipality',
+        uf,
+        pagina: '1',
+        limite: String(QUERY_PAGE_SIZE)
+      }, { signal: request.signal });
+
+      if (comparisonMapRequest.current !== request) return;
+      setComparisonMapContext(current => current ? {
+        ...current,
+        municipalityRows: result.data,
+        selectedMapUf: uf,
+        municipalityDisease: disease,
+        municipalityYear: year,
+        municipalityLoading: false,
+        municipalityError: ''
+      } : current);
+    } catch (requestError) {
+      if (requestError.name !== 'AbortError' && comparisonMapRequest.current === request) {
+        setComparisonMapContext(current => current ? {
+          ...current,
+          municipalityRows: [],
+          selectedMapUf: uf,
+          municipalityDisease: disease,
+          municipalityYear: year,
+          municipalityLoading: false,
+          municipalityError: requestError.message || 'Não foi possível carregar os casos municipais desta UF para o mapa.'
+        } : current);
+      }
+    }
+  }, [comparisonMapContext]);
+
+  useEffect(() => () => {
+    controller.current?.abort();
+    comparisonMapRequest.current?.abort();
+  }, []);
   const sourceRows = result?.data || [];
   const rows = useMemo(() => filterAnnualRowsByTerritory(sourceRows, mapTerritory), [sourceRows, mapTerritory]);
   const appliedFilters = result?.appliedFilters || filters;
@@ -233,11 +315,13 @@ export default function AnnualEpidemiologyPage() {
     const stateRows = analysisMode === 'comparison'
       ? mapRows
       : appliedFilters.nivel === 'municipality' ? (result?.stateData || []) : mapRows;
-    const municipalityRows = analysisMode === 'comparison' ? [] : appliedFilters.nivel === 'municipality'
-      ? mapRows
-      : (result?.municipalityMapData || []).filter(row => row.disease === mapDisease && Number(row.reference_year) === mapYear);
+    const municipalityRows = analysisMode === 'comparison'
+      ? (comparisonMapContext?.municipalityRows || [])
+      : appliedFilters.nivel === 'municipality'
+        ? mapRows
+        : (result?.municipalityMapData || []).filter(row => row.disease === mapDisease && Number(row.reference_year) === mapYear);
     return buildAnnualMapData({ stateRows, municipalityRows });
-  }, [analysisMode, appliedFilters.nivel, result?.stateData, result?.municipalityMapData, mapRows, mapDisease, mapYear]);
+  }, [analysisMode, appliedFilters.nivel, result?.stateData, result?.municipalityMapData, comparisonMapContext?.municipalityRows, mapRows, mapDisease, mapYear]);
   const mapMax = useMemo(() => Math.max(1, ...mapData.states.values()), [mapData]);
   const municipalityMapMax = useMemo(() => Math.max(1, ...mapData.municipalities.values()), [mapData]);
   const stateScaleBreaks = useMemo(() => quantileBreaks([...mapData.states.values()]), [mapData]);
@@ -319,7 +403,7 @@ export default function AnnualEpidemiologyPage() {
     {analysisMode === 'comparison' && <AnnualComparisonPanel key="annual-state-comparison" initialFilters={appliedFilters} initialTerritory={null} onMapData={context => setComparisonMapContext(context)} />}
     {loading && <Loading label="Consultando os agregados anuais publicados…" />}
     {hasUnappliedChanges && <div className="methodology-warning" role="status">Os filtros foram alterados, mas os resultados exibidos ainda correspondem à última consulta aplicada. Clique em “Consultar série anual” para atualizar mapa, indicadores, gráficos e tabela.</div>}
-    <section className="epidemiology-map-card annual-epidemiology-map-card"><div className="map-result-heading"><span>Distribuição territorial · mapa 2D</span><span className="status-pill status-muted">IBGE</span></div><div className="epidemiology-map-scope"><b>Mapa do recorte: {DISEASES.find(item => item[0] === mapDisease)?.[1]} · {mapYear}</b><span>{analysisMode === 'comparison' ? 'No comparativo exclusivo entre UFs, o mapa apresenta somente os estados selecionados nas séries.' : 'As cores representam casos prováveis por UF. A escala usa faixas relativas à distribuição dos valores publicados; população não determina a cor. Ausência de dado não significa zero.'}</span></div>{geoError && <div className="methodology-warning" role="alert">{geoError}</div>}{analysisMode === 'comparison' && comparisonMapContext?.error && <div className="methodology-warning" role="status">{comparisonMapContext.error}</div>}{analysisMode === 'query' && mapDataError && <div className="methodology-warning" role="status">{mapDataError} As UFs sem valor publicado ou agregado completo permanecem sem dado.</div>}{geojson && <EpidemiologicalMap2D selectionResetKey={selectionResetKey} selectedTerritory={analysisMode === 'query' ? mapTerritory : null} dataLoading={analysisMode === 'query' && loading} geojson={mapGeojson} totals={mapData.states} municipalityTotals={mapData.municipalities} maxValue={mapMax} municipalityMaxValue={municipalityMapMax} stateScaleBreaks={stateScaleBreaks} municipalityScaleBreaks={municipalityScaleBreaks} unitLabel="casos prováveis" onTerritorySelect={analysisMode === 'query' ? handleMapTerritorySelect : undefined} />}{!geojson && !geoError && <Loading label="Carregando malha territorial do IBGE…" />}{!mapData.states.size && !mapData.municipalities.size && <div className="empty-state"><b>Sem dados territoriais para este recorte</b><span>Verifique se há agregados publicados para a doença e o ano selecionados.</span></div>}</section>
+    <section className="epidemiology-map-card annual-epidemiology-map-card"><div className="map-result-heading"><span>Distribuição territorial · mapa 2D</span><span className="status-pill status-muted">IBGE</span></div><div className="epidemiology-map-scope"><b>Mapa do recorte: {DISEASES.find(item => item[0] === mapDisease)?.[1]} · {mapYear}</b><span>{analysisMode === 'comparison' ? 'No comparativo exclusivo entre UFs, o mapa apresenta somente os estados selecionados nas séries.' : 'As cores representam casos prováveis por UF. A escala usa faixas relativas à distribuição dos valores publicados; população não determina a cor. Ausência de dado não significa zero.'}</span></div>{geoError && <div className="methodology-warning" role="alert">{geoError}</div>}{analysisMode === 'comparison' && comparisonMapContext?.error && <div className="methodology-warning" role="status">{comparisonMapContext.error}</div>}{analysisMode === 'comparison' && comparisonMapContext?.municipalityError && <div className="methodology-warning" role="status">{comparisonMapContext.municipalityError}</div>}{analysisMode === 'query' && mapDataError && <div className="methodology-warning" role="status">{mapDataError} As UFs sem valor publicado ou agregado completo permanecem sem dado.</div>}{geojson && <EpidemiologicalMap2D selectionResetKey={selectionResetKey} selectedTerritory={analysisMode === 'query' ? mapTerritory : null} dataLoading={analysisMode === 'query' ? loading : Boolean(comparisonMapContext?.municipalityLoading)} geojson={mapGeojson} totals={mapData.states} municipalityTotals={mapData.municipalities} maxValue={mapMax} municipalityMaxValue={municipalityMapMax} stateScaleBreaks={stateScaleBreaks} municipalityScaleBreaks={municipalityScaleBreaks} unitLabel="casos prováveis" onTerritorySelect={analysisMode === 'query' ? handleMapTerritorySelect : handleComparisonMapTerritorySelect} />}{!geojson && !geoError && <Loading label="Carregando malha territorial do IBGE…" />}{!mapData.states.size && !mapData.municipalities.size && <div className="empty-state"><b>Sem dados territoriais para este recorte</b><span>Verifique se há agregados publicados para a doença e o ano selecionados.</span></div>}</section>
     {analysisMode === 'query' && result && <>
       <div className="infographic-provenance">
         <span>Fonte</span><b>{result.source?.publisher || 'Ministério da Saúde — SINAN'}</b>
