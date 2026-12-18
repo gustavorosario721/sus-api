@@ -114,7 +114,7 @@ export default function EpidemiologicalMap2D({
   geojson, totals = new Map(), municipalityTotals = new Map(), maxValue = 1,
   municipalityMaxValue = maxValue, stateScaleBreaks = [0, 0, 0, 0], municipalityScaleBreaks = stateScaleBreaks,
   unitLabel = 'registros', onTerritorySelect, selectionResetKey = 0, selectedTerritory = null,
-  dataLoading = false
+  dataLoading = false, comparisonFeatures = []
 }) {
   const [selectedRegion, setSelectedRegion] = useState('');
   const [selectedState, setSelectedState] = useState('');
@@ -486,9 +486,11 @@ export default function EpidemiologicalMap2D({
     };
   }, [search, searchOpen, applySearchResults]);
 
-  const allFeatures = useMemo(() => selectedState
-    ? municipalities?.features || [selectedStateFeature].filter(Boolean)
-    : geojson?.features || [], [selectedState, municipalities, selectedStateFeature, geojson]);
+  const allFeatures = useMemo(() => comparisonFeatures?.length
+    ? comparisonFeatures
+    : selectedState
+      ? municipalities?.features || [selectedStateFeature].filter(Boolean)
+      : geojson?.features || [], [comparisonFeatures, selectedState, municipalities, selectedStateFeature, geojson]);
 
   const features = useMemo(() => {
     if (!selectedRegion || selectedState) return allFeatures;
@@ -600,17 +602,20 @@ export default function EpidemiologicalMap2D({
     });
   };
 
-  const focusLevel = selectedMunicipality ? 'municipality' : selectedState ? 'state' : selectedRegion ? 'region' : 'country';
+  const focusLevel = comparisonFeatures?.length ? 'municipality' : selectedMunicipality ? 'municipality' : selectedState ? 'state' : selectedRegion ? 'region' : 'country';
   const focusFeature = useMemo(() => {
+    if (comparisonFeatures?.length) return asFeatureCollection(comparisonFeatures);
     if (selectedMunicipality) return selectedMunicipalityFeature;
     if (selectedState) return selectedStateFeature;
     if (selectedRegion) return asFeatureCollection(features);
     return null;
-  }, [selectedMunicipality, selectedMunicipalityFeature, selectedState, selectedStateFeature, selectedRegion, features]);
-  const scopeLabel = selectedMunicipality?.name
-    ? selectedMunicipality.name + ' · ' + (selectedMunicipality.uf || selectedStateInfo?.sigla || '')
-    : selectedStateInfo?.nome || selectedRegion || 'Brasil inteiro';
-  const isMunicipalityMap = Boolean(selectedState);
+  }, [comparisonFeatures, selectedMunicipality, selectedMunicipalityFeature, selectedState, selectedStateFeature, selectedRegion, features]);
+  const scopeLabel = comparisonFeatures?.length
+    ? 'Municípios selecionados na comparação'
+    : selectedMunicipality?.name
+      ? selectedMunicipality.name + ' · ' + (selectedMunicipality.uf || selectedStateInfo?.sigla || '')
+      : selectedStateInfo?.nome || selectedRegion || 'Brasil inteiro';
+  const isMunicipalityMap = Boolean(selectedState || comparisonFeatures?.length);
   const activeLegendBreaks = isMunicipalityMap ? municipalityScaleBreaks : stateScaleBreaks;
   const activeLegendCount = isMunicipalityMap ? municipalityTotals.size : totals.size;
   const activeLegendRanges = activeLegendCount > 0
@@ -618,9 +623,11 @@ export default function EpidemiologicalMap2D({
     : [];
   // React-Leaflet não atualiza a malha GeoJSON quando somente a prop "data" muda.
   // A chave abaixo recria a camada quando o IBGE devolve os polígonos municipais.
-  const geoJsonLayerKey = selectedState
-    ? 'municipalities:' + selectedState + ':' + (municipalities ? municipalities.features.length : 'loading')
-    : 'states:' + (selectedRegion || 'all') + ':' + features.length;
+  const geoJsonLayerKey = comparisonFeatures?.length
+    ? 'comparison-municipalities:' + comparisonFeatures.map(territoryCode).join(',')
+    : selectedState
+      ? 'municipalities:' + selectedState + ':' + (municipalities ? municipalities.features.length : 'loading')
+      : 'states:' + (selectedRegion || 'all') + ':' + features.length;
 
   const clearMunicipality = () => {
     setSelectedMunicipality(null);
@@ -766,7 +773,7 @@ export default function EpidemiologicalMap2D({
               color: isSelected ? '#082e45' : '#ffffff',
               weight: isSelected ? 3 : (isMunicipality ? 1.15 : 1.7),
               opacity: 1,
-              fillColor: colorForValue(value, selectedState ? municipalityScaleBreaks : stateScaleBreaks),
+              fillColor: colorForValue(value, (selectedState || comparisonFeatures?.length) ? municipalityScaleBreaks : stateScaleBreaks),
               fillOpacity: noValue(value) ? 0.82 : 0.94,
               dashArray: noValue(value) ? '3 2' : undefined
             };
