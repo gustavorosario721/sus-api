@@ -261,7 +261,7 @@ export default function AnnualComparisonPanel({ initialFilters = {}, initialTerr
           </label>
           <label>Tipo de território
             <select value={item.territory} onChange={event => updateSeries(item.id, {
-              territory: event.target.value, uf: '', municipalityCode: '', municipalityName: '',
+              territory: event.target.value, uf: '', ufQuery: '', municipalityCode: '', municipalityName: '',
               municipalityQuery: '', municipalityOptions: []
             })}>
               <option value="country">Brasil</option>
