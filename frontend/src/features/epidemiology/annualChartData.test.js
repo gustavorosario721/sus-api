@@ -63,3 +63,19 @@ test('ranking municipal prioriza a UF publicada quando disponível', () => {
   const model = buildAnnualChartModel([municipalRow]);
   assert.equal(model.ranked[0].name, 'Salvador · BA');
 });
+
+test('ranking estadual converte códigos IBGE em nome do estado e sigla da UF', () => {
+  const model = buildAnnualChartModel([
+    row('dengue', 2025, '35', 890805),
+    row('dengue', 2025, '31', 161137)
+  ]);
+  assert.deepEqual(model.ranked.map(item => item.name), ['São Paulo · SP', 'Minas Gerais · MG']);
+});
+
+test('ranking estadual identifica a UF mesmo sem o campo state_uf', () => {
+  const model = buildAnnualChartModel([{
+    disease: 'dengue', reference_year: 2025, territory_level: 'state',
+    territory_code: '29', probable_cases: 500
+  }]);
+  assert.equal(model.ranked[0].name, 'Bahia · BA');
+});
