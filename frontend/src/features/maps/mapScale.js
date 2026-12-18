@@ -48,9 +48,12 @@ export function quantileLegendRanges(breaks, format = value => String(value)) {
   });
 
   const highestThreshold = Number.isFinite(thresholds[2]) ? thresholds[2] : 0;
-  ranges.push({
-    className: 'is-high',
-    label: `Acima de ${format(highestThreshold)}`
-  });
+  const maximum = Number.isFinite(Number(breaks?.[3])) ? Number(breaks[3]) : highestThreshold;
+  if (maximum > highestThreshold) {
+    ranges.push({
+      className: 'is-high',
+      label: `Acima de ${format(highestThreshold)}`
+    });
+  }
   return ranges;
 }
