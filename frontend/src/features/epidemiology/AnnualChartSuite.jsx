@@ -54,9 +54,8 @@ export default function AnnualChartSuite({ rows = [], filters = {}, sourceLabel 
       <div className="annual-chart-heading-actions"><label htmlFor="annual-chart-metric">Indicador</label><select id="annual-chart-metric" value={metric} onChange={event => setMetric(event.target.value)}>{METRICS.map(item => <option key={item.key} value={item.key}>{item.label}</option>)}</select><span className="annual-chart-source">Fonte: {sourceLabel}</span></div>
     </header>
     <div className="annual-chart-context"><b>{context}</b><span>Indicador: {metricLabel.toLowerCase()} · Unidade: {unit}. Dados ausentes permanecem sem valor e não são convertidos em zero.</span></div>
+    <AnnualTrendChart series={trendSeries} loading={trendLoading} error={trendError} />
     {!hasRows ? <EmptyChart>Não há registros disponíveis para construir gráficos neste recorte.</EmptyChart> : !hasAnyValue ? <EmptyChart>Os registros foram carregados, mas não há valores publicados para o indicador principal.</EmptyChart> : <div className="annual-chart-grid">
-      <AnnualTrendChart series={trendSeries} loading={trendLoading} error={trendError} />
-
       {combinations.length === 1 && <ChartCard title={metric === INCIDENCE_METRIC ? "Territórios com maior incidência" : "Territórios com mais casos prováveis"} subtitle={`${seriesWithLabels[0]?.label || ''} · ${scopeLabel}. Exibidos até 15 territórios com valor publicado.`}>
         <div className="annual-chart-plot annual-chart-ranking">
           {ranked.slice(0, 15).map((item, index) => {
