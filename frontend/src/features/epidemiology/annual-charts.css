@@ -6,3 +6,18 @@
 @media(max-width:800px){.annual-chart-grid{grid-template-columns:1fr}.annual-chart-suite-heading{display:grid}.annual-chart-source{text-align:left}}@media(max-width:520px){.annual-chart-suite{padding:13px}.annual-chart-card{padding:11px}.annual-chart-suite-heading h2{font-size:17px}}
 .annual-chart-heading-actions{display:flex;align-items:center;justify-content:flex-end;gap:7px;flex-wrap:wrap}.annual-chart-heading-actions label{color:var(--muted);font-size:9px;font-weight:700}.annual-chart-heading-actions select{min-height:32px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;color:var(--text);background:var(--surface);font-size:10px}
 @media(max-width:800px){.annual-chart-heading-actions{justify-content:flex-start}}
+
+/* Comparações: barras HTML acessíveis, independentes do cálculo de dimensão do SVG. */
+.annual-comparison-chart-suite .annual-chart-comparison-card{display:grid;gap:14px}
+.annual-comparison-bars{display:grid;gap:19px;padding:8px 2px 4px}
+.annual-comparison-bar-row{display:grid;gap:7px;min-width:0}
+.annual-comparison-bar-heading{display:grid;grid-template-columns:10px minmax(0,1fr) auto;align-items:center;gap:9px}
+.annual-comparison-bar-heading b{overflow-wrap:anywhere;color:var(--text);font-size:12px;font-weight:750;line-height:1.4}
+.annual-comparison-bar-heading strong{color:var(--text);font-size:13px;font-weight:850;font-variant-numeric:tabular-nums;text-align:right}
+.annual-comparison-bar-marker{width:10px;height:10px;border-radius:3px}
+.annual-comparison-bar-track{position:relative;display:flex;align-items:center;min-height:17px;overflow:hidden;border:1px solid var(--line);border-radius:999px;background:var(--soft-blue,#eef3f6)}
+.annual-comparison-bar-fill{display:block;min-width:0;height:15px;border-radius:999px;transition:width .25s ease}
+.annual-comparison-bar-track.is-unavailable{justify-content:flex-start;background:repeating-linear-gradient(135deg,#f1f3f5,#f1f3f5 6px,#e7ebee 6px,#e7ebee 12px)}
+.annual-comparison-bar-unavailable{padding:2px 9px;color:var(--muted);font-size:9px;font-weight:750}
+.annual-comparison-no-values{margin-top:4px}
+@media(max-width:520px){.annual-comparison-bar-heading{grid-template-columns:9px minmax(0,1fr)}.annual-comparison-bar-heading strong{grid-column:2;justify-self:start}.annual-comparison-bar-marker{grid-row:span 2}.annual-comparison-bar-heading b{font-size:11px}}
