@@ -12,7 +12,9 @@ test('Brazil series aggregates cases and computes weighted incidence from all st
   const result = summarizeAnnualComparisonSeries({ disease: 'dengue', year: '2025', territory: 'country' }, rows);
   assert.equal(result.probable_cases, 350);
   assert.equal(result.population, 350000);
-  assert.equal(result.incidence_rate_per_100k, 100);
+  assert.equal(result.incidence_rate_per_100k, null, 'não calcula taxa nacional quando faltam UFs');
+  assert.equal(result.status, 'partial');
+  assert.equal(result.missingTerritories, 24);
   assert.equal(result.records, 3);
 });
 
@@ -31,6 +33,7 @@ test('missing population remains unavailable instead of being treated as zero', 
   ]);
   assert.equal(result.probable_cases, 150);
   assert.equal(result.population, null);
+  assert.equal(result.status, 'partial');
   assert.equal(result.incidence_rate_per_100k, null);
   assert.equal(result.missingPopulation, 1);
 });
