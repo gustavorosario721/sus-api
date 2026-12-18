@@ -54,6 +54,8 @@ test('rota anual entrega envelope padronizado para comparação de doenças, ano
     assert.deepEqual(body.filters.anos, [2023, 2024]);
     assert.equal(body.meta.privacy.individualRecordsReturned, false);
     assert.ok(body.meta.indicators.incidence_rate_per_100k);
+    assert.deepEqual(body.source.population.availableYears, [2019, 2020, 2021, 2024, 2025, 2026]);
+    assert.deepEqual(body.source.population.unavailableYears, [2022, 2023]);
     assert.equal(body.meta.comparability.status, 'requires_methodology_context');
   });
   assert.ok(mock.calls.some(call => call[0] === 'eq' && call[1] === 'territory_code' && call[2] === '2927408'));
