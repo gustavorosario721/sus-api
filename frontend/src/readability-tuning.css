@@ -1,0 +1,134 @@
+/* Ajustes finais de legibilidade e respiro — sem alterar layouts ou dados. */
+:root {
+  --type-caption: .8125rem;
+  --type-label: .875rem;
+  --type-body: 1rem;
+  --type-lead: 1.125rem;
+  --leading-body: 1.65;
+}
+
+body {
+  font-size: 16px;
+  line-height: 1.65;
+}
+
+/* Textos de leitura e metadados da interface */
+.page-content p,
+.page-content li,
+.page-content label,
+.page-content small,
+.page-content .field-wrap label,
+.page-content .page-heading p,
+.page-content .section-title-row p,
+.page-content .results-header p,
+.page-content .query-card-header p,
+.page-content .chart-notes li,
+.page-content .methodology-card p,
+.page-content .info-card p,
+.page-content .methodology-warning p,
+.page-content .source-footnote,
+.page-content .result-provenance,
+.page-content .empty-state span {
+  font-size: max(13px, .875em);
+  line-height: 1.6;
+}
+
+.page-content .eyebrow,
+.page-content .query-index,
+.page-content .results-stamp small,
+.page-content .metric-head,
+.page-content .metric-card > small,
+.page-content .status-pill,
+.page-content .field-hint {
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.page-content .page-heading h1 { line-height: 1.12; }
+.page-content .page-heading p { font-size: 15px; }
+.page-content .section-title-row h2,
+.page-content .results-header h2 { line-height: 1.25; }
+
+/* Navegação e controles */
+.nav-link-item { min-height: 46px; height: auto; padding: 10px 14px; font-size: 14px; }
+.breadcrumb { font-size: 13px; }
+.profile-button { font-size: 13px; }
+.btn-primary-custom,
+.btn-outline-custom,
+.text-action,
+.heading-date,
+.map-title-chip {
+  font-size: 13px;
+  line-height: 1.4;
+}
+.form-control,
+.form-select,
+.page-content input,
+.page-content select,
+.page-content textarea {
+  min-height: 42px;
+  padding: 9px 12px;
+  font-size: 14px;
+}
+.field-wrap { gap: 8px; }
+.field-wrap label { font-size: 13px; }
+
+/* Mais espaço entre conteúdo e bordas dos painéis */
+.page-content .metric-card,
+.page-content .data-query-card,
+.page-content .filter-panel,
+.page-content .explorer-results,
+.page-content .chart-card,
+.page-content .methodology-card,
+.page-content .info-card,
+.page-content .analytics-toolbar,
+.page-content .source-status-banner,
+.page-content .epidemiology-map-card,
+.page-content .infographic-query-panel,
+.page-content .infographic-visual-panel,
+.page-content .infographic-story-card,
+.page-content .infographic-kpi,
+.page-content .infographic-method-card,
+.page-content .infographic-table-panel,
+.page-content .infographic-welcome,
+.page-content .infographic-advanced,
+.page-content .infographic-provenance {
+  padding: clamp(18px, 1.7vw, 25px);
+}
+
+.page-content .metric-grid,
+.page-content .analytics-grid,
+.page-content .dashboard-bottom-grid,
+.page-content .methodology-grid { gap: 16px; }
+
+.page-content .query-controls,
+.page-content .analytics-toolbar { gap: 13px; }
+
+.page-content .data-table th,
+.page-content .data-table td { padding: 11px 13px; font-size: 12px; }
+.page-content .data-table thead th { font-size: 11px; }
+.page-content .map-floating-legend,
+.page-content .map-attribution-note { font-size: 11px; }
+
+/* Os painéis de mapa preservam suas dimensões e área útil. */
+.page-content .dashboard-map-column { padding: 18px; }
+.page-content .dashboard-map-heading { padding: 0 4px 12px; }
+.page-content .dashboard-map-caption { font-size: 12px; line-height: 1.55; }
+
+@media (max-width: 760px) {
+  .page-content { padding: 24px 18px 42px; }
+  .page-content .metric-card,
+  .page-content .data-query-card,
+  .page-content .filter-panel,
+  .page-content .explorer-results,
+  .page-content .chart-card,
+  .page-content .methodology-card,
+  .page-content .info-card,
+  .page-content .analytics-toolbar,
+  .page-content .epidemiology-map-card {
+    padding: 18px;
+  }
+  .page-content .query-controls,
+  .page-content .analytics-toolbar { flex-wrap: wrap; }
+  .page-content .data-table-wrap { max-width: 100%; }
+}

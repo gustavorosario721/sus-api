@@ -7,6 +7,7 @@ import './styles.css';
 import './design-system.css';
 import './liquid-glass.css';
 import './experience-overhaul.css';
+import './readability-tuning.css';
 import App from './App.jsx';
 import RenderErrorBoundary from './components/RenderErrorBoundary.jsx';
 
