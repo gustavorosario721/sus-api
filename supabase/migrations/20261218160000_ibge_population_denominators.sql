@@ -11,9 +11,11 @@ as $function$
 declare
   v_rows integer;
 begin
-  if p_rows is null
-     or pg_catalog.jsonb_typeof(p_rows) <> 'array'
-     or pg_catalog.jsonb_array_length(p_rows) < 1
+  if p_rows is null or pg_catalog.jsonb_typeof(p_rows) <> 'array' then
+    raise exception using errcode = '22023', message = 'Lote populacional deve ser um array JSON.';
+  end if;
+
+  if pg_catalog.jsonb_array_length(p_rows) < 1
      or pg_catalog.jsonb_array_length(p_rows) > 500
      or pg_catalog.octet_length(p_rows::text) > 1048576 then
     raise exception using errcode = '22023', message = 'Lote populacional inválido.';
@@ -35,12 +37,19 @@ begin
        or coalesce(src.item->>'territory_code', '') !~ '^[0-9]+$'
        or coalesce(src.item->>'source_key', '') <> 'ibge_sidra_6579'
        or coalesce(src.item->>'source_reference', '') !~ '^https://apisidra\.ibge\.gov\.br/values/t/6579/n(1|3|6)/all/v/9324/p/(2019|2020|2021|2024|2025|2026)$'
+       or right(coalesce(src.item->>'source_reference', ''), 4) <> coalesce(src.item->>'reference_year', '')
        or coalesce(src.item->>'reference_year', '') !~ '^(2019|2020|2021|2024|2025|2026)$'
        or coalesce(src.item->>'population', '') !~ '^[1-9][0-9]*$'
-       or (src.item->>'territory_level' = 'country' and src.item->>'territory_code' <> '1')
-       or (src.item->>'territory_level' = 'state' and src.item->>'territory_code' not in (
-         '11','12','13','14','15','16','17','21','22','23','24','25','26',
-         '27','28','29','31','32','33','35','41','42','43','50','51','52','53'
+       or (src.item->>'territory_level' = 'country' and (
+         src.item->>'territory_code' <> '1'
+         or src.item->>'source_reference' !~ '/n1/'
+       ))
+       or (src.item->>'territory_level' = 'state' and (
+         src.item->>'territory_code' not in (
+           '11','12','13','14','15','16','17','21','22','23','24','25','26',
+           '27','28','29','31','32','33','35','41','42','43','50','51','52','53'
+         )
+         or src.item->>'source_reference' !~ '/n3/'
        ))
        or (src.item->>'territory_level' = 'municipality' and (
          src.item->>'territory_code' !~ '^[0-9]{7}$'
@@ -48,6 +57,7 @@ begin
            '11','12','13','14','15','16','17','21','22','23','24','25','26',
            '27','28','29','31','32','33','35','41','42','43','50','51','52','53'
          )
+         or src.item->>'source_reference' !~ '/n6/'
        ))
        or coalesce(src.item->>'population', '0')::numeric > 1000000000
   ) then
