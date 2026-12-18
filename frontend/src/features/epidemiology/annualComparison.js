@@ -52,11 +52,15 @@ export function summarizeAnnualComparisonSeries(config, rows = []) {
 
   if (!selected.length) return {
     ...config, label: annualComparisonSeriesLabel(config), status: 'empty', probable_cases: null,
-    population: null, incidence_rate_per_100k: null, records: 0, missingPopulation: 0, missingCases: 0
+    population: null, incidence_rate_per_100k: null, records: 0, missingPopulation: 0, missingCases: 0, missingTerritories: config.territory === 'country' ? 27 : 0
   };
 
   const missingCases = selected.filter(row => asNumber(row.probable_cases) === null).length;
   const missingPopulation = selected.filter(row => asNumber(row.population) === null || asNumber(row.population) <= 0).length;
+  const representedStates = config.territory === 'country'
+    ? new Set(selected.map(row => String(row.state_uf || '').toUpperCase()).filter(Boolean)).size
+    : null;
+  const missingTerritories = config.territory === 'country' ? Math.max(0, 27 - representedStates) : 0;
   const sumField = field => {
     const values = selected.map(row => asNumber(row[field]));
     return values.some(value => value === null) ? null : values.reduce((sum, value) => sum + value, 0);
@@ -65,12 +69,13 @@ export function summarizeAnnualComparisonSeries(config, rows = []) {
   return {
     ...config,
     label: annualComparisonSeriesLabel(config),
-    status: missingCases ? 'partial' : 'ready',
-    probable_cases: missingCases ? null : sumField('probable_cases'),
-    population: missingPopulation ? null : sumField('population'),
-    incidence_rate_per_100k: rate.complete ? rate.value : null,
+    status: missingCases || missingTerritories ? 'partial' : 'ready',
+    probable_cases: missingCases || missingTerritories ? null : sumField('probable_cases'),
+    population: missingPopulation || missingTerritories ? null : sumField('population'),
+    incidence_rate_per_100k: rate.complete && !missingTerritories ? rate.value : null,
     missingCases,
     missingPopulation,
+    missingTerritories,
     records: selected.length
   };
 }
