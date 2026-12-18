@@ -49,15 +49,18 @@ Campos importantes em cada linha: `disease`, `reference_year`, `territory_level`
 
 ## Denominador populacional e incidência
 
-A dimensão `public.territory_population` é carregada pelo script `scripts/ibge-population/import_population.py`, que consulta a API oficial de Agregados do IBGE/SIDRA, tabela 6579, variável 9324 (População residente estimada). O script coleta separadamente os níveis N3 (27 UFs) e N6 (municípios), para cada ano de 2019 a 2026, usando código IBGE de dois e sete dígitos, respectivamente. A carga é idempotente via upsert da chave territorial + ano.
+A dimensão `public.territory_population` é carregada pelo script `scripts/ibge-population/import_population.py`, que consulta a API oficial de Agregados do IBGE/SIDRA, tabela 6579, variável 9324 (População residente estimada). O script coleta os níveis N3 (27 UFs) e N6 (municípios), usando os códigos territoriais oficiais de dois e sete dígitos.
+
+A série disponível na tabela 6579 para o período epidemiológico deste projeto contém os anos 2019, 2020, 2021, 2024, 2025 e 2026. **Não há observações para 2022 e 2023**. Esses anos ficam sem denominador; o importador não interpola valores nem mistura a contagem do Censo 2022 com a série de estimativas. A estimativa tem data de referência em 1º de julho de cada ano.
 
 - Dry-run: `npm run data:ibge-population`.
 - Testes: `npm run data:ibge-population:test`.
+- Compilação: `npm run data:ibge-population:check`.
 - Publicação explícita: `npm run data:ibge-population:publish`.
 
-A carga exige `ACOLHESUS_DATABASE_URL` e `psycopg`; não exige migration porque `territory_population` e a view `epidemiological_annual` já existem. A view associa os denominadores por `territory_level`, `territory_code` e `reference_year` e calcula `incidence_rate_per_100k = probable_cases / population * 100000`. População ausente ou inválida não é convertida em zero; a incidência permanece `null`. O ano de referência populacional é 1º de julho, conforme a operação estatística do IBGE.
+A publicação exige `ACOLHESUS_DATABASE_URL`, `psycopg` e a migration `20261218000100_ibge_population_reference.sql` aplicada no Supabase. A escrita é feita em lotes pela função restrita `private.upsert_territory_population`, concedida apenas à role `acolhesus_collector`; não altera tabelas de casos nem publica microdados. A operação é idempotente pela chave `territory_level + territory_code + reference_year`.
 
-Casos prováveis seguem a definição publicada para as três arboviroses: casos suspeitos notificados, exceto casos descartados. Casos confirmados permanecem uma medida separada, baseada na classificação final e nos critérios de encerramento válidos. A população vem das estimativas IBGE/SIDRA do mesmo ano e território. 2026 é parcial.
+A view `public.epidemiological_annual` já associa os denominadores por `territory_level`, `territory_code` e `reference_year` e calcula `incidence_rate_per_100k = probable_cases / population * 100000`. População ausente ou inválida não é convertida em zero; a incidência permanece `null`. O denominador é uma estimativa populacional de 1º de julho, não uma contagem de pessoas no ano inteiro. 2026 é parcial para a série epidemiológica.
 
 ## Privacidade e limites
 
