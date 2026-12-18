@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Activity, Plus, RefreshCw, Trash2, AlertTriangle, Search, MapPin } from 'lucide-react';
 import { getAnnualEpidemiology, searchGeoPlaces } from '../../api.js';
 import { fetchCompleteAnnualPages } from './annualPagination.js';
@@ -30,7 +30,8 @@ const newSeries = (source = {}) => ({
   municipalityName: '',
   municipalityQuery: '',
   municipalityOptions: [],
-  municipalitySearchLoading: false
+  municipalitySearchLoading: false,
+  municipalitySearchError: ''
 });
 
 async function fetchSeries(config, signal) {
@@ -72,41 +73,85 @@ export default function AnnualComparisonPanel({ initialFilters = {}, initialTerr
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const controller = useRef(null);
-  const municipalitySearchGeneration = useRef(0);
 
   useEffect(() => () => controller.current?.abort(), []);
 
-  const municipalitySearchKey = series.map(item =>
-    `${item.id}:${item.territory}:${item.municipalityQuery.trim()}`
-  ).join('|');
+  // A busca depende somente do texto, tipo de território e seleção atual.
+  // Estados de loading/sugestão não reiniciam o efeito.
+  const municipalitySearchKey = JSON.stringify(series.map(item => ({
+    id: item.id,
+    territory: item.territory,
+    term: item.municipalityQuery.trim(),
+    municipalityCode: item.municipalityCode
+  })));
+  const municipalitySearchSpecs = useMemo(
+    () => JSON.parse(municipalitySearchKey),
+    [municipalitySearchKey]
+  );
 
-  // Sugestões incrementais: consulta o IBGE após pequena pausa na digitação,
-  // evitando exigir que a pessoa clique em um botão de busca.
   useEffect(() => {
-    const generation = ++municipalitySearchGeneration.current;
     const timers = [];
-    for (const item of series) {
-      const term = item.municipalityQuery.trim();
-      if (item.territory !== 'municipality' || term.length < 2 || item.municipalityCode) continue;
+    const requests = [];
+
+    for (const spec of municipalitySearchSpecs) {
+      const term = spec.term;
+      if (spec.territory !== 'municipality' || term.length < 2 || spec.municipalityCode) continue;
+
+      const requestController = new AbortController();
+      requests.push(requestController);
       const timer = window.setTimeout(async () => {
-        setSeries(current => current.map(entry => entry.id === item.id
-          ? { ...entry, municipalitySearchLoading: true } : entry));
+        setSeries(current => current.map(entry => entry.id === spec.id
+          && entry.municipalityQuery.trim() === term && !entry.municipalityCode
+          ? { ...entry, municipalitySearchLoading: true, municipalitySearchError: '' }
+          : entry));
+
         try {
-          const response = await searchGeoPlaces(term);
-          if (municipalitySearchGeneration.current !== generation) return;
-          const options = Array.isArray(response.results) ? response.results : [];
-          setSeries(current => current.map(entry => entry.id === item.id
-            ? { ...entry, municipalitySearchLoading: false, municipalityOptions: options } : entry));
-        } catch {
-          if (municipalitySearchGeneration.current !== generation) return;
-          setSeries(current => current.map(entry => entry.id === item.id
-            ? { ...entry, municipalitySearchLoading: false, municipalityOptions: [] } : entry));
+          const response = await searchGeoPlaces(term, { signal: requestController.signal });
+          if (requestController.signal.aborted) return;
+
+          const normalizedOptions = (Array.isArray(response?.results) ? response.results : [])
+            .map(option => ({
+              ...option,
+              code: String(option?.code ?? '').trim(),
+              name: String(option?.name ?? '').trim(),
+              uf: String(option?.uf ?? '').trim().toUpperCase(),
+              ufName: String(option?.ufName || option?.uf || '').trim()
+            }))
+            .filter(option => /^\d{7}$/.test(option.code) && option.name && /^[A-Z]{2}$/.test(option.uf));
+          const options = [...new Map(normalizedOptions.map(option => [option.code, option])).values()]
+            .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
+            .slice(0, 15);
+
+          setSeries(current => current.map(entry => entry.id === spec.id
+            && entry.municipalityQuery.trim() === term && !entry.municipalityCode
+            ? {
+                ...entry,
+                municipalitySearchLoading: false,
+                municipalityOptions: options,
+                municipalitySearchError: options.length ? '' : 'Nenhum município encontrado para "' + term + '".'
+              }
+            : entry));
+        } catch (reason) {
+          if (requestController.signal.aborted || reason?.name === 'AbortError') return;
+          setSeries(current => current.map(entry => entry.id === spec.id
+            && entry.municipalityQuery.trim() === term && !entry.municipalityCode
+            ? {
+                ...entry,
+                municipalitySearchLoading: false,
+                municipalityOptions: [],
+                municipalitySearchError: reason?.message || 'Não foi possível consultar os municípios no IBGE.'
+              }
+            : entry));
         }
-      }, 300);
+      }, 320);
       timers.push(timer);
     }
-    return () => timers.forEach(timer => window.clearTimeout(timer));
-  }, [municipalitySearchKey]);
+
+    return () => {
+      timers.forEach(timer => window.clearTimeout(timer));
+      requests.forEach(request => request.abort());
+    };
+  }, [municipalitySearchSpecs]);
 
   const invalidateResults = useCallback(() => {
     controller.current?.abort();
@@ -131,25 +176,6 @@ export default function AnnualComparisonPanel({ initialFilters = {}, initialTerr
   const removeSeries = id => {
     invalidateResults();
     setSeries(current => current.filter(item => item.id !== id));
-  };
-
-  const searchMunicipality = async item => {
-    const term = item.municipalityQuery.trim();
-    if (term.length < 2) {
-      setError('Digite pelo menos duas letras ou o código IBGE do município.');
-      return;
-    }
-    setSeries(current => current.map(entry => entry.id === item.id ? { ...entry, municipalitySearchLoading: true, municipalityOptions: [] } : entry));
-    setError('');
-    try {
-      const response = await searchGeoPlaces(term);
-      const options = Array.isArray(response.results) ? response.results : [];
-      setSeries(current => current.map(entry => entry.id === item.id ? { ...entry, municipalitySearchLoading: false, municipalityOptions: options } : entry));
-      if (!options.length) setError('Nenhum município foi encontrado pelo IBGE para esse termo.');
-    } catch (reason) {
-      setSeries(current => current.map(entry => entry.id === item.id ? { ...entry, municipalitySearchLoading: false } : entry));
-      setError(reason.message || 'Não foi possível pesquisar municípios no IBGE.');
-    }
   };
 
   const runComparison = async () => {
@@ -286,10 +312,16 @@ export default function AnnualComparisonPanel({ initialFilters = {}, initialTerr
           </div>}
           {item.territory === 'municipality' && <div className="annual-comparison-municipality-field">
             <label htmlFor={`municipality-search-${item.id}`}>Pesquisar município no IBGE</label>
-            <input id={`municipality-search-${item.id}`} value={item.municipalityQuery}
-              onChange={event => updateSeries(item.id, { municipalityQuery: event.target.value, municipalityCode: '', municipalityName: '', municipalityOptions: [] })}
-              placeholder="Ex.: Salvador ou 2927408" />
-            <small className="annual-comparison-search-hint">{item.municipalitySearchLoading ? 'Buscando sugestões no IBGE…' : 'As sugestões aparecem automaticamente enquanto você digita.'}</small>
+            <input id={'municipality-search-' + item.id} value={item.municipalityQuery}
+              onChange={event => updateSeries(item.id, {
+                municipalityQuery: event.target.value, municipalityCode: '', municipalityName: '',
+                municipalityOptions: [], municipalitySearchLoading: false, municipalitySearchError: ''
+              })}
+              placeholder="Ex.: Salvador ou 2927408" autoComplete="off" />
+            <small className="annual-comparison-search-hint">
+              {item.municipalitySearchLoading ? 'Buscando no IBGE…' : 'Digite ao menos duas letras ou um código IBGE.'}
+            </small>
+            {item.municipalitySearchError && <small className="annual-comparison-search-error" role="status">{item.municipalitySearchError}</small>}
             {item.municipalityCode && <small className="annual-comparison-selected-place"><MapPin size={13} /> {item.municipalityName} · {item.uf} · IBGE {item.municipalityCode}</small>}
             {item.municipalityOptions.length > 0 && <div className="annual-comparison-suggestions" role="listbox" aria-label="Resultados da busca de municípios">
               {item.municipalityOptions.map(option => <button type="button" role="option" aria-selected={item.municipalityCode === option.code}
