@@ -12,7 +12,7 @@ A lista de recursos públicos é mantida em `backend/resources.js` e enriquecida
 
 ## Estimativas populacionais IBGE
 
-`scripts/ibge-population/import_population.py` consulta a API oficial de Agregados do IBGE/SIDRA, tabela 6579, variável 9324 (População residente estimada), para os níveis N3 (UFs) e N6 (municípios). A referência populacional é 1º de julho de cada ano.
+`scripts/ibge-population/import_population.py` consulta a API oficial de valores do IBGE/SIDRA, tabela 6579, variável 9324 (População residente estimada), para os níveis N1 (Brasil), N3 (UFs) e N6 (municípios). A referência populacional é 1º de julho de cada ano.
 
 A tabela 6579 possui dados para 2019, 2020, 2021, 2024, 2025 e 2026, mas não para 2022 e 2023. O importador valida a cobertura antes de publicar e mantém os anos ausentes sem denominador: não interpola e não mistura a população censitária de 2022 com a série de estimativas.
 
