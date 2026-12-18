@@ -25,6 +25,7 @@ const newSeries = (source = {}) => ({
   year: String(source.year || '2025'),
   territory: source.territory || 'country',
   uf: source.uf || '',
+  ufQuery: source.uf ? (UFS.find(([code]) => code === source.uf)?.[1] || source.uf) : '',
   municipalityCode: '',
   municipalityName: '',
   municipalityQuery: '',
@@ -71,8 +72,41 @@ export default function AnnualComparisonPanel({ initialFilters = {}, initialTerr
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const controller = useRef(null);
+  const municipalitySearchGeneration = useRef(0);
 
   useEffect(() => () => controller.current?.abort(), []);
+
+  const municipalitySearchKey = series.map(item =>
+    `${item.id}:${item.territory}:${item.municipalityQuery.trim()}`
+  ).join('|');
+
+  // Sugestões incrementais: consulta o IBGE após pequena pausa na digitação,
+  // evitando exigir que a pessoa clique em um botão de busca.
+  useEffect(() => {
+    const generation = ++municipalitySearchGeneration.current;
+    const timers = [];
+    for (const item of series) {
+      const term = item.municipalityQuery.trim();
+      if (item.territory !== 'municipality' || term.length < 2 || item.municipalityCode) continue;
+      const timer = window.setTimeout(async () => {
+        setSeries(current => current.map(entry => entry.id === item.id
+          ? { ...entry, municipalitySearchLoading: true } : entry));
+        try {
+          const response = await searchGeoPlaces(term);
+          if (municipalitySearchGeneration.current !== generation) return;
+          const options = Array.isArray(response.results) ? response.results : [];
+          setSeries(current => current.map(entry => entry.id === item.id
+            ? { ...entry, municipalitySearchLoading: false, municipalityOptions: options } : entry));
+        } catch {
+          if (municipalitySearchGeneration.current !== generation) return;
+          setSeries(current => current.map(entry => entry.id === item.id
+            ? { ...entry, municipalitySearchLoading: false, municipalityOptions: [] } : entry));
+        }
+      }, 300);
+      timers.push(timer);
+    }
+    return () => timers.forEach(timer => window.clearTimeout(timer));
+  }, [municipalitySearchKey]);
 
   const invalidateResults = useCallback(() => {
     controller.current?.abort();
@@ -235,21 +269,27 @@ export default function AnnualComparisonPanel({ initialFilters = {}, initialTerr
               <option value="municipality">Município</option>
             </select>
           </label>
-          {item.territory === 'state' && <label>Unidade da Federação
-            <select value={item.uf} onChange={event => updateSeries(item.id, { uf: event.target.value })}>
-              <option value="">Selecione a UF</option>
-              {UFS.map(([uf, name]) => <option value={uf} key={uf}>{name}</option>)}
-            </select>
-          </label>}
+          {item.territory === 'state' && <div className="annual-comparison-uf-field">
+            <label htmlFor={`uf-search-${item.id}`}>Unidade da Federação</label>
+            <input id={`uf-search-${item.id}`} value={item.ufQuery}
+              onChange={event => updateSeries(item.id, { uf: '', ufQuery: event.target.value })}
+              placeholder="Digite o nome ou a sigla da UF" autoComplete="off" />
+            {item.ufQuery.trim() && !item.uf && <div className="annual-comparison-suggestions" role="listbox" aria-label="Sugestões de unidades da Federação">
+              {UFS.filter(([uf, name]) => `${name} ${uf}`.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase()
+                .includes(item.ufQuery.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase()))
+                .map(([uf, name]) => <button type="button" role="option" key={uf}
+                  onClick={() => updateSeries(item.id, { uf, ufQuery: name })}>
+                  <b>{name}</b><small>{uf}</small>
+                </button>)}
+            </div>}
+            {item.uf && <small className="annual-comparison-selected-place"><MapPin size={13}/>{UFS.find(([code]) => code === item.uf)?.[1]} · {item.uf}</small>}
+          </div>}
           {item.territory === 'municipality' && <div className="annual-comparison-municipality-field">
             <label htmlFor={`municipality-search-${item.id}`}>Pesquisar município no IBGE</label>
             <input id={`municipality-search-${item.id}`} value={item.municipalityQuery}
               onChange={event => updateSeries(item.id, { municipalityQuery: event.target.value, municipalityCode: '', municipalityName: '', municipalityOptions: [] })}
               placeholder="Ex.: Salvador ou 2927408" />
-            <button type="button" className="btn-outline-custom" onClick={() => searchMunicipality(item)} disabled={item.municipalitySearchLoading}>
-              {item.municipalitySearchLoading ? <RefreshCw size={14} className="spin" /> : <Search size={14} />}
-              {item.municipalitySearchLoading ? ' Pesquisando…' : ' Buscar município'}
-            </button>
+            <small className="annual-comparison-search-hint">{item.municipalitySearchLoading ? 'Buscando sugestões no IBGE…' : 'As sugestões aparecem automaticamente enquanto você digita.'}</small>
             {item.municipalityCode && <small className="annual-comparison-selected-place"><MapPin size={13} /> {item.municipalityName} · {item.uf} · IBGE {item.municipalityCode}</small>}
             {item.municipalityOptions.length > 0 && <div className="annual-comparison-suggestions" role="listbox" aria-label="Resultados da busca de municípios">
               {item.municipalityOptions.map(option => <button type="button" role="option" aria-selected={item.municipalityCode === option.code}
