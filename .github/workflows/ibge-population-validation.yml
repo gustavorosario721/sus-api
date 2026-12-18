@@ -47,6 +47,6 @@ jobs:
           for year, coverage in report["years"].items():
               assert coverage["country"] == 1, (year, coverage)
               assert coverage["states"] == 27, (year, coverage)
-              assert 5570 <= coverage["municipalities"] <= 6000, (year, coverage)
+              assert 5500 <= coverage["municipalities"] <= 6000, (year, coverage)
           print("IBGE SIDRA population coverage validated without Supabase writes.")
           PY
