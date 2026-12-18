@@ -59,9 +59,13 @@ test('busca municipal usa listas por UF quando a resposta nacional do IBGE exced
         });
       }
 
-      const stateMatch = parsed.pathname.match(/\\/estados\\/(\\d{2})\\/municipios$/);
-      if (!stateMatch) throw new Error('URL inesperada no teste: ' + parsed.pathname);
-      if (stateMatch[1] === '29') {
+      const pathParts = parsed.pathname.split('/').filter(Boolean);
+      const stateIndex = pathParts.lastIndexOf('estados');
+      const stateCode = pathParts[stateIndex + 1];
+      if (pathParts[pathParts.length - 1] !== 'municipios' || !/^[0-9]{2}$/.test(stateCode || '')) {
+        throw new Error('URL inesperada no teste: ' + parsed.pathname);
+      }
+      if (stateCode === '29') {
         return { data: [{ id: 2927408, nome: 'Salvador' }] };
       }
       return { data: [] };
