@@ -13,8 +13,6 @@ import { AssistantProvider, AssistantRouteContext } from './features/assistant/A
 
 const lazyNamed = (loader, name) => lazy(() => loader().then(module => ({ default: module[name] })));
 const DashboardPage = lazyNamed(() => import('./features/dashboard/DashboardPage.jsx'), 'DashboardPage');
-const AnalyticsPage = lazyNamed(() => import('./features/analytics/AnalyticsPage.jsx'), 'AnalyticsPage');
-const MapPage = lazyNamed(() => import('./features/resources/ResourcePages.jsx'), 'EpidemiologyPage');
 const NetworkPage = lazy(() => import('./features/resources/NetworkPage.jsx'));
 const VaccinationPage = lazy(() => import('./features/vaccination/VaccinationPage.jsx'));
 const SourcesPage = lazyNamed(() => import('./features/sources/SourcesPage.jsx'), 'SourcesPage');
@@ -125,11 +123,11 @@ function App() {
           <Suspense fallback={<Loading label="Carregando módulo…" />}>
             <Routes>
               <Route path="/" element={<DashboardPage />} />
-              <Route path="/mapa" element={<RenderErrorBoundary><MapPage /></RenderErrorBoundary>} />
-              <Route path="/epidemiologia" element={<LegacyEpidemiologyRedirect />} />
-              <Route path="/inteligencia" element={<RenderErrorBoundary><AnalyticsPage initialTab="atlas" /></RenderErrorBoundary>} />
-              <Route path="/comparacoes" element={<RenderErrorBoundary><AnalyticsPage initialTab="benchmark" /></RenderErrorBoundary>} />
-              <Route path="/analises" element={<Navigate to="/inteligencia" replace />} />
+              <Route path="/mapa" element={<Navigate to="/" replace />} />
+              <Route path="/epidemiologia" element={<Navigate to="/" replace />} />
+              <Route path="/inteligencia" element={<Navigate to="/" replace />} />
+              <Route path="/comparacoes" element={<Navigate to="/" replace />} />
+              <Route path="/analises" element={<Navigate to="/" replace />} />
               <Route path="/rede" element={<RenderErrorBoundary><NetworkPage /></RenderErrorBoundary>} />
               <Route path="/vacinacao" element={<RenderErrorBoundary><VaccinationPage /></RenderErrorBoundary>} />
               <Route path="/fontes" element={<SourcesPage />} />
@@ -147,8 +145,6 @@ function App() {
     {authOpen && <AuthDialog user={user} onClose={() => setAuthOpen(false)} />}
   </div>;
 }
-
-function LegacyEpidemiologyRedirect() { const location = useLocation(); return <Navigate to={`/mapa${location.search}`} replace />; }
 
 function NotFound() { return <div className="empty-state not-found"><CircleHelp size={30} /><b>Página não encontrada</b><Link to="/">Voltar ao início <ArrowRight size={14} /></Link></div>; }
 
