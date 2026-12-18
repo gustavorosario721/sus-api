@@ -17,6 +17,19 @@ function sourceMetadata(filters) {
     system: 'SINAN',
     databaseView: 'public.epidemiological_annual',
     period: '2019–2026',
+    population: {
+      publisher: 'Instituto Brasileiro de Geografia e Estatística (IBGE)',
+      dataset: 'SIDRA — Estimativas da População',
+      table: '6579',
+      variable: '9324',
+      sourceKey: 'ibge_sidra_6579',
+      availableYears: [2019, 2020, 2021, 2024, 2025, 2026],
+      unavailableYears: [2022, 2023],
+      territoryLevels: ['country', 'state', 'municipality'],
+      note: 'A tabela SIDRA 6579 não publica estimativas para 2022 e 2023; nesses anos a incidência permanece indisponível.',
+      referenceDate: '1º de julho de cada ano',
+      url: 'https://www.ibge.gov.br/estatisticas/sociais/populacao/9103-estimativas-de-populacao.html'
+    },
     note: filters.anos.includes(2026)
       ? 'O ano de 2026 é parcial e pode receber atualizações.'
       : 'Série anual publicada. Consulte a proveniência e a versão de cada registro.'

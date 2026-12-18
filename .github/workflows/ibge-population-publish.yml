@@ -1,0 +1,27 @@
+name: Publish IBGE population denominators
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install PostgreSQL driver
+        run: python -m pip install "psycopg[binary]>=3.2,<4"
+      - name: Load official IBGE/SIDRA estimates
+        env:
+          ACOLHESUS_DATABASE_URL: ${{ secrets.ACOLHESUS_DATABASE_URL }}
+          ACOLHESUS_DB_CA_CERT: ${{ secrets.ACOLHESUS_DB_CA_CERT }}
+        run: python scripts/ibge-population/import_population.py --publish

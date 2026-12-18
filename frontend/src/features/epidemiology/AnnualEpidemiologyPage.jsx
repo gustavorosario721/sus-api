@@ -20,7 +20,7 @@ const STATES = [
   ['RO','Rondônia'],['RR','Roraima'],['SC','Santa Catarina'],['SP','São Paulo'],
   ['SE','Sergipe'],['TO','Tocantins']
 ];
-const COLUMNS = [['notification_count','Notificações'],['probable_cases','Casos prováveis'],['confirmed_cases','Confirmados'],['discarded_cases','Descartados'],['incidence_rate_per_100k','Incidência / 100 mil']];
+const COLUMNS = [['notification_count','Notificações'],['probable_cases','Casos prováveis'],['confirmed_cases','Confirmados'],['discarded_cases','Descartados'],['population','População'],['incidence_rate_per_100k','Incidência / 100 mil']];
 const PAGE_SIZE = 50;
 const QUERY_PAGE_SIZE = 500;
 const showCount = value => value === null || value === undefined ? 'Indisponível' : formatNumber(value);
@@ -187,6 +187,7 @@ export default function AnnualEpidemiologyPage() {
   }, [rows]);
   const totals = comparisonGroups[0] || {};
   const hasPopulation = rows.length > 0 && rows.every(row => row.population !== null && row.population !== undefined && Number.isFinite(Number(row.population)));
+  const unavailablePopulationYears = filters.anos.filter(year => ['2022', '2023'].includes(year));
   const mapDisease = filters.doencas[0];
   const mapYear = Number(filters.anos[0]);
   const mapRows = useMemo(() => sourceRows.filter(row => row.disease === mapDisease && Number(row.reference_year) === mapYear), [sourceRows, mapDisease, mapYear]);
@@ -289,6 +290,7 @@ export default function AnnualEpidemiologyPage() {
         <span>Doenças: {filters.doencas.map(value => DISEASES.find(item => item[0] === value)?.[1]).join(', ')}</span>
         <span>Anos: {filters.anos.join(', ')}</span>
         <span>Território: {mapTerritory?.name || (filters.nivel === 'state' ? 'Unidades da Federação' : filters.uf ? 'Municípios de ' + filters.uf : 'Municípios do Brasil')}</span>
+        <span>Denominador: IBGE/SIDRA · estimativa de 1º de julho</span>
         <span>{formatNumber(result.pagination?.total || rows.length)} territórios publicados</span>
       </div>
       {comparisonGroups.length > 1 ? <section className="infographic-table-panel annual-comparison-summary"><div className="table-heading"><b>Comparação dos indicadores selecionados</b><span>Totais dos territórios carregados por combinação de doença e ano</span></div><div className="table-responsive data-table-wrap"><table className="table data-table"><thead><tr><th>Doença</th><th>Ano</th><th>Notificações</th><th>Casos prováveis</th><th>Confirmados</th><th>Descartados</th></tr></thead><tbody>{comparisonGroups.map(group => <tr key={`${group.disease}-${group.year}`}><td>{DISEASES.find(item => item[0] === group.disease)?.[1] || group.disease}</td><td>{group.year}</td><td>{showCount(group.notification_count)}</td><td>{showCount(group.probable_cases)}</td><td>{showCount(group.confirmed_cases)}</td><td>{showCount(group.discarded_cases)}</td></tr>)}</tbody></table></div></section> : <section className="dashboard-indicator-grid annual-kpis">
@@ -307,7 +309,7 @@ export default function AnnualEpidemiologyPage() {
             ? 'Brasil · Unidades da Federação'
             : filters.uf ? `Municípios · ${filters.uf}` : 'Brasil · Municípios')}
       />
-      {!hasPopulation && <div className="methodology-warning"><AlertCircle size={16} /><span>A incidência por 100 mil habitantes ficará indisponível até a carga das estimativas populacionais do IBGE para o mesmo ano e território.</span></div>}
+      {!hasPopulation && <div className="methodology-warning"><AlertCircle size={16} /><span>{unavailablePopulationYears.length ? `O IBGE/SIDRA não disponibiliza estimativas populacionais para ${unavailablePopulationYears.join(' e ')} na tabela 6579. A incidência desses anos permanece indisponível, sem interpolação ou substituição por dados do Censo.` : 'A incidência por 100 mil habitantes ficará indisponível quando não houver estimativa populacional oficial compatível com o mesmo ano e território.'}</span></div>}
       <section className="infographic-table-panel annual-table-panel">
         <div className="table-heading"><b>{mapTerritory ? 'Resultados · ' + mapTerritory.name : filters.nivel === 'state' ? 'Resultados por Unidade da Federação' : 'Resultados por município · ' + (filters.uf || 'Brasil inteiro')}</b>
           <button type="button" className="btn-outline-custom" onClick={() => exportCsv(rows, filters)} disabled={!rows.length}><Download size={14} /> Exportar CSV</button>
@@ -323,6 +325,7 @@ export default function AnnualEpidemiologyPage() {
               <td>{formatNumber(row.probable_cases)}</td>
               <td>{formatNumber(row.confirmed_cases)}</td>
               <td>{formatNumber(row.discarded_cases)}</td>
+              <td>{row.population === null || row.population === undefined ? '—' : formatNumber(row.population)}</td>
               <td>{row.incidence_rate_per_100k === null || row.incidence_rate_per_100k === undefined ? '—' : formatNumber(row.incidence_rate_per_100k)}</td>
             </tr>)}</tbody>
           </table>

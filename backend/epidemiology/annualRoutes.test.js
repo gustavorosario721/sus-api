@@ -46,11 +46,16 @@ test('rota anual entrega envelope padronizado para comparação de doenças, ano
     assert.equal(response.status, 200);
     assert.equal(body.data[0].notification_count, 80);
     assert.equal(body.data[0].probable_cases, 60);
+    assert.equal(body.data[0].population, 241000);
+    assert.equal(body.data[0].incidence_rate_per_100k, 24.9);
+    assert.equal(body.source.population.table, '6579');
     assert.equal(body.filters.nivel, 'municipality');
     assert.deepEqual(body.filters.doencas, ['dengue', 'zika']);
     assert.deepEqual(body.filters.anos, [2023, 2024]);
     assert.equal(body.meta.privacy.individualRecordsReturned, false);
     assert.ok(body.meta.indicators.incidence_rate_per_100k);
+    assert.deepEqual(body.source.population.availableYears, [2019, 2020, 2021, 2024, 2025, 2026]);
+    assert.deepEqual(body.source.population.unavailableYears, [2022, 2023]);
     assert.equal(body.meta.comparability.status, 'requires_methodology_context');
   });
   assert.ok(mock.calls.some(call => call[0] === 'eq' && call[1] === 'territory_code' && call[2] === '2927408'));
