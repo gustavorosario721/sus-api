@@ -55,15 +55,23 @@ export default function AnnualChartSuite({ rows = [], filters = {}, sourceLabel 
     <div className="annual-chart-context"><b>{context}</b><span>Indicador: {metricLabel.toLowerCase()} · Unidade: {unit}. Dados ausentes permanecem sem valor e não são convertidos em zero.</span></div>
     {!hasRows ? <EmptyChart>Não há registros disponíveis para construir gráficos neste recorte.</EmptyChart> : !hasAnyValue ? <EmptyChart>Os registros foram carregados, mas não há valores publicados para o indicador principal.</EmptyChart> : <div className="annual-chart-grid">
       {combinations.length === 1 && <ChartCard title={metric === INCIDENCE_METRIC ? "Territórios com maior incidência" : "Territórios com mais casos prováveis"} subtitle={`${seriesWithLabels[0]?.label || ''} · ${scopeLabel}. Exibidos até 15 territórios com valor publicado.`}>
-        <div className="annual-chart-plot"><ResponsiveContainer width="100%" height={Math.max(300, Math.min(560, ranked.slice(0, 15).length * 30 + 70))}>
-          <BarChart data={ranked.slice(0, 15)} layout="vertical" margin={{ top: 8, right: 20, bottom: 8, left: 12 }}>
-            <CartesianGrid strokeDasharray="3 3" horizontal={false} />
-            <XAxis type="number" tickFormatter={formatTick} label={{ value: unit, position: 'insideBottom', offset: -4 }} />
-            <YAxis type="category" dataKey="name" width={115} tick={{ fontSize: 10 }} />
-            <Tooltip formatter={value => [`${formatNumber(value)} ${unit}`, metricLabel]} />
-            <Bar dataKey="value" name={metricLabel} fill={seriesWithLabels[0]?.color || '#147f9a'} radius={[0, 5, 5, 0]} />
-          </BarChart>
-        </ResponsiveContainer></div>
+        <div className="annual-chart-plot annual-chart-ranking">
+          {ranked.slice(0, 15).map((item, index) => {
+            const maximum = Math.max(1, ...ranked.slice(0, 15).map(entry => entry.value));
+            const width = Math.max(0, Math.min(100, item.value / maximum * 100));
+            return <div className="annual-chart-ranking-row" key={`${item.disease}-${item.year}-${item.name}-${index}`}>
+              <div className="annual-chart-ranking-heading">
+                <span className="annual-chart-ranking-position">{index + 1}</span>
+                <b>{item.name}</b>
+                <strong>{formatNumber(item.value)}</strong>
+              </div>
+              <div className="annual-chart-ranking-track" role="img" aria-label={`${item.name}: ${formatNumber(item.value)} ${unit}`}>
+                <span style={{ width: `${width}%`, background: seriesWithLabels[0]?.color || '#147f9a' }} />
+              </div>
+            </div>;
+          })}
+          <p className="annual-chart-ranking-unit">Unidade: {unit}</p>
+        </div>
       </ChartCard>}
 
       {combinations.length > 1 && <ChartCard title="Comparação entre as séries consultadas" subtitle="Cada barra representa uma combinação de doença e ano, calculada sobre o conjunto completo de territórios retornados.">
