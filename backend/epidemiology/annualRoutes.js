@@ -23,6 +23,9 @@ function sourceMetadata(filters) {
       table: '6579',
       variable: '9324',
       sourceKey: 'ibge_sidra_6579',
+      availableYears: [2019, 2020, 2021, 2024, 2025, 2026],
+      unavailableYears: [2022, 2023],
+      note: 'A tabela SIDRA 6579 não publica estimativas para 2022 e 2023; nesses anos a incidência permanece indisponível.',
       referenceDate: '1º de julho de cada ano',
       url: 'https://www.ibge.gov.br/estatisticas/sociais/populacao/9103-estimativas-de-populacao.html'
     },
