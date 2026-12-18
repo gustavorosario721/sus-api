@@ -3,7 +3,9 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "engines": { "node": "22.x" },
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "dev": "concurrently -k \"npm:dev:api\" \"npm:dev:web\"",
     "dev:api": "node --watch backend/server.js",
@@ -13,8 +15,10 @@
     "start": "node backend/server.js",
     "test": "node --test",
     "check": "node scripts/check-source.mjs",
-    "data:sinan": "node scripts/sinan-annual/import-annual.mjs",
-    "data:sinan:publish": "node scripts/sinan-annual/import-annual.mjs --publish"
+    "data:sinan": "python scripts/sinan-annual/import_annual.py",
+    "data:sinan:publish": "python scripts/sinan-annual/import_annual.py --publish",
+    "data:sinan:test": "python scripts/sinan-annual/test_import_annual.py -v",
+    "data:sinan:check": "python -m py_compile scripts/sinan-annual/import_annual.py"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.119.2",

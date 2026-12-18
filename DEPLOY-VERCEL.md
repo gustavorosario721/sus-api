@@ -34,11 +34,11 @@ A rota `/api/epidemiologia/anual` lê a view `public.epidemiological_annual` no 
 
 ## Carga anual SINAN
 
-O importador é Node.js puro (Node 22); não exige runtime adicional nem instalação de pacotes de ETL.
+O importador é executado em Python 3.12. As dependências estão em `scripts/sinan-annual/requirements.txt`; instale-as no ambiente que executará a carga.
 
 1. Execute `npm run data:sinan` para processar a série oficial em dry-run e revisar a cobertura. Esse comando não grava nada no banco.
 2. Para publicar, configure `ACOLHESUS_DATABASE_URL` com a conexão do coletor autorizado do Supabase e, quando necessário, `ACOLHESUS_DB_CA_CERT`. Instale `psql` no ambiente de execução.
-3. Execute `npm run data:sinan:publish` deliberadamente. O comando publica os agregados por meio das funções privadas e versionadas do Supabase.
+3. Instale as dependências com `python -m pip install -r scripts/sinan-annual/requirements.txt` e execute `npm run data:sinan:publish` deliberadamente. O comando usa `psycopg` para publicar os agregados por meio das funções privadas e versionadas do Supabase; não exige `psql`.
 
 O workflow `.github/workflows/sinan-annual-validation.yml` valida importação e cobertura sem escrita por padrão. A publicação automatizada só é executada por `workflow_dispatch` com a opção de publicação habilitada e os segredos de ambiente configurados.
 
