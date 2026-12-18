@@ -265,11 +265,15 @@ export default function AnnualComparisonPanel({ initialFilters = {}, initialTerr
             disease: item.disease, year: String(item.year), uf
           });
         });
+        const selectedMunicipalities = series
+          .filter(item => item.territory === 'municipality' && /^\d{6,7}$/.test(String(item.municipalityCode || '')))
+          .map(item => ({ code: String(item.municipalityCode), name: item.municipalityName || '', uf: String(item.uf || '').toUpperCase() }));
         if (controller.current === current) onMapData?.({
           rows: mapRows,
           disease: first.disease,
           year: String(first.year),
           selectedUfs,
+          selectedMunicipalities,
           seriesConfigs: [...firstSeriesByUf.values()]
         });
       } else {
