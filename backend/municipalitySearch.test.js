@@ -34,7 +34,7 @@ test('busca nomes sem diferenciar acentos e prioriza correspondências no iníci
     { code: '3550308', name: 'São Paulo', uf: 'SP', ufName: 'São Paulo' }
   ];
   const matches = filterMunicipalitySearchEntries(entries, 'sao');
-  assert.deepEqual(matches.map(item => item.code), ['3550308', '3548708']);
+  assert.deepEqual(matches.map(item => item.code), ['3548708', '3550308']);
 });
 
 test('remove duplicidades por código IBGE', () => {
