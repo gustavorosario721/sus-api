@@ -173,3 +173,25 @@ test('comparison chart model uses separate bars for different territories or dis
   assert.equal(model.availableRows.length, 2);
   assert.deepEqual(model.rows.map(item => item.value), [10, 20]);
 });
+
+
+test('comparison chart model keeps numerical rows available, including an explicit zero', () => {
+  const model = buildAnnualComparisonChartData([
+    { id: 1, disease: 'dengue', year: '2025', territory: 'country', probable_cases: 120, label: 'Dengue · Brasil · 2025' },
+    { id: 2, disease: 'dengue', year: '2024', territory: 'country', probable_cases: 0, label: 'Dengue · Brasil · 2024' }
+  ]);
+  assert.equal(model.rows.length, 2);
+  assert.deepEqual(model.rows.map(item => item.value), [120, 0]);
+  assert.equal(model.availableRows.length, 2);
+});
+
+test('comparison chart model retains unavailable series for explicit rendering', () => {
+  const model = buildAnnualComparisonChartData([
+    { id: 1, disease: 'dengue', year: '2025', territory: 'country', probable_cases: null, label: 'Dengue · Brasil · 2025' },
+    { id: 2, disease: 'dengue', year: '2024', territory: 'country', probable_cases: 45, label: 'Dengue · Brasil · 2024' }
+  ]);
+  assert.equal(model.rows.length, 2);
+  assert.equal(model.rows[0].value, null);
+  assert.equal(model.rows[1].value, 45);
+  assert.deepEqual(model.availableRows.map(item => item.value), [45]);
+});
