@@ -17,6 +17,15 @@ function sourceMetadata(filters) {
     system: 'SINAN',
     databaseView: 'public.epidemiological_annual',
     period: '2019–2026',
+    population: {
+      publisher: 'Instituto Brasileiro de Geografia e Estatística (IBGE)',
+      dataset: 'SIDRA — Estimativas da População',
+      table: '6579',
+      variable: '9324',
+      sourceKey: 'ibge_sidra_6579_9324',
+      referenceDate: '1º de julho de cada ano',
+      url: 'https://www.ibge.gov.br/estatisticas/sociais/populacao/9103-estimativas-de-populacao.html'
+    },
     note: filters.anos.includes(2026)
       ? 'O ano de 2026 é parcial e pode receber atualizações.'
       : 'Série anual publicada. Consulte a proveniência e a versão de cada registro.'
