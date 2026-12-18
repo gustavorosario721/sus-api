@@ -78,8 +78,23 @@ class IbgePopulationTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "Cobertura SIDRA insuficiente"):
             IMPORTER.parse_sidra_rows(sidra_payload(rows), "municipality", (2025,))
 
-    def test_rejects_invalid_population_instead_of_converting_it_to_zero(self):
-        rows = [{"D1C": "2927408", "D2C": "2025", "D3C": "9324", "V": "..."}]
+    def test_skips_sidra_unavailable_municipal_estimate_without_fabricating_population(self):
+        rows = [{
+            "D1C": f"{code:07d}", "D2C": "2025", "D3C": "9324",
+            "V": "..." if code == 1100001 else "10000",
+        } for code in range(1100001, 1105571)]
+        missing = []
+        parsed = IMPORTER.parse_sidra_rows(
+            sidra_payload(rows), "municipality", (2025,), missing_rows=missing
+        )
+        self.assertEqual(len(parsed), 5569)
+        self.assertEqual(missing, [{
+            "territory_code": "1100001", "reference_year": 2025, "value": "..."
+        }])
+        self.assertNotIn("1100001", {row["territory_code"] for row in parsed})
+
+    def test_rejects_malformed_population_values(self):
+        rows = [{"D1C": "2927408", "D2C": "2025", "D3C": "9324", "V": "invalid"}]
         with self.assertRaisesRegex(RuntimeError, "População ausente ou inválida"):
             IMPORTER.parse_sidra_rows(sidra_payload(rows), "municipality", (2025,))
 
