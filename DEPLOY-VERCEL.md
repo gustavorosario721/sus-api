@@ -1,53 +1,55 @@
-# Publicação do frontend AcolheSUS na Vercel
+# Publicação na Vercel
 
-A Vercel hospeda somente a interface Vite. A API principal Node.js/Express e o Data Gateway autenticado estão no serviço Render `acolhesus`.
+O projeto publica a interface Vite e as rotas `/api/*` como funções Node por `api/index.js`. O Supabase continua sendo o banco de dados e a camada de autenticação; não remova as variáveis Supabase na Vercel.
 
-## Projeto Vercel
+## Configuração
 
-- Framework: Vite
 - Root Directory: `.`
 - Install Command: `npm ci`
 - Build Command: `npm run build`
 - Output Directory: `frontend/dist`
 - Node.js: `22.x`
 
-## Variáveis Vercel
+### Variáveis do frontend (Build Environment)
 
-Configure para Production e Preview:
+- `VITE_SUPABASE_URL`: URL do projeto Supabase.
+- `VITE_SUPABASE_PUBLISHABLE_KEY`: chave publishable/anon do Supabase.
+- `VITE_API_BASE_URL`: `/api` (padrão do projeto).
 
-| Nome | Valor |
-|---|---|
-| `VITE_API_BASE_URL` | `https://healthdata-data-gateway.onrender.com/api` |
-| `VITE_SUPABASE_URL` | URL do projeto Supabase |
-| `VITE_SUPABASE_PUBLISHABLE_KEY` | Chave publishable do Supabase |
+### Variáveis server-side (Environment Variables)
 
-Variáveis `VITE_*` são incorporadas durante o build e entram em vigor somente na próxima publicação. A chave publishable serve para Auth e funcionalidades de conta. Nunca coloque `SUPABASE_SECRET_KEY` em variável `VITE_*`.
+- `SUPABASE_URL`: URL do projeto Supabase.
+- `SUPABASE_SECRET_KEY`: chave secreta do Supabase, exclusiva do servidor.
+- `HEALTH_API_BASE_URL`: `https://apidadosabertos.saude.gov.br`.
+- `HEALTH_API_SWAGGER_URL`: `https://apidadosabertos.saude.gov.br/static/swagger.json`.
+- `CORS_ORIGINS`: lista de origens permitidas quando aplicável.
 
-## Variáveis Render
+Nunca cadastre `SUPABASE_SECRET_KEY`, service role ou `ACOLHESUS_DATABASE_URL` em variáveis `VITE_`, no frontend ou no repositório.
 
-No serviço Render `acolhesus`, mantenha o comando atual que inicia `services/data-gateway/server.js`. Esse servidor também monta a API principal sob `/api`, preservando as rotas `/health` e `/v1/proxy`.
+## Banco Supabase
 
-Configure no ambiente Render:
+Antes do primeiro deploy, aplique em ordem as migrações SQL de `supabase/migrations`. Elas criam o perfil, favoritos, filtros, histórico, visualizações de mapa, preferências, políticas RLS e a view epidemiológica anual. Configure também a URL de redirecionamento de autenticação no painel Supabase para o domínio publicado e habilite Google OAuth somente se o provedor estiver configurado.
 
-- `SUPABASE_URL=https://aujivolkrxcqddzjcbiw.supabase.co`
-- `SUPABASE_SECRET_KEY` — chave secret do projeto, exclusivamente server-side
-- `RENDER_DATA_GATEWAY_URL=https://healthdata-data-gateway.onrender.com`
-- `RENDER_DATA_GATEWAY_TOKEN` — token existente do Data Gateway
-- `CORS_ORIGINS` — domínios Vercel exatos autorizados, separados por vírgula
+A rota `/api/epidemiologia/anual` lê a view `public.epidemiological_annual` no Supabase. Sem `SUPABASE_URL` e `SUPABASE_SECRET_KEY` no ambiente server-side, a rota responde como indisponível; não existe fallback para JSON local.
 
-A chave secret deve ficar somente no Render. Nunca a copie para o navegador, para qualquer variável `VITE_*` ou para o Git.
+## Carga anual SINAN
+
+O importador é Node.js puro (Node 22); não exige runtime adicional nem instalação de pacotes de ETL.
+
+1. Execute `npm run data:sinan` para processar a série oficial em dry-run e revisar a cobertura. Esse comando não grava nada no banco.
+2. Para publicar, configure `ACOLHESUS_DATABASE_URL` com a conexão do coletor autorizado do Supabase e, quando necessário, `ACOLHESUS_DB_CA_CERT`. Instale `psql` no ambiente de execução.
+3. Execute `npm run data:sinan:publish` deliberadamente. O comando publica os agregados por meio das funções privadas e versionadas do Supabase.
+
+O workflow `.github/workflows/sinan-annual-validation.yml` valida importação e cobertura sem escrita por padrão. A publicação automatizada só é executada por `workflow_dispatch` com a opção de publicação habilitada e os segredos de ambiente configurados.
 
 ## Verificação
 
-- `GET https://healthdata-data-gateway.onrender.com/health` — health check do Data Gateway existente.
-- `GET https://healthdata-data-gateway.onrender.com/api/health` — health check da API AcolheSUS.
-- `GET https://healthdata-data-gateway.onrender.com/api/epidemiologia/anual?doencas=dengue,zika&anos=2024,2025&nivel=state` — consulta anual comparativa, depois de configurar a chave secret e confirmar a view.
+- `/api/health` — estado da API.
+- `/api/geo/estados` — malha oficial estadual.
+- `/api/geo/busca?q=Campinas` — busca territorial pelo IBGE.
+- `/api/epidemiologia/anual?doencas=dengue,zika&anos=2024,2025&nivel=state` — agregados da view Supabase.
 
-O build local valida a compilação, não a conectividade real com o Supabase. Para validar integração de dados, teste a consulta anual após configurar a chave no Render.
-
-## Desenvolvimento local
-
-Use `VITE_API_BASE_URL=/api`; o proxy Vite encaminha para `http://localhost:4000`.
+## Desenvolvimento
 
 ```bash
 npm ci
@@ -56,3 +58,5 @@ npm test
 npm run build
 npm run dev
 ```
+
+O comando `npm run dev` inicia a API local em `http://localhost:4000` e o Vite em `http://localhost:5173`.

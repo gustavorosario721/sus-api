@@ -3,13 +3,15 @@ const safeText = value => String(value ?? '').replace(/[<>\r\n]+/g, ' ').trim().
 
 const PAGE_GUIDES = {
   '/': 'Na Visão geral, use os cartões e os atalhos para entrar nos módulos. Os indicadores só devem ser interpretados junto da fonte, do período e do recorte informado.',
-  '/mapa': 'No Mapa interativo, arraste para navegar, use a roda ou os controles para aproximar e afastar e selecione uma UF para abrir a visão municipal. O painel Camadas controla limites, rede de saúde, concentração de registros e atrativos turísticos. Alterne entre 3D e 2D nos controles do mapa. Clique em um atrativo para ver o nome, a categoria e a referência cartográfica. Os monumentos são modelos cartográficos ilustrativos, não réplicas arquitetônicas em escala real.',
-  '/rede': 'Na Rede de saúde, escolha a consulta disponível no catálogo, informe os filtros necessários e execute a busca. Os pontos georreferenciados podem ser explorados no mapa; agrupamentos ajudam a navegar quando há muitos estabelecimentos. O código CNES identifica o estabelecimento quando retornado pela fonte.',
-  '/epidemiologia': 'Em Epidemiologia, escolha a doença ou agravo e o recorte territorial e temporal disponível. Leia sempre a medida, a competência e o escopo. Contagem de registros não é automaticamente incidência ou risco: isso exige denominador e método epidemiológico compatíveis.',
-  '/vacinacao': 'Em Vacinação, selecione uma base do PNI no catálogo, preencha os filtros realmente necessários e consulte. Depois confira fonte, competência, página e registros recebidos. Doses registradas não são sinônimo de cobertura vacinal: cobertura exige população-alvo e denominador compatíveis.',
-  '/analises': 'No Infográfico, escolha o recurso, faça uma consulta e transforme somente os dados retornados em gráficos e leituras visuais. Confira os filtros, a fonte e as notas metodológicas antes de comparar grupos.',
+  '/mapa': 'No mapa epidemiológico 2D, pesquise pelo nome do estado, pela sigla, pelo município ou pelo código IBGE. Selecione uma UF para carregar suas geometrias municipais. Os valores representam somente agregados oficiais disponíveis; um território sem valor não equivale a zero.',
+  '/inteligencia': 'Em Inteligência e infográficos, escolha um recurso e use somente as medidas e dimensões efetivamente disponíveis. Confira filtros, fonte, período, cobertura e notas metodológicas antes de comparar grupos.',
+  '/rede': 'Na Rede de saúde, escolha uma consulta do catálogo CNES, informe os filtros disponíveis e execute a busca. Confira a fonte, a competência e o escopo da resposta.',
+  '/vacinacao': 'Em Vacinação, selecione uma base do PNI no catálogo, preencha os filtros disponíveis e consulte. Doses registradas não são sinônimo de cobertura vacinal: cobertura exige população-alvo e denominador compatíveis.',
+  '/comparacoes': 'Em Comparações territoriais, selecione as UFs e municípios que deseja comparar. A seleção não tem um limite fixo; os mapas 2D aparecem em páginas para manter a navegação leve.',
   '/fontes': 'Em Fontes e metodologia, consulte de onde vêm os dados, os limites de cada integração, a referência temporal e a forma como os resultados são tratados. Quando uma informação não estiver disponível na resposta oficial, a plataforma deve sinalizar essa ausência.',
   '/salvos': 'Em Consultas salvas, você pode voltar a uma consulta que tenha sido salva, conferir os filtros registrados e retomar a exploração. Salvar uma consulta não congela os dados da fonte: uma nova execução pode retornar valores diferentes.',
+  '/sobre': 'O AcolheSUS é um projeto acadêmico para explorar dados públicos de saúde com transparência metodológica. Não é um sistema oficial de vigilância nem substitui atendimento médico.',
+  '/doencas': 'Os perfis das doenças apresentam informações educativas e fontes oficiais. Para uma avaliação individual, procure um serviço de saúde.',
 };
 
 function activeFilters(context) {
@@ -36,12 +38,13 @@ function has(query, pattern) {
 export function resolveAssistantNavigation(question) {
   const query = normalize(question);
   const routes = [
-    { path: '/mapa', label: 'Abrir mapa interativo', pattern: /\b(mapa|3d|2d|ponto turistico|atrativo|cristo redentor|elevador lacerda|territorio|municipio no mapa)\b/ },
+    { path: '/mapa', label: 'Abrir mapa epidemiológico 2D', pattern: /\b(mapa|2d|territorio|municipio no mapa)\b/ },
     { path: '/rede', label: 'Abrir rede de saúde', pattern: /\b(ubs|posto de saude|hospital|estabelecimento|cnes|unidade de saude|rede de saude)\b/ },
     { path: '/vacinacao', label: 'Abrir vacinação', pattern: /\b(vacina|vacinacao|imunizacao|pni|dose aplicada)\b/ },
-    { path: '/epidemiologia', label: 'Abrir epidemiologia', pattern: /\b(dengue|zika|chikungunya|arbovirose|epidemiologia|incidencia)\b/ },
+    { path: '/inteligencia', label: 'Abrir inteligência e infográficos', pattern: /\b(infografico|grafico|analise visual)\b/ },
+    { path: '/mapa', label: 'Abrir mapa epidemiológico 2D', pattern: /\b(dengue|zika|chikungunya|arbovirose|epidemiologia|incidencia)\b/ },
+    { path: '/comparacoes', label: 'Abrir comparações territoriais', pattern: /\b(comparar|comparacao|territorios|territorial)\b/ },
     { path: '/fontes', label: 'Consultar fontes e metodologia', pattern: /\b(fonte|origem|procedencia|metodologia|api oficial|dados abertos)\b/ },
-    { path: '/analises', label: 'Abrir infográfico', pattern: /\b(infografico|grafico|visualizacao|analise visual)\b/ },
     { path: '/salvos', label: 'Ver consultas salvas', pattern: /\b(consulta salva|consultas salvas|salvei|salvar consulta)\b/ },
   ];
   const route = routes.find(item => item.pattern.test(query));
@@ -60,7 +63,7 @@ export async function requestAssistantResponse({ question, context = {} }) {
   if (!query) return 'Escreva uma dúvida ou escolha uma das sugestões para começar.';
 
   if (has(query, /\b(oi|ola|bom dia|boa tarde|boa noite|obrigad[oa])\b/)) {
-    return 'Olá! Eu sou a gotinha guia do acolheSUS. Posso ensinar a usar os módulos, orientar a navegação do mapa 3D e explicar filtros, fontes e indicadores. O que você gostaria de fazer?';
+    return 'Olá! Eu sou a gotinha guia do acolheSUS. Posso ensinar a usar os módulos, orientar a navegação do mapa 2D e explicar filtros, fontes e indicadores. O que você gostaria de fazer?';
   }
 
   if (has(query, /sintoma|tratamento|diagnost|qual vacina devo|posso tomar|recomendacao clinica|dose devo tomar|estou doente|tenho febre/)) {
@@ -72,9 +75,9 @@ export async function requestAssistantResponse({ question, context = {} }) {
     return `${guide}\n\nDica: também posso explicar a fonte, o período, os filtros e os limites do resultado que estiver visível nesta tela.`;
   }
 
-  if (has(query, /mapa|3d|2d|camada|atrativo|turismo|cristo|lacerda|navegar no territorio/)) {
+  if (has(query, /mapa|2d|camada|navegar no territorio/)) {
     if (context.path === '/mapa') return PAGE_GUIDES['/mapa'];
-    return 'O mapa interativo permite explorar as Unidades da Federação, municípios, rede de saúde e atrativos turísticos. No modo 3D, arraste para girar a visão, aproxime com a roda do mouse e use Camadas para ligar ou desligar os elementos. Clique em uma UF para detalhar os municípios.';
+    return 'O mapa epidemiológico 2D permite pesquisar estados e municípios pelo nome ou código IBGE. Selecione uma UF para carregar a malha municipal sob demanda. A legenda distingue territórios com valor de territórios sem dado; ausência não significa zero.';
   }
 
   if (has(query, /fonte|origem|dados vieram|procedencia|competencia|periodo|referencia/)) {

@@ -13,7 +13,9 @@ import { PARAMETER_LABELS, QueryField, splitQueryFields, stateDisplayName, strip
 import { DataTable, ErrorPanel, Loading, PageHeading } from '../../components/ui.jsx';
 import { useAssistantPageContext } from '../assistant/AssistantContext.jsx';
 import IntelligenceSuite from './IntelligenceSuite.jsx';
-export function AnalyticsPage() {
+import InfographicCharts from './InfographicCharts.jsx';
+import { resolveUfSigla } from './territoryUtils.js';
+export function AnalyticsPage({ initialTab = 'atlas' }) {
   const [resource, setResource] = useState('dengue');
   const [schema, setSchema] = useState(null);
   const [params, setParams] = useState({});
@@ -65,12 +67,20 @@ export function AnalyticsPage() {
     endereco_estabelecimento: 'UF do endereço do estabelecimento',
     mista: 'Bases territoriais mistas (ver tabela)'
   };
-  const byState = (Array.isArray(analytics?.byState) ? analytics.byState : []).map(item => ({
-    ...item,
-    _key: `${item.basis || ''}\u0000${item.name}`,
-    name: item.basis
-      ? `${stateDisplayName(item.name)} · ${basisLabels[item.basis] || item.basis}`
-      : stateDisplayName(item.name)
+  const byState = (Array.isArray(analytics?.byState) ? analytics.byState : []).map(item => {
+    const rawName = String(item.name ?? '').trim();
+    return {
+      ...item,
+      rawName,
+      sigla: resolveUfSigla(rawName),
+      _key: `${item.basis || ''}\u0000${rawName}`,
+      name: item.basis
+        ? `${stateDisplayName(rawName)} · ${basisLabels[item.basis] || item.basis}`
+        : stateDisplayName(rawName)
+    };
+  });
+  const byMunicipality = (Array.isArray(analytics?.byMunicipality) ? analytics.byMunicipality : []).map(item => ({
+    ...item, _key: String(item.name ?? '')
   }));
   const byCategory = Array.isArray(analytics?.byCategory) && analytics.byCategory.length
     ? analytics.byCategory
@@ -158,7 +168,18 @@ export function AnalyticsPage() {
         <article className="infographic-story-card infographic-story-secondary"><span className="eyebrow">COMPOSIÇÃO EM DESTAQUE</span><div className="infographic-story-value">{leadingCategory?.name || '—'}</div><p>{leadingCategory ? `Categoria com maior valor no conjunto exibido: ${formatNumber(leadingCategory.value)}. A leitura se limita à página consultada.` : (dimensions.composition?.reason || 'Nenhuma categoria foi reconhecida na resposta atual.')}</p></article>
         <article className="infographic-method-card"><ShieldCheck size={19} /><div><b>Como ler estes números</b><p>Este infográfico descreve somente o recorte devolvido pela fonte. Não representa automaticamente totais nacionais, incidência, cobertura vacinal ou risco populacional.</p></div></article>
       </section>
-      <IntelligenceSuite result={result} resource={resource} rows={rows} filters={resultFilters} />
+      <InfographicCharts
+        byYear={Array.isArray(analytics?.byYear) ? analytics.byYear : []}
+        byState={byState}
+        byMunicipality={byMunicipality}
+        byCategory={byCategory}
+        dimensions={dimensions}
+        compositionNotApplicable={compositionNotApplicable}
+        measureLabel={seriesLabel}
+        sourceLabel={result.source?.label || resource}
+        referencePeriod={result.source?.competence || 'não informada'}
+      />
+      <IntelligenceSuite result={result} resource={resource} rows={rows} filters={resultFilters} initialTab={initialTab} />
       <div className="infographic-actions"><button type="button" className="btn-outline-custom" onClick={() => setShowTable(value => !value)}><ClipboardList size={14} /> {showTable ? 'Ocultar tabela de dados' : 'Ver tabela de dados'}</button><button type="button" className="btn-outline-custom" onClick={() => downloadCsv(rows, 'acolhesus-registros-da-pagina.csv', { 'Fonte': result.source?.label, 'Referência': result.source?.competence, 'Filtros aplicados': activeFilterEntries.map(([name, value]) => `${PARAMETER_LABELS[name] || name}: ${value}`).join(' · ') || 'Nenhum', 'Página exportada': result.pagination?.page, 'Linhas exportadas': rows.length, 'Total informado pela fonte': result.totalRecordsReported, 'Consultado em': result.fetchedAt, 'Nota': analytics?.note })} disabled={!rows.length}><Download size={14} /> Exportar registros desta página</button><button type="button" className="btn-primary-custom" onClick={printReport}><Download size={14} /> Imprimir / salvar PDF</button></div>
       {showTable && <section className="infographic-table-panel"><div className="table-heading"><b>Registros que originaram as visualizações</b><span>{formatNumber(rows.length)} linhas nesta página</span></div>{rows.length ? <DataTable rows={rows.slice(0, 100)} /> : <div className="infographic-chart-empty">A fonte não retornou linhas para exibição.</div>}</section>}
       {result.privacy?.suppressedGroups > 0 && <div className="methodology-warning"><ShieldCheck size={16} /><span>{formatNumber(result.privacy.suppressedGroups)} grupos foram omitidos por regra de privacidade. Nenhum valor foi reconstruído ou estimado.</span></div>}

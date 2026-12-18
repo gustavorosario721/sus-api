@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Globe2, LogIn, LogOut, ShieldCheck, Users, X } from 'lucide-react';
 import { supabase, authReady } from '../supabase.js';
 
-const CANONICAL_APP_URL = 'https://acolhe-sus.vercel.app';
 
 export function AuthLoadingScreen() {
   return <div className="auth-gate-status" role="status"><span className="spinner-border" /><b>Verificando sua sessão…</b><small>Aguarde enquanto confirmamos seu acesso.</small></div>;
@@ -23,7 +22,7 @@ export function AuthDialog({ user, onClose, required = false }) {
       let result;
       if (mode === 'login') result = await supabase.auth.signInWithPassword({ email, password });
       else if (mode === 'signup') result = await supabase.auth.signUp({ email, password });
-      else result = await supabase.auth.resetPasswordForEmail(email, { redirectTo: CANONICAL_APP_URL });
+      else result = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/` });
       setMessage(result?.error?.message || (mode === 'login' ? 'Login realizado.' : mode === 'signup' ? 'Cadastro iniciado. Confira seu e-mail se a confirmação estiver habilitada.' : 'Instruções de recuperação enviadas, caso o endereço esteja cadastrado.'));
       if (!result?.error && mode === 'login') window.setTimeout(onClose, 500);
     } catch (error) { setMessage(error.message || 'Não foi possível concluir a operação de autenticação.'); }
@@ -36,7 +35,7 @@ export function AuthDialog({ user, onClose, required = false }) {
     try {
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
-        options: { redirectTo: CANONICAL_APP_URL }
+        options: { redirectTo: `${window.location.origin}/` }
       });
       if (error) setMessage(error.message || 'Não foi possível iniciar o acesso com Google.');
     } catch (error) {

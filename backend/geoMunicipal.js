@@ -41,6 +41,25 @@ export function namesFromLocalidades(list) {
   return names;
 }
 
+/** Encontra a localidade pelo prefixo de seis dígitos usado em algumas bases legadas. */
+export function municipalitiesMatchingCodePrefix(list, prefix) {
+  if (!/^\d{6}$/.test(String(prefix ?? '')) || !Array.isArray(list)) return [];
+  const matches = new Map();
+  for (const item of list) {
+    const code = String(item?.id ?? '').replace(/\D/g, '');
+    if (!/^\d{7}$/.test(code) || !code.startsWith(prefix) || !item?.nome || matches.has(code)) continue;
+    const uf = item?.microrregiao?.mesorregiao?.UF || item?.['regiao-imediata']?.['regiao-intermediaria']?.UF;
+    const state = IBGE_UFS.find(candidate => candidate.id === code.slice(0, 2));
+    matches.set(code, {
+      code,
+      name: item.nome,
+      uf: uf?.sigla || state?.sigla || '',
+      ufName: uf?.nome || uf?.sigla || state?.sigla || ''
+    });
+  }
+  return [...matches.values()];
+}
+
 /**
  * Normaliza a malha municipal: mantém apenas feições com código IBGE de 7 dígitos,
  * padroniza a propriedade codarea e completa o nome quando a malha não o informa.

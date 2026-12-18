@@ -57,6 +57,7 @@ export const getInfographicData = (id, params = {}, options = {}) => {
 export const getGeoStates = () => request('/geo/estados');
 export const getGeoMunicipalities = codes => request(`/geo/municipios?codigos=${encodeURIComponent(codes.join(','))}`);
 export const getGeoStateMunicipalities = uf => request(`/geo/estados/${encodeURIComponent(uf)}/municipios`);
+export const searchGeoPlaces = (term, options = {}) => request(`/geo/busca?q=${encodeURIComponent(term)}`, options);
 
 export const getAnnualEpidemiology = (params = {}, options = {}) => {
   const search = new URLSearchParams(params);

@@ -10,14 +10,16 @@ import {
 } from 'lucide-react';
 import { getDengueAnnualEpidemiology, getResourceData, getResourceSchema, getSources } from '../../api.js';
 import { supabase } from '../../supabase.js';
+import { useAuth } from '../../hooks/useAuth.js';
 import FacilityMap from '../maps/FacilityMap.jsx';
 import EpidemiologicalMap from '../maps/EpidemiologicalMap.jsx';
 import { downloadCsv, facilityPoint, formatDate, formatNumber, recordsFrom } from '../../lib/data.js';
 import { PARAMETER_LABELS, QueryField, displaySavedFilters, splitQueryFields, stripUnsupportedYearFilter, validateVisibleFilters } from './queryFields.jsx';
 import { DataTable, ErrorPanel, Loading, StatusPill } from '../../components/ui.jsx';
 import { useAssistantPageContext } from '../assistant/AssistantContext.jsx';
-export function ResourceExplorer({ initialResource, allowedResources, user, onOpenAuth, onResultChange, withMap = false, immersiveMap = false, title = 'Explorar dados' }) {
+export function ResourceExplorer({ initialResource, allowedResources, onResultChange, withMap = false, immersiveMap = false, title = 'Explorar dados' }) {
   const location = useLocation();
+  const { user } = useAuth();
   const mapViewId = new URLSearchParams(location.search).get('mapview');
   const [resource, setResource] = useState(initialResource);
   const [available, setAvailable] = useState([]);
@@ -66,7 +68,7 @@ export function ResourceExplorer({ initialResource, allowedResources, user, onOp
     setResult(null);
     setError(null);
     if (resource === 'dengue') {
-      setSchema({ parameters: [], path: '/api/epidemiologia/dengue', summary: 'Consulta os dados anuais agregados de Dengue publicados no Supabase.' });
+      setSchema({ parameters: [], path: '/api/epidemiologia/dengue', summary: 'Consulta os dados públicos de Dengue disponíveis pelo backend.' });
       setLoadingSchema(false);
       return () => { active = false; };
     }
@@ -118,15 +120,19 @@ export function ResourceExplorer({ initialResource, allowedResources, user, onOp
       setResultFilters(cleanFilters);
       onResultChange?.(data, cleanFilters, resource);
       if (user && supabase) {
-        const { error: historyError } = await supabase.from('search_history').insert({ user_id: user.id, source_key: resource, filters: cleanFilters, result_count: data.records?.length || 0 });
-        if (historyError) setSaveMessage('Consulta concluída, mas não foi possível registrar no histórico da conta.');
+        const { error: historyError } = await supabase.from('search_history').insert({
+          user_id: user.id, source_key: resource, filters: cleanFilters, result_count: data.records?.length || 0
+        });
+        if (historyError) setSaveMessage('Consulta concluída, mas o histórico não foi sincronizado com o Supabase.');
+      } else {
+        setSaveMessage('Consulta concluída. Entre na sua conta para sincronizar o histórico com o Supabase.');
       }
     } catch (err) {
       if (err.name !== 'AbortError') setError(err);
     } finally {
       if (requestController.current === controller) setLoadingData(false);
     }
-  }, [resource, params, schema, user, onResultChange, dengueFilters]);
+  }, [resource, params, schema, onResultChange, dengueFilters, user?.id]);
 
   useEffect(() => {
     const query = new URLSearchParams(location.search);
@@ -151,17 +157,16 @@ export function ResourceExplorer({ initialResource, allowedResources, user, onOp
   }, [available, allowedSet, initialResource]);
   const selectedLabel = visibleResources.find(item => item.id === resource)?.label || title;
   const save = async () => {
-    if (!user) { onOpenAuth(); return; }
-    if (!supabase) { setSaveMessage('O salvamento de filtros exige a conexão com o Supabase.'); return; }
+    if (!user) { window.dispatchEvent(new Event('acolhesus:open-auth')); return; }
+    if (!supabase) { setSaveMessage('Configure as variáveis públicas do Supabase para sincronizar seus registros.'); return; }
     const label = visibleResources.find(item => item.id === resource)?.label || resource;
     const cleanFilters = Object.fromEntries(Object.entries(params).filter(([, value]) => String(value ?? '').trim() !== ''));
-    const [savedFilter, favorite] = await Promise.all([
+    const [filterResult, favoriteResult] = await Promise.all([
       supabase.from('saved_filters').insert({ user_id: user.id, name: label, source_key: resource, filters: cleanFilters }),
       supabase.from('favorite_searches').insert({ user_id: user.id, name: label, source_key: resource, filters: cleanFilters })
     ]);
-    setSaveMessage(savedFilter.error || favorite.error
-      ? 'Não foi possível salvar todos os itens. Confira a conexão da conta.'
-      : 'Filtro e favorito salvos na sua conta.');
+    const issue = filterResult.error || favoriteResult.error;
+    setSaveMessage(issue ? `Não foi possível sincronizar no Supabase: ${issue.message}` : 'Filtro e favorito salvos na sua conta Supabase.');
   };
 
   const { basic: basicFields, advanced: advancedFields } = splitQueryFields(resource, schema);
@@ -242,11 +247,11 @@ export function ResourceExplorer({ initialResource, allowedResources, user, onOp
         </select>
       </div>
       <div className="query-help-line"><CheckCircle2 size={14} /><span>Não é necessário preencher todos os filtros. Em branco, usamos os parâmetros padrão da fonte oficial.</span></div>
-      {resource === 'dengue' && <div className="dynamic-fields query-basic-fields dengue-supabase-filters">
-        <div className="field-wrap"><label htmlFor="dengue-supabase-year">Ano de referência</label><select id="dengue-supabase-year" className="form-select" value={dengueFilters.ano} onChange={event => setDengueFilters(previous => ({ ...previous, ano: event.target.value }))}>{Array.from({ length: 8 }, (_, index) => String(2026 - index)).map(year => <option value={year} key={year}>{year}{year === '2026' ? ' · parcial' : ''}</option>)}</select></div>
-        <div className="field-wrap"><label htmlFor="dengue-supabase-level">Abrangência</label><select id="dengue-supabase-level" className="form-select" value={dengueFilters.nivel} onChange={event => setDengueFilters(previous => ({ ...previous, nivel: event.target.value, uf: previous.uf || 'BA' }))}><option value="state">Unidades da Federação</option><option value="municipality">Municípios</option></select></div>
-        <div className="field-wrap"><label htmlFor="dengue-supabase-uf">UF {dengueFilters.nivel === 'municipality' ? '*' : '(opcional)'}</label><select id="dengue-supabase-uf" className="form-select" value={dengueFilters.uf} onChange={event => setDengueFilters(previous => ({ ...previous, uf: event.target.value }))}><option value="">Todas as UFs</option>{[['AC','Acre'],['AL','Alagoas'],['AP','Amapá'],['AM','Amazonas'],['BA','Bahia'],['CE','Ceará'],['DF','Distrito Federal'],['ES','Espírito Santo'],['GO','Goiás'],['MA','Maranhão'],['MT','Mato Grosso'],['MS','Mato Grosso do Sul'],['MG','Minas Gerais'],['PA','Pará'],['PB','Paraíba'],['PR','Paraná'],['PE','Pernambuco'],['PI','Piauí'],['RJ','Rio de Janeiro'],['RN','Rio Grande do Norte'],['RS','Rio Grande do Sul'],['RO','Rondônia'],['RR','Roraima'],['SC','Santa Catarina'],['SP','São Paulo'],['SE','Sergipe'],['TO','Tocantins']].map(([uf, name]) => <option value={uf} key={uf}>{name}</option>)}</select></div>
-        <small className="field-hint">Dengue em teste: consulta somente os agregados já publicados no Supabase para 2019–2026. Não consulta a API DEMAS em tempo real.</small>
+      {resource === 'dengue' && <div className="dynamic-fields query-basic-fields dengue-annual-filters">
+        <div className="field-wrap"><label htmlFor="dengue-annual-year">Ano de referência</label><select id="dengue-annual-year" className="form-select" value={dengueFilters.ano} onChange={event => setDengueFilters(previous => ({ ...previous, ano: event.target.value }))}>{Array.from({ length: 8 }, (_, index) => String(2026 - index)).map(year => <option value={year} key={year}>{year}{year === '2026' ? ' · parcial' : ''}</option>)}</select></div>
+        <div className="field-wrap"><label htmlFor="dengue-annual-level">Abrangência</label><select id="dengue-annual-level" className="form-select" value={dengueFilters.nivel} onChange={event => setDengueFilters(previous => ({ ...previous, nivel: event.target.value, uf: previous.uf || 'BA' }))}><option value="state">Unidades da Federação</option><option value="municipality">Municípios</option></select></div>
+        <div className="field-wrap"><label htmlFor="dengue-annual-uf">UF {dengueFilters.nivel === 'municipality' ? '*' : '(opcional)'}</label><select id="dengue-annual-uf" className="form-select" value={dengueFilters.uf} onChange={event => setDengueFilters(previous => ({ ...previous, uf: event.target.value }))}><option value="">Todas as UFs</option>{[['AC','Acre'],['AL','Alagoas'],['AP','Amapá'],['AM','Amazonas'],['BA','Bahia'],['CE','Ceará'],['DF','Distrito Federal'],['ES','Espírito Santo'],['GO','Goiás'],['MA','Maranhão'],['MT','Mato Grosso'],['MS','Mato Grosso do Sul'],['MG','Minas Gerais'],['PA','Pará'],['PB','Paraíba'],['PR','Paraná'],['PE','Pernambuco'],['PI','Piauí'],['RJ','Rio de Janeiro'],['RN','Rio Grande do Norte'],['RS','Rio Grande do Sul'],['RO','Rondônia'],['RR','Roraima'],['SC','Santa Catarina'],['SP','São Paulo'],['SE','Sergipe'],['TO','Tocantins']].map(([uf, name]) => <option value={uf} key={uf}>{name}</option>)}</select></div>
+        <small className="field-hint">O período e a classificação exibidos dependem dos campos publicados pela API do Ministério da Saúde.</small>
       </div>}
       {loadingSchema ? <Loading label="Preparando os filtros…" /> : <>
         {basicFields.length > 0 ? <div className="dynamic-fields query-basic-fields">
@@ -255,7 +260,7 @@ export function ResourceExplorer({ initialResource, allowedResources, user, onOp
           <Search size={17} /><span>{resource.startsWith('vaccination')
             ? 'Esta base de vacinação não exige filtros. Clique em consultar para buscar os registros publicados pelo PNI.'
             : resource === 'dengue'
-              ? 'Dengue usa os agregados anuais do Supabase. Selecione o ano e o recorte territorial acima para consultar os totais publicados.'
+              ? 'Selecione o ano e o recorte territorial acima para consultar os dados disponíveis pelo backend.'
               : 'Esta fonte não exige filtros para iniciar. A primeira página será carregada automaticamente.'}</span>
         </div>}
         {advancedFields.length > 0 && <details className="advanced-filters">
@@ -284,9 +289,9 @@ export function ResourceExplorer({ initialResource, allowedResources, user, onOp
       {immersiveMap && <section className="map-stage-section" aria-label="Explorador geográfico de estabelecimentos">
         <div className="map-stage-heading">
           <div><span className="eyebrow">INTELIGÊNCIA TERRITORIAL</span><h2>Explore a rede de saúde no território</h2><p>Movimente o mapa, aproxime regiões e selecione um estabelecimento para ver seus dados cadastrais.</p></div>
-          <span className="map-stage-status"><i /> MapLibre · OpenFreeMap · IBGE</span>
+          <span className="map-stage-status"><i /> Leaflet 2D · OpenStreetMap · CNES</span>
         </div>
-        <FacilityMap rows={rows} full user={user} onOpenAuth={onOpenAuth} filters={{ resource, query: mapQuery }} mapViewId={mapViewId} selectedId={selectedFacilityId} onSelectPoint={setSelectedFacilityId} />
+        <FacilityMap rows={rows} full filters={{ resource, query: mapQuery }} mapViewId={mapViewId} selectedId={selectedFacilityId} onSelectPoint={setSelectedFacilityId} />
       </section>}
       <div className="results-header">
         <div><span className="eyebrow">RESULTADO DA CONSULTA</span><h2>{title}</h2>
@@ -299,7 +304,7 @@ export function ResourceExplorer({ initialResource, allowedResources, user, onOp
         </div>
         {result && <div className="results-stamp"><StatusPill status={result.sourceStatus} /><small>{formatDate(result.fetchedAt)}</small></div>}
       </div>
-      {loadingData && <Loading label={resource === 'dengue' ? 'Consultando agregados de Dengue no Supabase…' : 'Conectando à fonte oficial do Ministério da Saúde…'} />}
+      {loadingData && <Loading label={resource === 'dengue' ? 'Consultando dados públicos de Dengue…' : 'Conectando à fonte oficial do Ministério da Saúde…'} />}
       {error && <ErrorPanel error={error} onRetry={() => run(params)} resource={resource} filters={params} />}
       {!loadingData && !error && !result && <div className="empty-state explorer-empty">
         <Search size={24} /><b>Sua consulta está pronta</b>
@@ -339,7 +344,7 @@ export function ResourceExplorer({ initialResource, allowedResources, user, onOp
             filters: Object.entries(resultFilters).map(([name, value]) => `${PARAMETER_LABELS[name] || name}: ${value}`)
           }}
         />}
-        {withMap && !isEpidemiological && !immersiveMap && <><div className="map-result-heading"><span><MapPinned size={16} /> Estabelecimentos georreferenciados</span><small>{rows.map(facilityPoint).filter(Boolean).length} de {rows.length} registros com coordenadas válidas</small></div><FacilityMap rows={rows} user={user} onOpenAuth={onOpenAuth} filters={{ resource, query: resultFilters }} mapViewId={mapViewId} selectedId={selectedFacilityId} onSelectPoint={setSelectedFacilityId} /></>}
+        {withMap && !isEpidemiological && !immersiveMap && <><div className="map-result-heading"><span><MapPinned size={16} /> Estabelecimentos georreferenciados</span><small>{rows.map(facilityPoint).filter(Boolean).length} de {rows.length} registros com coordenadas válidas</small></div><FacilityMap rows={rows} filters={{ resource, query: resultFilters }} mapViewId={mapViewId} selectedId={selectedFacilityId} onSelectPoint={setSelectedFacilityId} /></>}
         <div className="table-heading"><b>Registros retornados</b><span>{pagination ? `Página ${pagination.page}${pagination.totalRecordsReported !== null ? ` · ${formatNumber(pagination.totalRecordsReported)} registros informados pela fonte` : ''}` : 'Resultado sem paginação documentada'}</span></div>
         <DataTable rows={rows.slice(0, 60)} onRowClick={withMap && !isEpidemiological ? setSelectedFacilityId : undefined} selectedId={selectedFacilityId} />
         {pagination?.canNavigate && <div className="pagination-controls">
@@ -351,7 +356,7 @@ export function ResourceExplorer({ initialResource, allowedResources, user, onOp
         <div className="result-provenance">Fonte: {source?.label || resource} · referência {source?.competence || 'não informada'} · {result.elapsedMs} ms · {result.cache?.hit ? 'cache' : 'consulta direta'}.</div>
         {result.analytics && <div className="analysis-note">{result.analytics.note}</div>}
       </>}
-      {!result && withMap && mapViewId && <><div className="map-result-heading"><span><MapPinned size={16} /> Visualização geográfica salva</span><small>Consulte os dados para carregar os marcadores desta visualização.</small></div><FacilityMap rows={[]} user={user} onOpenAuth={onOpenAuth} mapViewId={mapViewId} /></>}
+      {!result && withMap && mapViewId && <><div className="map-result-heading"><span><MapPinned size={16} /> Visualização geográfica salva</span><small>Consulte os dados para carregar os marcadores desta visualização.</small></div><FacilityMap rows={[]} mapViewId={mapViewId} /></>}
     </section>
   </div>;
 }

@@ -413,3 +413,22 @@
 .intel-calendar-detail{display:grid;grid-template-columns:minmax(150px,1fr) auto;gap:6px 18px;align-items:center;margin:14px 0;padding:16px 18px;border:1px solid var(--intel-border,rgba(120,150,160,.25));border-radius:16px;background:var(--intel-surface,rgba(255,255,255,.5))}
 .intel-calendar-detail h4{margin:4px 0 0}.intel-calendar-detail>strong{font-size:24px;font-variant-numeric:tabular-nums}.intel-calendar-detail p,.intel-calendar-detail small{grid-column:1/-1;margin:0}.intel-calendar-detail p{font-size:14px}.intel-calendar-detail small{opacity:.72}
 @media(max-width:640px){.intel-calendar-detail{grid-template-columns:1fr}.intel-calendar-detail>strong{font-size:22px}}
+
+.intel-benchmark-picker-tools{display:flex;align-items:end;gap:10px;flex-wrap:wrap;margin:14px 0 9px}
+.intel-benchmark-picker-tools label{display:grid;gap:5px;min-width:min(320px,100%);flex:1;color:var(--muted);font-size:11px}
+.intel-benchmark-picker-tools input{height:38px;padding:0 11px;border:1px solid var(--intel-border,rgba(120,150,160,.25));border-radius:10px;background:var(--intel-surface,rgba(255,255,255,.55));color:var(--text)}
+.intel-comparison-maps{padding:20px;margin:18px 0;border:1px solid var(--intel-border,rgba(120,150,160,.25));border-radius:20px;background:var(--intel-surface,rgba(255,255,255,.5));box-shadow:0 18px 44px rgba(15,45,65,.06)}
+.intel-comparison-map-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.intel-comparison-map-card{min-width:0;overflow:hidden;border:1px solid var(--intel-border,rgba(120,150,160,.22));border-radius:16px;background:var(--surface,rgba(255,255,255,.68))}
+.intel-comparison-map-title{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 13px 8px}
+.intel-comparison-map-title>div{min-width:0;display:grid;gap:3px}.intel-comparison-map-title b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}.intel-comparison-map-title small{color:var(--muted);font-size:10px}
+.intel-comparison-map-title button,.intel-map-modal header button{display:grid;place-items:center;flex:none;width:32px;height:32px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--text);cursor:pointer}.intel-comparison-map-title button:disabled{opacity:.45;cursor:not-allowed}
+.intel-comparison-map-view,.intel-map-modal-map{height:190px;background:linear-gradient(145deg,#eef6f8,#d9e9ee)}.intel-comparison-map-view .leaflet-container,.intel-map-modal-map .leaflet-container{width:100%;height:100%;background:transparent}
+.intel-map-unavailable{display:grid;place-items:center;height:100%;padding:16px;color:var(--muted);font-size:12px;text-align:center}
+.intel-comparison-map-value{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 13px;border-top:1px solid var(--line)}.intel-comparison-map-value span{color:var(--muted);font-size:10px}.intel-comparison-map-value b{font-size:15px;font-variant-numeric:tabular-nums}
+.intel-map-gallery-pagination{display:flex;align-items:center;justify-content:center;gap:14px;margin:12px 0;color:var(--muted);font-size:11px}.intel-map-gallery-pagination button{display:flex;align-items:center;gap:5px}
+.intel-map-modal-backdrop{position:fixed;inset:0;z-index:1200;display:grid;place-items:center;padding:20px;background:rgba(6,20,33,.58);backdrop-filter:blur(12px)}
+.intel-map-modal{width:min(980px,96vw);overflow:hidden;border:1px solid var(--glass-border,rgba(255,255,255,.5));border-radius:22px;background:var(--surface);box-shadow:0 28px 90px rgba(0,0,0,.35)}
+.intel-map-modal header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 17px;border-bottom:1px solid var(--line)}.intel-map-modal header>div{display:grid;gap:3px}.intel-map-modal header span,.intel-map-modal p{color:var(--muted);font-size:11px}.intel-map-modal p{margin:0;padding:10px 15px}.intel-map-modal-map{height:min(68vh,620px)}
+@media(max-width:900px){.intel-comparison-map-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:580px){.intel-comparison-maps{padding:12px}.intel-comparison-map-grid{grid-template-columns:minmax(0,1fr)}.intel-map-gallery-pagination{justify-content:space-between;gap:6px}.intel-map-gallery-pagination span{font-size:10px}.intel-map-modal-backdrop{padding:8px}.intel-map-modal{width:100%;border-radius:16px}.intel-map-modal-map{height:62vh}}

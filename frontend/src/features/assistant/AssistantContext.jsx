@@ -35,9 +35,10 @@ export function useAssistantContext() {
 }
 
 const PAGE_NAMES = {
-  '/': 'Visão geral', '/mapa': 'Mapa interativo', '/rede': 'Rede de saúde',
-  '/epidemiologia': 'Epidemiologia', '/vacinacao': 'Vacinação', '/analises': 'Infográfico',
-  '/fontes': 'Fontes e metodologia', '/salvos': 'Consultas salvas'
+  '/': 'Início', '/mapa': 'Mapa epidemiológico', '/inteligencia': 'Inteligência e infográficos',
+  '/comparacoes': 'Comparações territoriais', '/fontes': 'Fontes e metodologia',
+  '/sobre': 'Sobre o AcolheSUS', '/doencas': 'Perfis educativos das doenças', '/salvos': 'Consultas salvas',
+  '/rede': 'Rede de saúde', '/vacinacao': 'Vacinação'
 };
 
 export function AssistantRouteContext() {

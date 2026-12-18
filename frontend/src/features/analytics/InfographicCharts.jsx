@@ -58,17 +58,15 @@ export default function InfographicCharts({
   const comparableTerritories = territorySeries.filter(item => basisKey(item) === activeBasis);
   const comparisonsHaveKnownBasis = activeBasis !== 'mista' || comparableTerritories.every(item => item.basis);
   const territoryComparisonAvailable = comparableTerritories.length > 1 && comparisonsHaveKnownBasis;
-  const selectedTerritoryItems = comparableTerritories.filter(item => selectedTerritories.includes(item._key)).slice(0, 2);
-  const effectiveTerritories = [
-    selectedTerritoryItems[0] || comparableTerritories[0],
-    selectedTerritoryItems[1] || comparableTerritories.find(item => item._key !== (selectedTerritoryItems[0] || comparableTerritories[0])?._key)
-  ].filter(Boolean);
+  const firstTerritory = comparableTerritories.find(item => item._key === selectedTerritories[0]) || comparableTerritories[0];
+  const secondTerritory = comparableTerritories.find(item => item._key === selectedTerritories[1] && item._key !== firstTerritory?._key)
+    || comparableTerritories.find(item => item._key !== firstTerritory?._key);
+  const effectiveTerritories = [firstTerritory, secondTerritory].filter(Boolean);
   const selectedTerritoryKeys = new Set(effectiveTerritories.map(item => item._key));
-  const selectedPeriodItems = byYear.filter(item => selectedPeriods.includes(String(item.name))).slice(0, 2);
-  const effectivePeriods = [
-    selectedPeriodItems[0] || byYear[0],
-    selectedPeriodItems[1] || [...byYear].reverse().find(item => String(item.name) !== String((selectedPeriodItems[0] || byYear[0])?.name))
-  ].filter(Boolean);
+  const firstPeriod = byYear.find(item => String(item.name) === String(selectedPeriods[0])) || byYear[0];
+  const secondPeriod = byYear.find(item => String(item.name) === String(selectedPeriods[1]) && String(item.name) !== String(firstPeriod?.name))
+    || [...byYear].reverse().find(item => String(item.name) !== String(firstPeriod?.name));
+  const effectivePeriods = [firstPeriod, secondPeriod].filter(Boolean);
   const selectedPeriodNames = new Set(effectivePeriods.map(item => String(item.name)));
   const territoryTitle = territoryLabel === 'Município' ? 'Distribuição por município' : 'Distribuição por UF';
   const geographyNote = territoryLabel === 'Município'
@@ -81,24 +79,33 @@ export default function InfographicCharts({
   };
   const onTerritorySelect = (index, key) => {
     setSelectedTerritories(previous => {
-      const next = [...previous];
-      next[index] = key;
-      return next.filter(Boolean).filter((value, position, values) => values.indexOf(value) === position).slice(-2);
+      const next = [previous[0] || '', previous[1] || ''];
+      next[index] = key || '';
+      if (key && next[1 - index] === key) next[1 - index] = '';
+      return next;
     });
   };
   const onPeriodSelect = (index, name) => {
     setSelectedPeriods(previous => {
-      const next = [...previous];
-      next[index] = String(name);
-      return next.filter(Boolean).filter((value, position, values) => values.indexOf(value) === position).slice(-2);
+      const next = [previous[0] || '', previous[1] || ''];
+      next[index] = String(name ?? '');
+      if (next[1 - index] === next[index]) next[1 - index] = '';
+      return next;
     });
   };
   const onChartTerritoryClick = entry => {
-    const item = entry?.payload;
+    const item = entry?.payload?._key ? entry.payload
+      : entry?._key ? entry
+        : entry?.activePayload?.find(payload => payload?.payload?._key)?.payload;
     if (!item?._key) return;
     const nextBasis = basisKey(item);
-    if (nextBasis !== activeBasis) setComparisonBasis(nextBasis);
-    onTerritorySelect(selectedTerritories.includes(item._key) ? 0 : 1, item._key);
+    if (nextBasis !== activeBasis) {
+      setComparisonBasis(nextBasis);
+      setSelectedTerritories([]);
+    }
+    const currentSlot = selectedTerritories[0] === item._key ? 0 : selectedTerritories[1] === item._key ? 1 : -1;
+    if (currentSlot >= 0) onTerritorySelect(currentSlot, '');
+    else onTerritorySelect(!selectedTerritories[0] ? 0 : !selectedTerritories[1] ? 1 : 1, item._key);
   };
   const onChartPeriodClick = entry => {
     const name = entry?.activeLabel;

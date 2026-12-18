@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { RESOURCES, RESTRICTED_RESOURCES, getPublicResource } from './resources.js';
 import { cacheGet, cacheSet } from './cache.js';
-import { getServiceSupabase } from './supabase.js';
 import { extractRecords } from './dataShape.js';
 import { sanitizePublicPayload, sanitizeRawRows, findTotal, normalizeFieldName } from './privacy.js';
 import { buildAnalytics } from './analytics.js';
@@ -207,41 +206,6 @@ export async function getResourceSchema(resourceId, deadline = createDeadline(BA
     swaggerVersion: spec.info?.version || null,
     lastSwaggerCheck: new Date(swaggerLoadedAt).toISOString()
   };
-}
-
-async function readPersistedCache(cacheKey) {
-  const supabase = getServiceSupabase();
-  if (!supabase) return null;
-  try {
-    const { data, error } = await supabase.from('api_cache').select('payload, expires_at').eq('cache_key', cacheKey).maybeSingle();
-    if (error || !data?.payload) return null;
-    return { payload: data.payload, fresh: new Date(data.expires_at).getTime() > Date.now() };
-  } catch { return null; }
-}
-
-async function writePersistedCache(cacheKey, resourceId, payload, ttlSeconds) {
-  const supabase = getServiceSupabase();
-  if (!supabase || ttlSeconds <= 0) return;
-  const fetchedAt = new Date();
-  try {
-    await supabase.from('api_cache').upsert({
-      cache_key: cacheKey, source_key: resourceId, payload,
-      fetched_at: fetchedAt.toISOString(),
-      expires_at: new Date(fetchedAt.getTime() + ttlSeconds * 1000).toISOString()
-    }, { onConflict: 'cache_key' });
-  } catch { /* Cache persistente é auxiliar. */ }
-}
-
-async function writeSyncLog(resourceId, status, details = {}) {
-  const supabase = getServiceSupabase();
-  if (!supabase) return;
-  try {
-    await supabase.from('api_sync_logs').insert({
-      source_key: resourceId, status,
-      details: { upstreamStatus: details.upstreamStatus || null, elapsedMs: details.elapsedMs || null, errorCode: details.errorCode || null },
-      completed_at: new Date().toISOString()
-    });
-  } catch { /* Logs nunca devem derrubar a consulta. */ }
 }
 
 export function sourceCompetence(resource, params, payload) {
@@ -521,10 +485,8 @@ export async function fetchResource(resourceId, rawParams = {}, options = {}) {
   }
   const cacheKey = `${CACHE_VERSION}:${resourceId}:${stableQueryString(queryParams)}`;
   const memoryPayload = cacheGet(cacheKey);
-  const cached = memoryPayload
-    ? { payload: memoryPayload, fresh: true, memory: true }
-    : await readPersistedCache(cacheKey);
-  if (cached?.fresh) return { ...cached.payload, cache: { hit: true, persistent: !cached.memory }, sourceStatus: 'cached' };
+  const cached = memoryPayload ? { payload: memoryPayload, fresh: true } : null;
+  if (cached?.fresh) return { ...cached.payload, cache: { hit: true, persistent: false }, sourceStatus: 'cached' };
 
   const startedAt = Date.now();
   try {
@@ -559,16 +521,9 @@ export async function fetchResource(resourceId, rawParams = {}, options = {}) {
     };
     const ttl = Number(process.env.HEALTH_API_CACHE_TTL_SECONDS || 600);
     cacheSet(cacheKey, payload, ttl);
-    await writePersistedCache(cacheKey, resourceId, payload, ttl);
-    await writeSyncLog(resourceId, 'success', { upstreamStatus: response.status, elapsedMs: payload.elapsedMs });
     return { ...payload, cache: { hit: false, persistent: false } };
   } catch (error) {
     const failure = toClientError(error);
-    await writeSyncLog(resourceId, 'error', {
-      upstreamStatus: failure.upstreamStatus ?? error.response?.status,
-      elapsedMs: Date.now() - startedAt,
-      errorCode: failure.code || error.code || null
-    });
     const stale = cached?.payload;
     if (stale) return { ...stale, sourceStatus: 'cached_stale', cache: { hit: true, stale: true }, warning: 'A fonte não respondeu. Os dados abaixo vieram de cache e não representam atualização atual.' };
     throw failure;

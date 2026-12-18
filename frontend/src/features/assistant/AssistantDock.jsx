@@ -1,28 +1,27 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, Check, Copy, Map, Minus, Navigation, Send, ShieldCheck, Sparkles, Syringe, X } from 'lucide-react';
+import { ArrowRight, Check, Copy, Map, Minus, Navigation, Send, ShieldCheck, Sparkles, X } from 'lucide-react';
 import { useAssistantContext } from './AssistantContext.jsx';
 import { requestAssistantResponse, resolveAssistantNavigation } from './assistantService.js';
 import DropAssistantAvatar from './DropAssistantAvatar.jsx';
 
 const GENERAL_SUGGESTIONS = [
   'Como começo a usar o acolheSUS?',
-  'Como navegar no mapa 3D?',
+  'Como explorar o mapa epidemiológico 2D?',
   'Como interpretar os indicadores?',
   'De onde vêm os dados?'
 ];
 
 const PAGE_SUGGESTIONS = {
-  '/mapa': ['Como girar e aproximar o mapa?', 'Como ativar os pontos turísticos 3D?', 'Como localizar uma unidade de saúde?'],
-  '/rede': ['Como encontrar uma UBS?', 'O que é o código CNES?', 'Como interpretar os pontos no mapa?'],
-  '/epidemiologia': ['Qual a diferença entre contagem e incidência?', 'Como conferir a competência?', 'O resultado é nacional?'],
-  '/vacinacao': ['Como consultar as bases do PNI?', 'Doses aplicadas são cobertura vacinal?', 'Como conferir o período da fonte?'],
+  '/mapa': ['Como pesquisar um município?', 'Como selecionar uma UF?', 'Como interpretar valores ausentes?'],
+  '/inteligencia': ['Como consultar as bases do PNI?', 'Doses aplicadas são cobertura vacinal?', 'Como conferir o período da fonte?'],
+  '/comparacoes': ['Como selecionar municípios e UFs?', 'Quantos territórios posso comparar?', 'Como ampliar cada mapa?'],
   '/fontes': ['Como conferir a origem dos dados?', 'O que significa dado parcial?', 'Como a plataforma trata dados ausentes?']
 };
 
 const NAV_SHORTCUTS = [
-  { label: 'Mapa 3D', path: '/mapa', icon: Map },
-  { label: 'Vacinação', path: '/vacinacao', icon: Syringe },
+  { label: 'Mapa 2D', path: '/mapa', icon: Map },
+  { label: 'Inteligência', path: '/inteligencia', icon: Sparkles },
   { label: 'Fontes', path: '/fontes', icon: ShieldCheck }
 ];
 
@@ -35,7 +34,7 @@ export default function AssistantDock() {
   const [messages, setMessages] = useState(() => [{
     id: 0,
     role: 'assistant',
-    text: 'Olá! Eu sou a gotinha guia do acolheSUS. 💧\n\nPosso mostrar como usar os módulos, explorar o mapa 3D e entender filtros, fontes e indicadores. Por onde começamos?'
+    text: 'Olá! Eu sou a gotinha guia do acolheSUS. 💧\n\nPosso mostrar como usar o mapa epidemiológico 2D, comparar territórios e entender filtros, fontes e indicadores. Por onde começamos?'
   }]);
   const [copiedId, setCopiedId] = useState(null);
   const [statusMessage, setStatusMessage] = useState('');

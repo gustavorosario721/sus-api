@@ -16,7 +16,7 @@ import { mapWithConcurrency } from './concurrency.js';
 import { toClientError } from './upstreamErrors.js';
 import { invalidResponseError, isGeoJsonPayload } from './responseValidation.js';
 import {
-  isValidUfCode, municipalMeshUrl, municipalityMeshUrl, municipalNamesUrl, namesFromLocalidades, normalizeMunicipalityCollection
+  IBGE_LOCALIDADES_BASE, isValidUfCode, municipalMeshUrl, municipalityMeshUrl, municipalNamesUrl, namesFromLocalidades, normalizeMunicipalityCollection, municipalitiesMatchingCodePrefix
 } from './geoMunicipal.js';
 import { registerAnnualEpidemiologyRoutes } from './epidemiology/annualRoutes.js';
 
@@ -219,6 +219,53 @@ app.get('/api/geo/estados', async (_req, res, next) => {
     };
     // Dados incompletos (por falha ou prazo) são mantidos por pouco tempo, para que a próxima consulta tente novamente.
     cacheSet(key, payload, geojson.completeness === 'complete' ? 43200 : 300);
+    res.json({ ...payload, cache: { hit: false } });
+  } catch (error) { next(toClientError(error)); }
+});
+
+// Busca localidades no IBGE pelo nome, sem transferir a malha nacional de municípios.
+app.get('/api/geo/busca', async (req, res, next) => {
+  try {
+    const term = String(req.query.q || '').trim();
+    if (term.length < 2 || term.length > 80) {
+      throw Object.assign(new Error('Informe ao menos duas letras ou um código municipal válido.'), { status: 400, code: 'INVALID_GEO_SEARCH' });
+    }
+    if (/^\d{6}$/.test(term)) {
+      const ufCode = term.slice(0, 2);
+      if (!isValidUfCode(ufCode)) return res.json({ results: [], source: 'IBGE — Localidades' });
+      const response = await requestExternalJson(municipalNamesUrl(ufCode), {
+        timeout: 10000, headers: { Accept: 'application/json' }, deadline: createDeadline(BACKEND_REQUEST_BUDGET_MS), maxContentLength: 2 * 1024 * 1024
+      });
+      if (!Array.isArray(response.data)) throw invalidResponseError('ibge_locality_search_structure');
+      return res.json({ results: municipalitiesMatchingCodePrefix(response.data, term), source: 'IBGE — Localidades' });
+    }
+    if (/^\d{7}$/.test(term)) {
+      const code = term;
+      const ufCode = code.slice(0, 2);
+      if (!isValidUfCode(ufCode)) return res.json({ results: [], source: 'IBGE — Localidades' });
+      const response = await requestExternalJson(`${IBGE_LOCALIDADES_BASE}/municipios/${code}`, {
+        timeout: 9000, headers: { Accept: 'application/json' }, deadline: createDeadline(BACKEND_REQUEST_BUDGET_MS)
+      });
+      const item = response.data;
+      const uf = item?.microrregiao?.mesorregiao?.UF || item?.['regiao-imediata']?.['regiao-intermediaria']?.UF;
+      return res.json({ results: item?.id && item?.nome ? [{ code: String(item.id), name: item.nome, uf: uf?.sigla || '', ufName: uf?.nome || '' }] : [], source: 'IBGE — Localidades' });
+    }
+    const cacheKey = `ibge:localidade-search:v1:${term.toLocaleLowerCase('pt-BR')}`;
+    const cached = cacheGet(cacheKey);
+    if (cached) return res.json({ ...cached, cache: { hit: true } });
+    const url = new URL(`${IBGE_LOCALIDADES_BASE}/municipios`);
+    url.searchParams.set('nome', term);
+    url.searchParams.set('orderBy', 'nome');
+    const response = await requestExternalJson(url.toString(), {
+      timeout: 10000, headers: { Accept: 'application/json' }, deadline: createDeadline(BACKEND_REQUEST_BUDGET_MS), maxContentLength: 2 * 1024 * 1024
+    });
+    if (!Array.isArray(response.data)) throw invalidResponseError('ibge_locality_search_structure');
+    const results = response.data.map(item => {
+      const uf = item?.microrregiao?.mesorregiao?.UF || item?.['regiao-imediata']?.['regiao-intermediaria']?.UF;
+      return item?.id && item?.nome ? { code: String(item.id), name: item.nome, uf: uf?.sigla || '', ufName: uf?.nome || '' } : null;
+    }).filter(item => item && /^\d{7}$/.test(item.code) && item.uf).slice(0, 20);
+    const payload = { results, limited: response.data.length > results.length, source: 'IBGE — Localidades' };
+    cacheSet(cacheKey, payload, 86400);
     res.json({ ...payload, cache: { hit: false } });
   } catch (error) { next(toClientError(error)); }
 });

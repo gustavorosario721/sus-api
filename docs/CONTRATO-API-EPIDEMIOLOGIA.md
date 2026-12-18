@@ -1,67 +1,60 @@
-# Contrato de API epidemiológica — AcolheSUS
+# Contrato da série epidemiológica anual
 
-## Arquitetura
+## Fonte e persistência
 
-- **Vercel:** frontend React/Vite. O navegador chama a API Render por HTTP/JSON.
-- **Render:** API central Express sob `/api` e Data Gateway autenticado sob `/v1/proxy`, no mesmo serviço.
-- **Supabase:** PostgreSQL, leitura dos agregados pela view `public.epidemiological_annual`.
-- **SINAN / Ministério da Saúde:** origem dos conjuntos anuais agregados.
+A série anual é persistida no Supabase, na view `public.epidemiological_annual`. A API consulta os agregados com o cliente de serviço server-side (`SUPABASE_URL` + `SUPABASE_SECRET_KEY`); nenhuma chave secreta é entregue ao navegador. A ausência de configuração Supabase resulta em HTTP 503 com `ANNUAL_DATA_UNAVAILABLE`. Não existe fallback para arquivo JSON local ou números de demonstração.
 
-No Render, configure `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `RENDER_DATA_GATEWAY_URL` (URL base do próprio serviço), `RENDER_DATA_GATEWAY_TOKEN` e `CORS_ORIGINS`. A chave secret fica exclusivamente no Render. O código mantém compatibilidade com `SUPABASE_SERVICE_ROLE_KEY`, mas prefere `SUPABASE_SECRET_KEY`.
+A carga de origem é feita pelo importador `scripts/sinan-annual/import-annual.mjs`, escrito em Node.js 22 com módulos nativos. `npm run data:sinan` é dry-run e não realiza gravação. A publicação exige a opção explícita `npm run data:sinan:publish`, `ACOLHESUS_DATABASE_URL` e o cliente `psql`, que executa as funções privadas versionadas do Supabase. O processo descobre os arquivos oficiais de dengue, chikungunya e Zika para 2019–2026, cruza os códigos municipais com o IBGE, agrega e transmite lotes ao pipeline de sincronização Supabase.
 
-Na Vercel, configure `VITE_API_BASE_URL=https://healthdata-data-gateway.onrender.com/api` para Production e Preview. A variável é incorporada no próximo build; não altera uma implantação já publicada. Localmente, use `VITE_API_BASE_URL=/api` com o proxy Vite.
+A importação guarda totais anuais por UF e município de residência, remove duplicidades segundo os campos documentados do SINAN e suprime grupos com menos de cinco notificações. Microdados não são publicados na view anual.
 
-O health check antigo do Render continua em `/health`; a API responde também em `/api/health`.
+## Rotas
 
-## Rota principal: `GET /api/epidemiologia/anual`
+- `GET /api/epidemiologia/anual`
+- `GET /api/epidemiologia/dengue` — adaptador legado que consulta a mesma view Supabase.
 
-| Parâmetro | Tipo | Padrão | Regra |
-|---|---|---|---|
-| `doenca` | string | `dengue` | Um agravo: dengue, zika ou chikungunya |
-| `doencas` | lista CSV | — | Seleção múltipla dos três agravos |
-| `ano` | inteiro | `2025` | Um ano entre 2019 e 2026 |
-| `anos` | lista CSV | — | Seleção múltipla de anos entre 2019 e 2026 |
-| `nivel` | string | `state` | `state` ou `municipality` |
-| `uf` | string | — | Sigla de UF válida |
-| `codigo_municipio` | string | — | Código IBGE municipal de sete dígitos |
-| `pagina` | inteiro | `1` | Página iniciada em 1 |
-| `limite` | inteiro | `200` | De 1 a 500 registros |
+Parâmetros da rota anual:
 
-Use `doenca` ou `doencas`, nunca ambos. Use `ano` ou `anos`, nunca ambos. Listas usam vírgulas. Para município, informe `nivel=municipality` e pelo menos `uf` ou `codigo_municipio`. Se o código for enviado sem `nivel`, o nível municipal é inferido; quando UF e código são enviados juntos, a API valida a correspondência.
+| Parâmetro | Valores |
+|---|---|
+| `doenca` / `doencas` | dengue, chikungunya, zika; lista CSV aceita na forma múltipla |
+| `ano` / `anos` | 2019 a 2026; lista CSV aceita na forma múltipla |
+| `nivel` | `state` ou `municipality` |
+| `uf` | sigla válida; opcional para município, quando omitida consulta o Brasil |
+| `codigo_municipio` | código IBGE de sete dígitos |
+| `pagina` | inteiro a partir de 1 |
+| `limite` | inteiro de 1 a 5.000 |
 
-**Atenção:** `codigo_municipio` aqui é o código IBGE de sete dígitos dos agregados SINAN. Endpoints DEMAS podem usar parâmetros e códigos diferentes, como `id_municip` ou códigos municipais de seis dígitos. Não reutilize códigos entre fontes sem conversão validada.
+Use `doenca` ou `doencas`, e `ano` ou `anos`. `codigo_municipio` só é aceito com `nivel=municipality`. Se também houver UF, ela precisa corresponder ao prefixo IBGE do código municipal.
 
-### Exemplos
+Exemplos:
 
-```http
-GET /api/epidemiologia/anual?doenca=dengue&ano=2025&nivel=state
-GET /api/epidemiologia/anual?doencas=dengue,zika,chikungunya&anos=2023,2024,2025&nivel=state&uf=BA
-GET /api/epidemiologia/anual?doencas=dengue,zika,chikungunya&anos=2023,2024,2025&nivel=municipality&codigo_municipio=2927408
-GET /api/epidemiologia/anual?doenca=dengue&ano=2025&nivel=municipality&uf=BA&pagina=2&limite=200
-```
+- `/api/epidemiologia/anual?doenca=dengue&ano=2025&nivel=state`
+- `/api/epidemiologia/anual?doencas=dengue,zika&anos=2024,2025&nivel=state`
+- `/api/epidemiologia/anual?doenca=chikungunya&ano=2025&nivel=municipality`
+- `/api/epidemiologia/anual?doenca=dengue&ano=2025&nivel=municipality&uf=BA`
+- `/api/epidemiologia/anual?doenca=dengue&ano=2025&codigo_municipio=2927408`
 
-## Resposta uniforme
+## Resposta
 
-A API retorna `data`, `filters`, `pagination`, `source` e `meta`.
+A resposta inclui:
 
-Campos de cada linha: `disease`, `reference_year`, `territory_level`, `territory_code`, `ibge_municipality_code`, `municipality_name`, `state_uf`, `notification_count`, `probable_cases`, `confirmed_cases`, `discarded_cases`, `population`, `incidence_rate_per_100k`, `source_key`, `source_reference`, `source_updated_at`, `published_at`, `version_id` e `version_number`.
+- `data`: linhas agregadas por doença, ano e nível territorial.
+- `filters`: filtros normalizados.
+- `pagination`: total filtrado, página, limite e indicação de páginas restantes.
+- `source`: Ministério da Saúde — SINAN, proveniência dos recursos e horário da carga.
+- `meta`: escopo, indicadores, privacidade e observação de comparabilidade.
 
-Valores numéricos são números JSON ou `null`; códigos territoriais são strings. `pagination.total` representa linhas correspondentes aos filtros, não o total de casos. `data` contém apenas a página. Somatórios no frontend sobre uma página não devem ser apresentados como total geral, exceto quando `pagination.isComplete` for verdadeiro.
+Campos importantes em cada linha: `disease`, `reference_year`, `territory_level`, `territory_code`, `ibge_municipality_code`, `state_uf`, `municipality_name`, `notification_count`, `probable_cases`, `confirmed_cases`, `discarded_cases`, `population`, `incidence_rate_per_100k` e `source_reference`.
 
-## Dashboards comparativos, metodologia e privacidade
+Casos prováveis seguem a definição publicada para as três arboviroses: casos suspeitos notificados, exceto casos descartados. Casos confirmados permanecem uma medida separada, baseada na classificação final e nos critérios de encerramento válidos. População e incidência são `null` até que uma base populacional oficial compatível com o ano e território esteja carregada. 2026 é parcial.
 
-A seleção múltipla permite consultar vários agravos e anos em uma chamada. Cada linha mantém doença, ano e território, facilitando séries e gráficos comparativos e reduzindo chamadas repetidas. A resposta inclui dicionário dos indicadores, proveniência, abrangência, paginação e ressalvas metodológicas.
+## Privacidade e limites
 
-Nomes padronizados não tornam os indicadores epidemiologicamente equivalentes. Definições de caso, cobertura de notificação e denominadores podem variar entre agravos. Dashboards devem identificar doença, ano, unidade e metodologia. Incidência só deve ser comparada com denominadores e recortes compatíveis.
+A API não retorna notificações individuais. Grupos territoriais com menos de cinco notificações são suprimidos durante a carga. Esse limiar é uma medida técnica básica, não uma garantia de anonimização completa; os agregados ainda precisam ser usados conforme as normas institucionais e a LGPD.
 
-2026 é parcial. O backend limita consultas a 2019–2026 e não tenta buscar anos futuros. A API lê exclusivamente dados agregados por território e ano; não retorna notificações individuais ou identificadores pessoais.
+As contagens descrevem registros do SINAN e não são previsão, risco individual, diagnóstico ou atendimento médico. Comparações entre doenças exigem leitura das definições específicas e do período de cada arquivo.
 
-## Compatibilidade
+## Geografia
 
-`GET /api/epidemiologia/dengue` permanece como adaptador legado, com aliases anteriores (`records`, `sg_uf`, `id_municip`, `municipio`). Novas integrações devem usar `/api/epidemiologia/anual`.
-
-Os endpoints DEMAS e IBGE continuam separados, pois têm parâmetros próprios e validação conforme suas fontes.
-
-## Testes
-
-Os testes cobrem intervalos, filtros múltiplos, códigos IBGE, validação de UF, paginação, normalização, falhas do Supabase e exposição da API no Render. A consulta remota exige que a chave secret esteja configurada e que a view esteja publicada.
+A dimensão de residência usa `ID_MN_RESI` e o cruzamento oficial do IBGE. A busca territorial do aplicativo passa pelo backend em `GET /api/geo/busca`. O mapa usa as malhas 2D do IBGE, carregadas sob demanda. Consulte também `docs/INTEGRACOES-DEMAS-IBGE.md`.

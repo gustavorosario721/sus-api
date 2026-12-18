@@ -5,7 +5,6 @@ import { getHealth, getSourceStatus } from '../../api.js';
 import { StatusPill, PageHeading } from '../../components/ui.jsx';
 import { useAssistantPageContext } from '../assistant/AssistantContext.jsx';
 import AnnualEpidemiologyPage from '../epidemiology/AnnualEpidemiologyPage.jsx';
-import AnnualApiTestPanel from '../epidemiology/AnnualApiTestPanel.jsx';
 
 export function DashboardPage() {
   const [sourceStatus, setSourceStatus] = useState(null);
@@ -38,6 +37,11 @@ export function DashboardPage() {
         <div className="dashboard-hero-note"><ShieldCheck size={15} /><span>Dados epidemiológicos agregados, sem exposição de registros individuais.</span></div>
       </div>
     </section>
+    <section className="dashboard-fact-strip" aria-label="Escopo do AcolheSUS">
+      <article><strong>03</strong><span><b>Arboviroses</b><small>Dengue, Chikungunya e Zika</small></span></article>
+      <article><strong>27</strong><span><b>Unidades da Federação</b><small>26 estados e Distrito Federal</small></span></article>
+      <article><strong>IBGE</strong><span><b>Busca municipal</b><small>Consulta por nome, UF ou código oficial</small></span></article>
+    </section>
     <section className="dashboard-status-section" aria-labelledby="dashboard-status-title">
       <div className="dashboard-section-heading"><div><span className="eyebrow">MONITORAMENTO DE FONTES</span><h2 id="dashboard-status-title">Disponibilidade das integrações</h2><p>Estado retornado pelos serviços conectados nesta sessão.</p></div><button className="btn-outline-custom dashboard-refresh" onClick={refresh}><RefreshCw size={14} /> Atualizar status</button></div>
       <div className="dashboard-status-grid">
@@ -47,7 +51,7 @@ export function DashboardPage() {
       </div>
       {sourceError && <div className="dashboard-status-error" role="status">Não foi possível atualizar o estado das integrações: {sourceError}</div>}
     </section>
-    <section id="consulta-epidemiologica" className="dashboard-annual-section"><AnnualApiTestPanel /><AnnualEpidemiologyPage /></section>
+    <section id="consulta-epidemiologica" className="dashboard-annual-section"><AnnualEpidemiologyPage /></section>
     <div className="dashboard-bottom-grid"><div className="info-card"><div className="info-icon"><ShieldCheck size={19} /></div><div><h3>Privacidade em primeiro lugar</h3><p>A plataforma apresenta somente totais epidemiológicos agregados. Dados pessoais ou clínicos identificáveis de pacientes não são exibidos.</p><Link to="/fontes">Ver metodologia e limitações <ArrowRight size={14} /></Link></div></div></div>
   </>;
 }

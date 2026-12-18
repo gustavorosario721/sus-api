@@ -2,16 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { requestAssistantResponse, resolveAssistantNavigation } from './assistantService.js';
 
-test('ajuda contextual orienta a navegação do mapa 3D', async () => {
+test('ajuda contextual orienta a busca territorial no mapa epidemiológico 2D', async () => {
   const answer = await requestAssistantResponse({ question: 'Como uso esta página?', context: { path: '/mapa', page: 'Mapa interativo' } });
-  assert.match(answer, /arraste para navegar/i);
-  assert.match(answer, /Camadas/i);
+  assert.match(answer, /pesquise pelo nome/i);
+  assert.match(answer, /código IBGE/i);
 });
 
 test('gotinha oferece navegação real para módulos', () => {
   assert.deepEqual(resolveAssistantNavigation('quero consultar vacinação'), { path: '/vacinacao', label: 'Abrir vacinação' });
-  assert.equal(resolveAssistantNavigation('quero ver o mapa 3D')?.path, '/mapa');
-  assert.equal(resolveAssistantNavigation('ver dengue')?.path, '/epidemiologia');
+  assert.equal(resolveAssistantNavigation('quero ver o mapa epidemiológico 2D')?.path, '/mapa');
+  assert.equal(resolveAssistantNavigation('ver dengue')?.path, '/mapa');
 });
 
 test('assistente não direciona consultas de conta para uma tela inexistente', () => {

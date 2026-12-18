@@ -13,11 +13,15 @@ test('mantém filtros legados de uma doença e um ano', () => {
 });
 
 test('aceita seleção múltipla de doenças e anos para dashboards comparativos', () => {
-  const filters = parseAnnualFilters({ doencas:'dengue,zika,chikungunya', anos:'2019,2022,2026', nivel:'state', pagina:'2', limite:'350' });
+  const filters = parseAnnualFilters({ doencas:'dengue,zika,chikungunya', anos:'2019,2022,2026', nivel:'state', pagina:'2', limite:'5000' });
   assert.deepEqual(filters.doencas,['dengue','zika','chikungunya']);
   assert.deepEqual(filters.anos,[2019,2022,2026]);
   assert.equal(filters.pagina,2);
-  assert.equal(filters.limite,350);
+  assert.equal(filters.limite,5000);
+});
+
+test('rejeita lotes de resposta maiores que cinco mil linhas', () => {
+  assert.throws(() => parseAnnualFilters({ nivel:'municipality', limite:'5001' }), error => error.status === 400);
 });
 
 test('permite filtrar diretamente por código IBGE municipal sem UF redundante', () => {
@@ -30,8 +34,10 @@ test('valida correspondência entre código IBGE municipal e UF', () => {
   assert.throws(() => parseAnnualFilters({ nivel:'municipality', codigo_municipio:'2927408', uf:'SP' }), error => error.code === 'MUNICIPALITY_UF_MISMATCH');
 });
 
-test('exige UF ou código municipal no recorte municipal', () => {
-  assert.throws(() => parseAnnualFilters({ nivel:'municipality' }), error => error.code === 'MUNICIPALITY_FILTER_REQUIRED');
+test('permite explorar municípios de todo o Brasil sem filtrar UF', () => {
+  const filters = parseAnnualFilters({ nivel:'municipality', ano:'2025' });
+  assert.equal(filters.nivel, 'municipality');
+  assert.equal(filters.uf, undefined);
 });
 
 test('rejeita anos fora da janela publicada de 2019 a 2026', () => {

@@ -1,8 +1,10 @@
-import { BarChart3, Database, HeartPulse, Home } from 'lucide-react';
+import { BarChart3, Database, Home, Info, MapPinned, GitCompareArrows } from 'lucide-react';
 
 export const navItems = [
-  { to: '/', label: 'Visão geral', icon: Home, end: true },
-  { to: '/analises', label: 'Infográfico', icon: BarChart3 },
+  { to: '/', label: 'Início', icon: Home, end: true },
+  { to: '/mapa', label: 'Mapa epidemiológico', icon: MapPinned },
+  { to: '/inteligencia', label: 'Inteligência e infográficos', icon: BarChart3 },
+  { to: '/comparacoes', label: 'Comparações territoriais', icon: GitCompareArrows },
   { to: '/fontes', label: 'Fontes e metodologia', icon: Database },
-  { to: '/salvos', label: 'Consultas salvas', icon: HeartPulse },
+  { to: '/sobre', label: 'Sobre o AcolheSUS', icon: Info },
 ];

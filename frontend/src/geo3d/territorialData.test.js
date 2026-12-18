@@ -40,9 +40,10 @@ test('UF acronyms and numeric UF codes are both accepted', () => {
   assert.equal(data.byUf.get('33'), 4);
 });
 
-test('rows without a numeric measure keep the explorer rule of counting one record', () => {
+test('rows without a numeric measure are not converted into invented counts', () => {
   const data = aggregateTerritorialTotals([{ sg_uf: 'BA' }, { sg_uf: 'BA', registros_na_pagina: 'x' }]);
-  assert.equal(data.byUf.get('29'), 2);
+  assert.equal(data.byUf.has('29'), false);
+  assert.equal(data.unmeasuredRecords, 2);
 });
 
 test('getField tolerates case differences and ignores empty values', () => {
@@ -72,6 +73,7 @@ test('zero is preserved as a valid territorial measure', () => {
   ]);
   assert.equal(data.byUf.get('29'), 0);
   assert.equal(data.byUf.get('35'), 0);
-  assert.equal(data.byUf.get('33'), 1);
-  assert.equal(data.totalMapped, 1);
+  assert.equal(data.byUf.has('33'), false);
+  assert.equal(data.unmeasuredRecords, 1);
+  assert.equal(data.totalMapped, 0);
 });

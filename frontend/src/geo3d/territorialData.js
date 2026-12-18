@@ -21,15 +21,13 @@ const MUNICIPALITY_FIELDS = ['id_municip', 'id_municipio', 'co_ibge', 'codigo_mu
 const UF_FIELDS = ['sg_uf_residencia', 'sg_uf', 'uf'];
 const YEAR_FIELDS = ['nu_ano', 'ano', 'ano_aplicacao'];
 
-// Mesma regra de contagem usada desde a versão anterior: linhas sem valor
-// numérico contam como um registro. Nunca transformamos ausência em zero.
+// Ausência de uma medida não é convertida em 1 nem em zero. A camada
+// territorial só agrega valores quando a fonte entrega um campo numérico.
 function valueOf(row) {
   const raw = getField(row, VALUE_FIELDS);
-  if (raw === undefined) return 1;
+  if (raw === undefined) return null;
   const value = Number(raw);
-  // Zero é uma medida válida; somente valores ausentes ou inválidos usam a
-  // regra de contagem de linhas. Valores negativos não são medidas públicas.
-  return Number.isFinite(value) && value >= 0 ? value : 1;
+  return Number.isFinite(value) && value >= 0 ? value : null;
 }
 
 /**
@@ -41,9 +39,11 @@ export function aggregateTerritorialTotals(rows = []) {
   const byMunicipality = new Map();
   const years = new Set();
   let unmappedRecords = 0;
+  let unmeasuredRecords = 0;
 
   for (const row of rows) {
     const value = valueOf(row);
+    if (value === null) { unmeasuredRecords += 1; continue; }
     const digits = String(getField(row, MUNICIPALITY_FIELDS) ?? '').replace(/\D/g, '');
     const ufRaw = getField(row, UF_FIELDS);
     const ufText = String(ufRaw ?? '');
@@ -68,6 +68,7 @@ export function aggregateTerritorialTotals(rows = []) {
     byMunicipality,
     totalMapped,
     unmappedRecords,
+    unmeasuredRecords,
     years: [...years].sort()
   };
 }

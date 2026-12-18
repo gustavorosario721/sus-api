@@ -4,7 +4,7 @@ import { fetchResource, getResourceSchema, getSourceStatus } from './ministry.js
 import { setDataGatewayTransport } from './dataGateway.js';
 
 // Offline pipeline tests: transports are replaced by fakes, so no DEMAS, IBGE, Render,
-// or Supabase endpoint is contacted. The Swagger document below is a minimal structural
+// or external database endpoint is contacted. The Swagger document below is a minimal structural
 // fixture covering only the operations these tests exercise.
 const SWAGGER = {
   info: { version: 'test-fixture' },

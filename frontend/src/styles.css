@@ -1069,3 +1069,9 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
   .infographic-year-comparison-values { grid-template-columns: 1fr; }
   .infographic-year-comparison-heading { align-items: flex-start; flex-direction: column; }
 }
+
+
+/* Estado de configuração do Supabase — aviso não bloqueante. */
+.supabase-config-notice{margin:12px 28px 0;padding:10px 14px;border:1px solid rgba(191,145,57,.28);border-radius:12px;background:rgba(245,190,76,.09);color:var(--text);font-size:11px;line-height:1.55;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+:root[data-theme="dark"] .supabase-config-notice{background:rgba(184,135,45,.1);border-color:rgba(220,174,83,.24)}
+@media(max-width:680px){.supabase-config-notice{margin:9px 12px 0;font-size:10px}}

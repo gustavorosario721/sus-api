@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  isValidUfCode, municipalMeshUrl, municipalityMeshUrl, municipalNamesUrl, namesFromLocalidades, normalizeMunicipalityCollection
+  isValidUfCode, municipalMeshUrl, municipalityMeshUrl, municipalNamesUrl, namesFromLocalidades, normalizeMunicipalityCollection, municipalitiesMatchingCodePrefix
 } from './geoMunicipal.js';
 
 test('only the 27 official UF codes are accepted by the municipal route', () => {
@@ -50,4 +50,17 @@ test('normalisation keeps only 7-digit municipal features and fills missing name
 test('invalid payloads normalise to an empty collection', () => {
   assert.deepEqual(normalizeMunicipalityCollection(null).features, []);
   assert.deepEqual(normalizeMunicipalityCollection({ type: 'Other' }).features, []);
+});
+
+
+test('busca código municipal legado de seis dígitos pelo prefixo do identificador IBGE', () => {
+  const results = municipalitiesMatchingCodePrefix([
+    { id: 2927408, nome: 'Salvador' },
+    { id: 2927408, nome: 'Salvador duplicado' },
+    { id: 2910800, nome: 'Feira de Santana' },
+    { id: 3550308, nome: 'São Paulo' }
+  ], '292740');
+  assert.deepEqual(results, [{ code: '2927408', name: 'Salvador', uf: 'BA', ufName: 'BA' }]);
+  assert.deepEqual(municipalitiesMatchingCodePrefix([], '292740'), []);
+  assert.deepEqual(municipalitiesMatchingCodePrefix([], '123'), []);
 });

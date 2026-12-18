@@ -1,14 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Activity, AlertTriangle, BarChart3, CalendarDays, CheckCircle2, Database,
-  MapPinned, ShieldCheck
+  Activity, AlertTriangle, BarChart3, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Database,
+  MapPinned, Maximize2, ShieldCheck, X
 } from 'lucide-react';
+import { GeoJSON, MapContainer, ZoomControl, useMap } from 'react-leaflet';
+import L from 'leaflet';
+import { getGeoMunicipalities, getGeoStates } from '../../api.js';
 import {
   Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Legend, Line,
   LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis
 } from 'recharts';
 import EpidemiologicalMap from '../maps/EpidemiologicalMap.jsx';
-import { UF_TABLE } from '../../geo3d/territories.js';
+import { stateCodeFromFeature, UF_TABLE } from '../../geo3d/territories.js';
+import { normalizeMunicipalityCode, resolveUfSigla } from './territoryUtils.js';
 import { formatNumber } from '../../lib/data.js';
 import './intelligence-suite.css';
 
@@ -33,7 +37,7 @@ function valueOfRow(row) {
     const value = Number(row?.[key]);
     if (row?.[key] !== null && row?.[key] !== undefined && row?.[key] !== '' && Number.isFinite(value) && value >= 0) return value;
   }
-  return 1;
+  return null;
 }
 
 function yearOfRow(row) {
@@ -58,10 +62,8 @@ function monthOfRow(row) {
 
 function municipalityCodeOf(row) {
   const raw = row?.id_municip ?? row?.id_municipio ?? row?.co_ibge ?? row?.codigo_municipio ?? row?.co_municipio_estabelecimento ?? row?.codigo_municipio_estabelecimento;
-  const digits = String(raw ?? '').replace(/\D/g, '');
-  if (digits.length === 6) return digits;
-  if (digits.length === 7) return digits;
-  return null;
+  // SINAN pode publicar o ID_MUNICIP em seis dígitos; o código IBGE completo tem sete.
+  return normalizeMunicipalityCode(raw);
 }
 
 function ufOfRow(row) {
@@ -77,17 +79,18 @@ function ufOfRow(row) {
 function buildTerritorySets(rows, analytics) {
   const stateValues = new Map();
   (analytics?.byState || []).forEach(item => {
-    const sigla = String(item.name || '').toUpperCase().slice(0, 2);
-    if (REGIONS[sigla]) stateValues.set(sigla, (stateValues.get(sigla) || 0) + (Number(item.value) || 0));
+    const sigla = resolveUfSigla(item.sigla || item.rawName || item.name);
+    if (sigla && REGIONS[sigla]) stateValues.set(sigla, (stateValues.get(sigla) || 0) + (Number(item.value) || 0));
   });
   const municipalValues = new Map();
   for (const row of rows || []) {
     const code = municipalityCodeOf(row);
     if (!code) continue;
     const value = valueOfRow(row);
+    if (value === null) continue;
     const current = municipalValues.get(code) || {
       key: code, code, name: String(row.municipio ?? row.mun_lpi ?? row.nome_municipio ?? `Município ${code}`),
-      uf: ufOfRow(row) || code.slice(0, 2), value: 0, basis: row.base_territorial || null
+      uf: ufOfRow(row) || UF_TABLE.find(state => state.code === code.slice(0, 2))?.sigla || null, value: 0, basis: row.base_territorial || null
     };
     current.value += value;
     municipalValues.set(code, current);
@@ -111,16 +114,102 @@ function buildSelectedYearSeries(rows, level, selectedItems) {
     if (!year) continue;
     const uf = ufOfRow(row);
     const code = municipalityCodeOf(row);
-    let key = null;
-    if (level === 'uf') key = uf;
-    if (level === 'region') key = REGIONS[uf];
-    if (level === 'municipio') key = code;
-    if (!key || !selected.has(key)) continue;
     const yearBucket = yearMap.get(year) || { year };
-    yearBucket[key] = (yearBucket[key] || 0) + valueOfRow(row);
+    for (const item of selectedItems) {
+      const key = item.level === 'uf' ? uf : item.level === 'region' ? REGIONS[uf] : code;
+      const value = valueOfRow(row);
+      if (key && item.key === key && value !== null) yearBucket[item.key] = (yearBucket[item.key] || 0) + value;
+    }
     yearMap.set(year, yearBucket);
   }
   return [...yearMap.values()].sort((a, b) => Number(a.year) - Number(b.year));
+}
+
+function featureMunicipalityCode(feature) {
+  const properties = feature?.properties || {};
+  return String(properties.codarea ?? properties.CD_MUN ?? properties.cd_mun ?? properties.code ?? feature?.id ?? '');
+}
+
+function FitTerritory({ features }) {
+  const map = useMap();
+  useEffect(() => {
+    if (!features?.length) return;
+    const bounds = L.geoJSON({ type: 'FeatureCollection', features }).getBounds();
+    if (bounds.isValid()) map.fitBounds(bounds, { padding: [8, 8], maxZoom: 9, animate: false });
+  }, [features, map]);
+  return null;
+}
+
+function TerritoryMiniMap({ features, item, maxValue, stateValues, expanded = false }) {
+  const style = feature => {
+    const stateCode = stateCodeFromFeature(feature);
+    const value = item.level === 'region' ? stateValues.get(stateCode) : item.value;
+    const ratio = value === null || value === undefined ? null : Math.max(0, Math.min(1, Number(value) / Math.max(1, maxValue)));
+    const fill = ratio === null ? '#d9e5e9' : ratio < 0.2 ? '#c7e8e7' : ratio < 0.45 ? '#88c9cd' : ratio < 0.7 ? '#429eb0' : '#176c83';
+    return { color: '#f8fcfd', weight: expanded ? 1.2 : 0.8, fillColor: fill, fillOpacity: 0.94, dashArray: ratio === null ? '4 3' : undefined };
+  };
+  if (!features?.length) return <div className="intel-map-unavailable">Malha territorial indisponível</div>;
+  const data = { type: 'FeatureCollection', features };
+  return <MapContainer center={[-14.2, -51.9]} zoom={4} minZoom={3} maxZoom={13} maxBounds={[[-36.5, -76], [7, -31]]} maxBoundsViscosity={0.88} zoomControl={false} scrollWheelZoom={expanded} doubleClickZoom={expanded} dragging={expanded} touchZoom={expanded} keyboard={expanded} preferCanvas>
+    <GeoJSON data={data} style={style} />
+    <FitTerritory features={features} />
+    {expanded && <ZoomControl position="bottomright" />}
+  </MapContainer>;
+}
+
+function TerritoryMapGallery({ selected, allStates, maxValue }) {
+  const [page, setPage] = useState(0);
+  const [geometries, setGeometries] = useState({});
+  const [loadError, setLoadError] = useState('');
+  const [expandedKey, setExpandedKey] = useState('');
+  const pageSize = 6;
+  const pageCount = Math.max(1, Math.ceil(selected.length / pageSize));
+  const visible = selected.slice(page * pageSize, (page + 1) * pageSize);
+  const stateValues = useMemo(() => new Map(allStates.map(item => [item.ibgeCode, item.value])), [allStates]);
+
+  useEffect(() => { setPage(0); setExpandedKey(''); }, [selected.map(item => `${item.level}:${item.key}`).join('|')]);
+  useEffect(() => {
+    let active = true;
+    const municipal = visible.filter(item => item.level === 'municipio' && /^\d{7}$/.test(String(item.key)));
+    const needStates = visible.some(item => item.level === 'uf' || item.level === 'region');
+    setLoadError('');
+    Promise.all([
+      needStates ? getGeoStates() : Promise.resolve(null),
+      municipal.length ? getGeoMunicipalities(municipal.map(item => item.key)) : Promise.resolve(null)
+    ]).then(([states, municipalities]) => {
+      if (!active) return;
+      const features = { ...geometries };
+      for (const item of visible) {
+        if (item.level === 'municipio' && /^\d{7}$/.test(String(item.key))) features[`${item.level}:${item.key}`] = (municipalities?.features || []).filter(feature => featureMunicipalityCode(feature) === item.key);
+        else if (item.level === 'uf') features[`${item.level}:${item.key}`] = (states?.features || []).filter(feature => stateCodeFromFeature(feature) === item.ibgeCode);
+        else if (item.level === 'region') features[`${item.level}:${item.key}`] = (states?.features || []).filter(feature => {
+          const code = stateCodeFromFeature(feature);
+          return allStates.find(state => state.ibgeCode === code)?.region === item.key;
+        });
+      }
+      setGeometries(current => ({ ...current, ...features }));
+    }).catch(error => { if (active) setLoadError(error.message || 'Não foi possível carregar a geometria territorial pelo IBGE.'); });
+    return () => { active = false; };
+  }, [page, selected, allStates]);
+
+  const expandedItem = selected.find(item => `${item.level}:${item.key}` === expandedKey);
+  const expandedFeatures = expandedItem ? geometries[expandedKey] : null;
+  return <section className="intel-comparison-maps" aria-label="Mapas dos territórios selecionados">
+    <div className="intel-chart-heading"><div><span className="intel-panel-kicker">MAPAS TERRITORIAIS</span><h4>Territórios selecionados lado a lado</h4></div><small>Escala cromática comum · {formatNumber(selected.length)} seleções</small></div>
+    {loadError && <p className="intel-warning" role="status"><AlertTriangle size={15} />{loadError}</p>}
+    <div className="intel-comparison-map-grid">{visible.map(item => {
+      const key = `${item.level}:${item.key}`;
+      const features = geometries[key] || [];
+      const abbreviatedMunicipalityCode = item.level === 'municipio' && /^\d{6}$/.test(String(item.key));
+      return <article className="intel-comparison-map-card" key={key}>
+        <div className="intel-comparison-map-title"><div><b>{item.name}</b><small>{item.level === 'municipio' ? `Município · ${item.uf} · IBGE ${item.key}` : item.level === 'region' ? 'Região' : `UF ${item.uf}`}</small></div><button type="button" aria-label={`Ampliar mapa de ${item.name}`} onClick={() => setExpandedKey(key)} disabled={!features.length}><Maximize2 size={15} /></button></div>
+        <div className="intel-comparison-map-view">{abbreviatedMunicipalityCode ? <div className="intel-map-unavailable">A fonte forneceu código SINAN de 6 dígitos; a malha oficial do IBGE exige o código completo de 7 dígitos. O gráfico e a tabela continuam disponíveis.</div> : <TerritoryMiniMap features={features} item={item} maxValue={maxValue} stateValues={stateValues} />}</div>
+        <div className="intel-comparison-map-value"><span>{item.label || 'Indicador'}</span><b>{item.value === null || item.value === undefined ? 'Indisponível' : formatNumber(item.value)}</b></div>
+      </article>;
+    })}</div>
+    {selected.length > pageSize && <div className="intel-map-gallery-pagination"><button type="button" className="intel-action" onClick={() => setPage(value => Math.max(0, value - 1))} disabled={page === 0}><ChevronLeft size={15} /> Anterior</button><span>Mapas {page * pageSize + 1}–{Math.min((page + 1) * pageSize, selected.length)} de {selected.length}</span><button type="button" className="intel-action" onClick={() => setPage(value => Math.min(pageCount - 1, value + 1))} disabled={page >= pageCount - 1}>Próximos <ChevronRight size={15} /></button></div>}
+    {expandedItem && <div className="intel-map-modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setExpandedKey(''); }}><section className="intel-map-modal" role="dialog" aria-modal="true" aria-label={`Mapa ampliado de ${expandedItem.name}`}><header><div><b>{expandedItem.name}</b><span>{expandedItem.level === 'municipio' ? `Município ${expandedItem.uf} · IBGE ${expandedItem.key}` : expandedItem.level === 'region' ? 'Região' : `UF ${expandedItem.uf}`}</span></div><button type="button" aria-label="Fechar mapa ampliado" onClick={() => setExpandedKey('')}><X size={18} /></button></header><div className="intel-map-modal-map"><TerritoryMiniMap features={expandedFeatures} item={expandedItem} maxValue={maxValue} stateValues={stateValues} expanded /></div><p>Arraste ou use os controles para ampliar. Valores e cores usam a mesma escala do conjunto selecionado.</p></section></div>}
+  </section>;
 }
 
 function percent(value, total) {
@@ -164,7 +253,8 @@ function CalendarPanel({ analytics, result, rows }) {
           const month = monthOfRow(row);
           if (!year || !month) continue;
           const key = `${year}-${month}`;
-          map.set(key, (map.get(key) || 0) + valueOfRow(row));
+          const value = valueOfRow(row);
+          if (value !== null) map.set(key, (map.get(key) || 0) + value);
         }
         return [...map.entries()].map(([name, value]) => ({ name, value })).sort((a, b) => a.name.localeCompare(b.name));
       })();
@@ -226,15 +316,20 @@ function BenchmarkPanel({ rows, analytics, selectedMapTerritory, onTerritorySele
   const [level, setLevel] = useState('uf');
   const [viewMode, setViewMode] = useState('absolute');
   const [selectedKeys, setSelectedKeys] = useState([]);
-  const options = level === 'uf' ? sets.states : level === 'region' ? sets.regions : sets.municipalities;
+  const [searchTerm, setSearchTerm] = useState('');
+  const [optionPage, setOptionPage] = useState(0);
+  const [rankPage, setRankPage] = useState(0);
+  const options = (level === 'uf' ? sets.states : level === 'region' ? sets.regions : level === 'municipio' ? sets.municipalities : [...sets.states, ...sets.municipalities])
+    .map(item => ({ ...item, level: item.sigla ? 'uf' : item.region ? 'uf' : item.code && /^\d{6,7}$/.test(item.code) ? 'municipio' : level === 'region' ? 'region' : item.key.length === 6 || item.key.length === 7 ? 'municipio' : 'uf', ibgeCode: item.sigla ? UF_TABLE.find(state => state.sigla === item.sigla)?.code : item.code?.slice(0, 2), label: analytics?.measureLabel || 'Registros' }));
   const optionKey = options.map(item => item.key).join('|');
   useEffect(() => {
     setSelectedKeys(options.slice(0, Math.min(3, options.length)).map(item => item.key));
+    setOptionPage(0);
+    setRankPage(0);
   }, [level, optionKey]);
   useEffect(() => {
     if (!selectedMapTerritory?.promote) return;
-    const nextLevel = selectedMapTerritory.level === 'municipality' ? 'municipio'
-      : selectedMapTerritory.level === 'state' ? 'uf' : null;
+    const nextLevel = 'mixed';
     const key = selectedMapTerritory.level === 'municipality' ? String(selectedMapTerritory.code || '')
       : selectedMapTerritory.level === 'state' ? String(selectedMapTerritory.uf || '') : '';
     if (!nextLevel || !key) return;
@@ -243,59 +338,78 @@ function BenchmarkPanel({ rows, analytics, selectedMapTerritory, onTerritorySele
       return;
     }
     if (!options.some(item => item.key === key)) return;
-    setSelectedKeys(current => [...new Set([...current, key])].slice(-6));
+    setSelectedKeys(current => [...new Set([...current, key])]);
   }, [selectedMapTerritory, level, optionKey]);
   const selected = options.filter(item => selectedKeys.includes(item.key));
   const totalSelected = selected.reduce((sum, item) => sum + item.value, 0);
+  const mixedLevels = new Set(selected.map(item => item.level)).size > 1;
+  useEffect(() => { if (level === 'mixed' && viewMode === 'share') setViewMode('absolute'); }, [level, viewMode]);
   const chartData = selected.map(item => ({
     ...item,
     chartValue: viewMode === 'share' ? (totalSelected ? item.value / totalSelected * 100 : 0) : item.value,
     share: totalSelected ? item.value / totalSelected * 100 : 0
   }));
+  const visibleChartData = [...chartData].sort((a, b) => b.chartValue - a.chartValue).slice(0, 50);
   const allRanked = [...options].sort((a, b) => b.value - a.value);
+  const rankedPageSize = 50;
+  const visibleRanked = allRanked.slice(rankPage * rankedPageSize, (rankPage + 1) * rankedPageSize);
+  const normalizedSearch = searchTerm.trim().toLocaleLowerCase('pt-BR');
+  const filteredOptions = options.filter(item => !normalizedSearch || `${item.name} ${item.key} ${item.uf || ''}`.toLocaleLowerCase('pt-BR').includes(normalizedSearch));
+  const optionPageSize = 50;
+  const visibleOptions = filteredOptions.slice(optionPage * optionPageSize, (optionPage + 1) * optionPageSize);
+  const optionPageCount = Math.max(1, Math.ceil(filteredOptions.length / optionPageSize));
   const trendData = buildSelectedYearSeries(rows, level, selected);
+  const trendSelection = selected.slice(0, 20);
   const colors = ['#187f96', '#7a65b5', '#d28a39', '#269b80', '#bb6175', '#5f83bc'];
   const toggle = key => setSelectedKeys(current => {
     if (current.includes(key)) return current.filter(item => item !== key);
-    if (current.length >= 6) return current;
     return [...current, key];
   });
+  const toggleVisible = () => setSelectedKeys(current => {
+    const keys = visibleOptions.map(item => item.key);
+    return keys.every(key => current.includes(key)) ? current.filter(key => !keys.includes(key)) : [...new Set([...current, ...keys])];
+  });
+  const rankingMax = selected.reduce((maximum, item) => Math.max(maximum, item.value), 0);
+  const rankingMin = selected.reduce((minimum, item) => Math.min(minimum, item.value), Number.POSITIVE_INFINITY);
   return <div className="intel-benchmark-layout">
-    <div className="intel-module-intro"><div><span className="intel-panel-kicker">COMPARAÇÃO MULTITERRITORIAL</span><h3>Compare de 2 a 6 territórios</h3><p>Os valores usam a mesma fonte, o mesmo filtro e a mesma medida do recorte consultado.</p></div><span className="intel-unit-tag">{analytics?.measureLabel || 'Registros'}</span></div>
+    <div className="intel-module-intro"><div><span className="intel-panel-kicker">COMPARAÇÃO MULTITERRITORIAL</span><h3>Compare quantos territórios precisar</h3><p>Os valores usam a mesma fonte, o mesmo filtro e a mesma medida do recorte consultado. Os mapas são paginados para manter a navegação leve.</p></div><span className="intel-unit-tag">{analytics?.measureLabel || 'Registros'}</span></div>
     <div className="intel-benchmark-controls">
-      <label>Nível territorial<select value={level} onChange={event => setLevel(event.target.value)}><option value="region">Região</option><option value="uf">Estado / UF</option><option value="municipio">Município</option></select></label>
-      <label>Visualização<select value={viewMode} onChange={event => setViewMode(event.target.value)}><option value="absolute">Valores absolutos</option><option value="share">Participação no grupo (%)</option></select></label>
-      <div className="intel-selected-count">{selected.length}/6 selecionados <small>mínimo 2 para comparar</small></div>
+      <label>Nível territorial<select value={level} onChange={event => setLevel(event.target.value)}><option value="region">Região</option><option value="uf">Estado / UF</option><option value="municipio">Município</option><option value="mixed">Estados e municípios</option></select></label>
+      <label>Visualização<select value={viewMode} disabled={mixedLevels || level === 'mixed'} onChange={event => setViewMode(event.target.value)}><option value="absolute">Valores absolutos</option><option value="share">Participação no grupo (%)</option></select></label>
+      <div className="intel-selected-count">{selected.length} selecionados <small>sem limite fixo</small></div>
     </div>
     {options.length ? <>
+      <div className="intel-benchmark-picker-tools"><label>Buscar território<input type="search" value={searchTerm} onChange={event => { setSearchTerm(event.target.value); setOptionPage(0); }} placeholder="Nome, UF ou código IBGE" /></label><button type="button" className="intel-action" onClick={toggleVisible}>{visibleOptions.length && visibleOptions.every(item => selectedKeys.includes(item.key)) ? 'Remover visíveis' : 'Selecionar visíveis'}</button><button type="button" className="intel-action" onClick={() => setSelectedKeys([])} disabled={!selectedKeys.length}>Limpar seleção</button></div>
       <div className="intel-territory-picker" role="group" aria-label="Selecionar territórios para comparação">
-        {options.map(item => <label key={item.key} className={selectedKeys.includes(item.key) ? 'is-selected' : ''}>
-          <input type="checkbox" checked={selectedKeys.includes(item.key)} disabled={!selectedKeys.includes(item.key) && selectedKeys.length >= 6} onChange={() => toggle(item.key)} />
-          <span>{item.name}</span><small>{formatNumber(item.value)}</small>
+        {visibleOptions.map(item => <label key={`${item.level}:${item.key}`} className={selectedKeys.includes(item.key) ? 'is-selected' : ''}>
+          <input type="checkbox" checked={selectedKeys.includes(item.key)} onChange={() => toggle(item.key)} />
+          <span>{item.name}</span><small>{item.level === 'municipio' ? `Município · ${item.uf} · ` : item.level === 'region' ? 'Região · ' : `UF ${item.uf || ''} · `}{formatNumber(item.value)}</small>
         </label>)}
       </div>
+      {filteredOptions.length > optionPageSize && <div className="intel-map-gallery-pagination"><button type="button" className="intel-action" onClick={() => setOptionPage(value => Math.max(0, value - 1))} disabled={!optionPage}><ChevronLeft size={15} /> Anterior</button><span>Opções {optionPage * optionPageSize + 1}–{Math.min((optionPage + 1) * optionPageSize, filteredOptions.length)} de {filteredOptions.length}</span><button type="button" className="intel-action" onClick={() => setOptionPage(value => Math.min(optionPageCount - 1, value + 1))} disabled={optionPage >= optionPageCount - 1}>Próximas <ChevronRight size={15} /></button></div>}
       {selected.length < 2 ? <EmptyPanel title="Selecione pelo menos dois territórios" description="Os territórios disponíveis dependem dos códigos e grupos presentes na resposta consultada." /> : <>
         <div className="intel-benchmark-grid">
           <article className="intel-benchmark-card intel-benchmark-main-chart">
             <div className="intel-chart-heading"><div><span className="intel-panel-kicker">RANKING DO GRUPO</span><h4>{viewMode === 'share' ? 'Participação proporcional' : 'Comparação de valores absolutos'}</h4></div></div>
-            <ResponsiveContainer width="100%" height={Math.max(260, selected.length * 58)}>
-              <BarChart data={chartData} layout="vertical" margin={{ top: 8, right: 24, left: 14, bottom: 8 }}>
+            <ResponsiveContainer width="100%" height={Math.max(260, visibleChartData.length * 36)}>
+              <BarChart data={visibleChartData} layout="vertical" margin={{ top: 8, right: 24, left: 14, bottom: 8 }}>
                 <CartesianGrid strokeDasharray="3 3" horizontal={false} />
                 <XAxis type="number" tickFormatter={viewMode === 'share' ? value => `${Number(value).toFixed(0)}%` : formatNumber} />
                 <YAxis type="category" dataKey="name" width={132} tick={{ fontSize: 11 }} />
                 <Tooltip formatter={value => [viewMode === 'share' ? `${Number(value).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%` : formatNumber(value), viewMode === 'share' ? 'Participação' : analytics?.measureLabel || 'Valor']} />
-                <Bar dataKey="chartValue" radius={[0, 7, 7, 0]}>{chartData.map((item, index) => <Cell key={item.key} fill={colors[index % colors.length]} />)}</Bar>
+                <Bar dataKey="chartValue" radius={[0, 7, 7, 0]}>{visibleChartData.map((item, index) => <Cell key={`${item.level}:${item.key}`} fill={colors[index % colors.length]} />)}</Bar>
               </BarChart>
             </ResponsiveContainer>
+            {selected.length > 50 && <p className="intel-data-note">O gráfico mostra os 50 maiores valores selecionados; os mapas e a tabela cobrem a seleção completa.</p>}
           </article>
           <article className="intel-benchmark-card">
             <div className="intel-chart-heading"><div><span className="intel-panel-kicker">LEITURA AUTOMÁTICA</span><h4>O que diferencia o grupo</h4></div></div>
             <div className="intel-benchmark-insights">
-              <div><small>Maior valor</small><b>{[...selected].sort((a, b) => b.value - a.value)[0]?.name || '—'}</b><strong>{formatNumber(Math.max(...selected.map(item => item.value)))}</strong></div>
-              <div><small>Menor valor</small><b>{[...selected].sort((a, b) => a.value - b.value)[0]?.name || '—'}</b><strong>{formatNumber(Math.min(...selected.map(item => item.value)))}</strong></div>
-              <div><small>Diferença absoluta</small><b>Maior − menor</b><strong>{formatNumber(Math.max(...selected.map(item => item.value)) - Math.min(...selected.map(item => item.value)))}</strong></div>
+              <div><small>Maior valor</small><b>{selected.find(item => item.value === rankingMax)?.name || '—'}</b><strong>{formatNumber(rankingMax)}</strong></div>
+              <div><small>Menor valor</small><b>{selected.find(item => item.value === rankingMin)?.name || '—'}</b><strong>{formatNumber(rankingMin)}</strong></div>
+              <div><small>Diferença absoluta</small><b>Maior − menor</b><strong>{formatNumber(rankingMax - rankingMin)}</strong></div>
             </div>
-            <p className="intel-data-note">A participação é calculada somente sobre os territórios selecionados. Diferenças não indicam causalidade nem desempenho ajustado por população.</p>
+            <p className="intel-data-note">{mixedLevels ? 'A seleção combina níveis territoriais; valores absolutos não formam um total compartilhado e não devem ser somados. ' : 'A participação considera somente os territórios selecionados. '}Diferenças não indicam causalidade nem desempenho ajustado por população.</p>
           </article>
         </div>
         {trendData.length > 1 && <article className="intel-benchmark-card intel-benchmark-trend">
@@ -303,16 +417,19 @@ function BenchmarkPanel({ rows, analytics, selectedMapTerritory, onTerritorySele
           <ResponsiveContainer width="100%" height={280}>
             <LineChart data={trendData} margin={{ top: 10, right: 18, left: 4, bottom: 4 }}>
               <CartesianGrid strokeDasharray="3 3" vertical={false} /><XAxis dataKey="year" /><YAxis tickFormatter={formatNumber} /><Tooltip formatter={value => formatNumber(value)} /><Legend />
-              {selected.map((item, index) => <Line key={item.key} type="monotone" dataKey={item.key} name={item.name} stroke={colors[index % colors.length]} strokeWidth={2.2} dot={{ r: 3 }} connectNulls={false} />)}
+              {trendSelection.map((item, index) => <Line key={`${item.level}:${item.key}`} type="monotone" dataKey={item.key} name={item.name} stroke={colors[index % colors.length]} strokeWidth={2.2} dot={{ r: 3 }} connectNulls={false} />)}
             </LineChart>
           </ResponsiveContainer>
+          {selected.length > trendSelection.length && <p className="intel-data-note">A série sobrepõe até 20 territórios por legibilidade; o gráfico de ranking e os mapas paginados cobrem todas as seleções.</p>}
         </article>}
       </>}
+      {selected.length > 0 && <TerritoryMapGallery selected={selected} allStates={sets.states.map(item => ({ ...item, level: 'uf', ibgeCode: UF_TABLE.find(state => state.sigla === item.sigla)?.code }))} maxValue={Math.max(1, ...options.map(item => item.value))} />}
       <article className="intel-benchmark-card">
-        <div className="intel-chart-heading"><div><span className="intel-panel-kicker">TABELA ANALÍTICA</span><h4>Posição no universo disponível</h4></div><small>Ranking da resposta atual</small></div>
+        <div className="intel-chart-heading"><div><span className="intel-panel-kicker">TABELA ANALÍTICA</span><h4>Posição no universo disponível</h4></div><small>Ranking da resposta atual · {allRanked.length} territórios</small></div>
         <div className="intel-data-table-wrap"><table className="intel-data-table"><thead><tr><th>Posição</th><th>Território</th><th>Valor</th><th>Participação selecionada</th></tr></thead><tbody>
-          {allRanked.map((item, index) => <tr key={item.key} className={selectedKeys.includes(item.key) ? 'is-selected' : ''}><td>#{index + 1}</td><td>{item.name}</td><td>{formatNumber(item.value)}</td><td>{selectedKeys.includes(item.key) ? percent(item.value, totalSelected) : '—'}</td></tr>)}
+          {visibleRanked.map((item, index) => <tr key={`${item.level}:${item.key}`} className={selectedKeys.includes(item.key) ? 'is-selected' : ''}><td>#{rankPage * rankedPageSize + index + 1}</td><td>{item.name} · {item.level === 'municipio' ? 'Município' : item.level === 'region' ? 'Região' : 'UF'}</td><td>{formatNumber(item.value)}</td><td>{!mixedLevels && selectedKeys.includes(item.key) ? percent(item.value, totalSelected) : '—'}</td></tr>)}
         </tbody></table></div>
+        {allRanked.length > rankedPageSize && <div className="intel-map-gallery-pagination"><button type="button" className="intel-action" onClick={() => setRankPage(value => Math.max(0, value - 1))} disabled={!rankPage}><ChevronLeft size={15} /> Anterior</button><span>Ranking {rankPage * rankedPageSize + 1}–{Math.min((rankPage + 1) * rankedPageSize, allRanked.length)} de {allRanked.length}</span><button type="button" className="intel-action" onClick={() => setRankPage(value => Math.min(Math.ceil(allRanked.length / rankedPageSize) - 1, value + 1))} disabled={(rankPage + 1) * rankedPageSize >= allRanked.length}>Próximos <ChevronRight size={15} /></button></div>}
       </article>
       <p className="intel-data-note">A opção “por 100 mil habitantes” não é exibida porque este recorte não contém um denominador populacional do IBGE alinhado ao período e à unidade territorial. Comparações de município dependem de códigos IBGE presentes nos registros publicados.</p>
     </> : <EmptyPanel title="Sem territórios comparáveis" description={level === 'municipio' ? 'A resposta não contém códigos municipais reconhecidos e válidos para comparação.' : 'A resposta atual não trouxe grupos territoriais suficientes para esta comparação.'} />}
@@ -419,8 +536,8 @@ function RadarPanel({ analytics, result }) {
   </div>;
 }
 
-export default function IntelligenceSuite({ result, resource, rows = [], filters = {} }) {
-  const [activeTab, setActiveTab] = useState('atlas');
+export default function IntelligenceSuite({ result, resource, rows = [], filters = {}, initialTab = 'atlas' }) {
+  const [activeTab, setActiveTab] = useState(TABS.some(tab => tab.id === initialTab) ? initialTab : 'atlas');
   const [selectedMapTerritory, setSelectedMapTerritory] = useState(null);
   const analytics = result?.analytics || {};
   const context = {

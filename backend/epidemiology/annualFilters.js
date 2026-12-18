@@ -14,7 +14,7 @@ const querySchema = z.object({
   uf: z.string().trim().transform(value => value.toUpperCase()).pipe(z.enum(BRAZIL_UFS)).optional(),
   codigo_municipio: z.string().trim().regex(/^\d{7}$/, 'O código municipal deve conter sete dígitos IBGE.').optional(),
   pagina: z.coerce.number().int().min(1).max(100000).default(1),
-  limite: z.coerce.number().int().min(1).max(500).default(200)
+  limite: z.coerce.number().int().min(1).max(5000).default(200)
 });
 
 function invalidFilters(message, code = 'INVALID_ANNUAL_FILTERS') {
@@ -53,9 +53,6 @@ export function parseAnnualFilters(query = {}) {
 
   const nivel = value.nivel || (value.codigo_municipio ? 'municipality' : 'state');
   if (value.codigo_municipio && nivel !== 'municipality') throw invalidFilters('codigo_municipio só pode ser usado com nivel=municipality.');
-  if (nivel === 'municipality' && !value.uf && !value.codigo_municipio) {
-    throw invalidFilters('Para consultar municípios, informe uf ou codigo_municipio.', 'MUNICIPALITY_FILTER_REQUIRED');
-  }
   if (value.codigo_municipio && value.uf) {
     const expectedUf = IBGE_STATE_PREFIX_TO_UF[value.codigo_municipio.slice(0,2)];
     if (!expectedUf || expectedUf !== value.uf) throw invalidFilters('A UF informada não corresponde ao código IBGE do município.', 'MUNICIPALITY_UF_MISMATCH');
