@@ -4,6 +4,7 @@ import { getAnnualEpidemiology, getGeoStates, getGeoStateMunicipalities } from '
 import EpidemiologicalMap2D from '../maps/EpidemiologicalMap2D.jsx';
 import { quantileBreaks } from '../maps/mapScale.js';
 import AnnualChartSuite from './AnnualChartSuite.jsx';
+import AnnualTrendChart from './AnnualTrendChart.jsx';
 import AnnualComparisonPanel from './AnnualComparisonPanel.jsx';
 import { fetchCompleteAnnualPages } from './annualPagination.js';
 import { filterAnnualRowsByTerritory } from '../maps/territoryScope.js';
@@ -25,6 +26,7 @@ const STATES = [
 ];
 const COLUMNS = [['notification_count','Notificações'],['probable_cases','Casos prováveis'],['confirmed_cases','Confirmados'],['discarded_cases','Descartados'],['population','População'],['incidence_rate_per_100k','Incidência / 100 mil']];
 const QUERY_PAGE_SIZE = 500;
+const HISTORICAL_YEARS = Array.from({ length: 8 }, (_, index) => String(2019 + index));
 const showCount = value => value === null || value === undefined ? 'Indisponível' : formatNumber(value);
 function territoryName(row) {
   if (row.territory_level === 'state') return (STATES.find(item => item[0] === row.state_uf) || [null, row.state_uf])[1] || row.territory_code;
@@ -52,6 +54,9 @@ export default function AnnualEpidemiologyPage() {
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [trendRows, setTrendRows] = useState([]);
+  const [trendLoading, setTrendLoading] = useState(false);
+  const [trendError, setTrendError] = useState('');
   const controller = useRef(null);
   const comparisonMapRequest = useRef(null);
   const [geojson, setGeojson] = useState(null);
@@ -328,6 +333,41 @@ export default function AnnualEpidemiologyPage() {
     controller.current?.abort();
     comparisonMapRequest.current?.abort();
   }, []);
+  useEffect(() => {
+    if (analysisMode !== 'query' || !result?.appliedFilters) {
+      setTrendRows([]);
+      setTrendLoading(false);
+      setTrendError('');
+      return undefined;
+    }
+    const applied = result.appliedFilters;
+    const current = new AbortController();
+    setTrendLoading(true);
+    setTrendError('');
+    const params = {
+      doencas: applied.doencas.join(','),
+      anos: HISTORICAL_YEARS.join(','),
+      nivel: mapTerritory?.level === 'municipality' || applied.nivel === 'municipality' ? 'municipality' : 'state',
+      pagina: '1',
+      limite: String(QUERY_PAGE_SIZE)
+    };
+    if (mapTerritory?.level === 'municipality') params.codigo_municipio = String(mapTerritory.code);
+    else if (mapTerritory?.level === 'state') {
+      params.nivel = 'state';
+      params.uf = String(mapTerritory.uf || '').toUpperCase();
+    } else if (applied.nivel === 'municipality' && applied.uf) params.uf = applied.uf;
+    fetchCompleteAnnualPages(getAnnualEpidemiology, params, { signal: current.signal })
+      .then(response => setTrendRows(response.data || []))
+      .catch(reason => {
+        if (reason.name !== 'AbortError') {
+          setTrendRows([]);
+          setTrendError(reason.message || 'Não foi possível carregar a evolução histórica.');
+        }
+      })
+      .finally(() => setTrendLoading(false));
+    return () => current.abort();
+  }, [analysisMode, result, mapTerritory]);
+
   const sourceRows = result?.data || [];
   const rows = useMemo(() => filterAnnualRowsByTerritory(sourceRows, mapTerritory), [sourceRows, mapTerritory]);
   const appliedFilters = result?.appliedFilters || filters;
@@ -515,6 +555,22 @@ export default function AnnualEpidemiologyPage() {
         <article className="metric-card"><div className="metric-head"><span>Confirmados</span></div><strong>{showCount(totals.confirmed_cases)}</strong><small>Classificação final específica por doença</small></article>
         <article className="metric-card"><div className="metric-head"><span>Descartados</span></div><strong>{showCount(totals.discarded_cases)}</strong><small>Classificação final específica por doença</small></article>
       </section>}
+      <AnnualTrendChart
+        loading={trendLoading}
+        error={trendError}
+        series={appliedFilters.doencas.map((disease, index) => ({
+          id: disease,
+          disease,
+          label: (DISEASES.find(item => item[0] === disease)?.[1] || disease) + ' · ' + (mapTerritory?.name || (appliedFilters.uf ? STATES.find(item => item[0] === appliedFilters.uf)?.[1] : 'Brasil')),
+          color: ['#147f9a', '#d18b35', '#7c6eb3'][index % 3],
+          rows: trendRows,
+          territory: mapTerritory?.level === 'municipality' ? 'municipality'
+            : mapTerritory?.level === 'state' ? 'state'
+              : appliedFilters.nivel === 'municipality' && appliedFilters.uf ? 'municipalities-uf' : 'country',
+          uf: mapTerritory?.uf || appliedFilters.uf || '',
+          municipalityCode: mapTerritory?.code || ''
+        }))}
+      />
       <AnnualChartSuite
         rows={rows}
         filters={appliedFilters}
