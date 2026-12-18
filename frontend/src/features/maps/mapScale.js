@@ -23,3 +23,34 @@ export function quantileLabelRanges(breaks, format = value => String(value)) {
     `${format(c)}–${format(d)}`
   ];
 }
+
+
+/**
+ * Intervalos da legenda correspondentes às classes realmente pintadas no mapa.
+ * Limites repetidos (comuns em distribuições com muitos zeros) não geram faixas vazias.
+ */
+export function quantileLegendRanges(breaks, format = value => String(value)) {
+  const [low = 0, middle = 0, upper = 0] = breaks || [];
+  const thresholds = [low, middle, upper].map(Number);
+  const classes = ['is-low', 'is-mid', 'is-upper-mid'];
+  const ranges = [];
+  let previous = null;
+
+  thresholds.forEach((threshold, index) => {
+    if (!Number.isFinite(threshold) || (previous !== null && threshold <= previous)) return;
+    ranges.push({
+      className: classes[index],
+      label: previous === null
+        ? `Até ${format(threshold)}`
+        : `Acima de ${format(previous)} até ${format(threshold)}`
+    });
+    previous = threshold;
+  });
+
+  const highestThreshold = Number.isFinite(thresholds[2]) ? thresholds[2] : 0;
+  ranges.push({
+    className: 'is-high',
+    label: `Acima de ${format(highestThreshold)}`
+  });
+  return ranges;
+}
