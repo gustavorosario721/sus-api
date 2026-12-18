@@ -97,10 +97,6 @@ select
   nullif(p.measures ->> 'confirmed_cases', '')::bigint as confirmed_cases,
   nullif(p.measures ->> 'discarded_cases', '')::bigint as discarded_cases,
   pop.population,
-  pop.source_key as population_source_key,
-  pop.source_reference as population_source_reference,
-  pop.source_updated_at as population_source_updated_at,
-  pop.loaded_at as population_loaded_at,
   case
     when pop.population > 0 then round(
       coalesce(nullif(p.measures ->> 'probable_cases', '')::numeric, nullif(p.measures ->> 'cases', '')::numeric)
@@ -113,7 +109,11 @@ select
   p.source_updated_at,
   p.published_at,
   p.version_id,
-  p.version_number
+  p.version_number,
+  pop.source_key as population_source_key,
+  pop.source_reference as population_source_reference,
+  pop.source_updated_at as population_source_updated_at,
+  pop.loaded_at as population_loaded_at
 from public.epidemiological_public p
 left join public.municipalities m
   on p.territory_level = 'municipality' and m.ibge_code = p.territory_code
