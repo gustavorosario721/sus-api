@@ -3,18 +3,18 @@ import { IBGE_UFS } from './ibge.js';
 function normalizeSearchText(value) {
   return String(value ?? '')
     .normalize('NFD')
-    .replace(/[\\u0300-\\u036f]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .toLocaleLowerCase('pt-BR')
     .trim()
-    .replace(/\\s+/g, ' ');
+    .replace(/\s+/g, ' ');
 }
 
 /** Reduz respostas da API de Localidades a metadados mínimos para o autocomplete. */
 export function municipalityEntriesFromLocalidades(list, fallbackState = null) {
   if (!Array.isArray(list)) return [];
   return list.map(item => {
-    const code = String(item?.id ?? '').replace(/\\D/g, '');
-    if (!/^\\d{7}$/.test(code) || !item?.nome) return null;
+    const code = String(item?.id ?? '').replace(/\D/g, '');
+    if (!/^\d{7}$/.test(code) || !item?.nome) return null;
 
     const officialUf = item?.microrregiao?.mesorregiao?.UF
       || item?.['regiao-imediata']?.['regiao-intermediaria']?.UF;
@@ -40,7 +40,7 @@ export function filterMunicipalitySearchEntries(entries, term) {
   for (const entry of entries || []) {
     if (!entry?.code || !entry?.name) continue;
     const code = String(entry.code);
-    if (!/^\\d{7}$/.test(code) || unique.has(code)) continue;
+    if (!/^\d{7}$/.test(code) || unique.has(code)) continue;
     const normalizedName = normalizeSearchText(entry.name);
     if (normalizedName.includes(normalizedTerm)) unique.set(code, { ...entry, code });
   }
