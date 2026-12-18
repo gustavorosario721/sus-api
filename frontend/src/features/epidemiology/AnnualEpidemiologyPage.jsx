@@ -187,6 +187,7 @@ export default function AnnualEpidemiologyPage() {
   }, [rows]);
   const totals = comparisonGroups[0] || {};
   const hasPopulation = rows.length > 0 && rows.every(row => row.population !== null && row.population !== undefined && Number.isFinite(Number(row.population)));
+  const unavailablePopulationYears = filters.anos.filter(year => ['2022', '2023'].includes(year));
   const mapDisease = filters.doencas[0];
   const mapYear = Number(filters.anos[0]);
   const mapRows = useMemo(() => sourceRows.filter(row => row.disease === mapDisease && Number(row.reference_year) === mapYear), [sourceRows, mapDisease, mapYear]);
@@ -307,7 +308,7 @@ export default function AnnualEpidemiologyPage() {
             ? 'Brasil · Unidades da Federação'
             : filters.uf ? `Municípios · ${filters.uf}` : 'Brasil · Municípios')}
       />
-      {!hasPopulation && <div className="methodology-warning"><AlertCircle size={16} /><span>A incidência por 100 mil habitantes ficará indisponível até a carga das estimativas populacionais do IBGE para o mesmo ano e território.</span></div>}
+      {!hasPopulation && <div className="methodology-warning"><AlertCircle size={16} /><span>{unavailablePopulationYears.length ? `O IBGE/SIDRA não disponibiliza estimativas populacionais para ${unavailablePopulationYears.join(' e ')} na tabela 6579. A incidência desses anos permanece indisponível, sem interpolação ou substituição por dados do Censo.` : 'A incidência por 100 mil habitantes ficará indisponível quando não houver estimativa populacional oficial compatível com o mesmo ano e território.'}</span></div>}
       <section className="infographic-table-panel annual-table-panel">
         <div className="table-heading"><b>{mapTerritory ? 'Resultados · ' + mapTerritory.name : filters.nivel === 'state' ? 'Resultados por Unidade da Federação' : 'Resultados por município · ' + (filters.uf || 'Brasil inteiro')}</b>
           <button type="button" className="btn-outline-custom" onClick={() => exportCsv(rows, filters)} disabled={!rows.length}><Download size={14} /> Exportar CSV</button>
