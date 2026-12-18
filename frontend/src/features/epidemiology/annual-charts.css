@@ -21,3 +21,14 @@
 .annual-comparison-bar-unavailable{padding:2px 9px;color:var(--muted);font-size:9px;font-weight:750}
 .annual-comparison-no-values{margin-top:4px}
 @media(max-width:520px){.annual-comparison-bar-heading{grid-template-columns:9px minmax(0,1fr)}.annual-comparison-bar-heading strong{grid-column:2;justify-self:start}.annual-comparison-bar-marker{grid-row:span 2}.annual-comparison-bar-heading b{font-size:11px}}
+
+/* Ranking territorial: barras HTML responsivas, sem dependência de dimensões SVG. */
+.annual-chart-ranking{display:grid;gap:13px;padding:4px 2px}
+.annual-chart-ranking-row{display:grid;gap:6px;min-width:0}
+.annual-chart-ranking-heading{display:grid;grid-template-columns:22px minmax(0,1fr) auto;align-items:center;gap:9px;min-width:0}
+.annual-chart-ranking-position{display:grid;place-items:center;width:21px;height:21px;border-radius:6px;background:var(--soft-blue);color:var(--muted);font-size:10px;font-weight:800}
+.annual-chart-ranking-heading b{min-width:0;overflow-wrap:anywhere;color:var(--text);font-size:11px;font-weight:700;line-height:1.35}
+.annual-chart-ranking-heading strong{color:var(--text);font-size:11px;font-weight:800;font-variant-numeric:tabular-nums;text-align:right}
+.annual-chart-ranking-track{height:12px;overflow:hidden;border-radius:999px;background:var(--soft-blue);border:1px solid var(--line)}
+.annual-chart-ranking-track span{display:block;height:100%;min-width:2px;border-radius:999px;transition:width .25s ease}
+.annual-chart-ranking-unit{margin:2px 0 0;color:var(--muted);font-size:9px}
