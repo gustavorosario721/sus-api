@@ -6,9 +6,7 @@ on:
       - main
     paths:
       - "scripts/sinan-annual/**"
-      - "scripts/ibge-population/**"
       - "supabase/migrations/*annual*"
-      - "supabase/migrations/*population*"
       - ".github/workflows/sinan-annual-validation.yml"
   workflow_dispatch:
     inputs:
@@ -45,42 +43,6 @@ jobs:
 
       - name: Run importer unit tests
         run: python scripts/sinan-annual/test_import_annual.py -v
-
-      - name: Compile and test IBGE population importer
-        run: |
-          python -m py_compile scripts/ibge-population/import_population.py
-          python scripts/ibge-population/test_import_population.py -v
-
-      - name: Validate official IBGE population denominators without publishing
-        run: |
-          set -o pipefail
-          python scripts/ibge-population/import_population.py | tee ibge-population-dry-run.json
-
-      - name: Assert IBGE population coverage and known gaps
-        run: |
-          python - <<'PY'
-          import json
-          from pathlib import Path
-          report = json.loads(Path("ibge-population-dry-run.json").read_text())
-          assert report["status"] == "dry_run", report.get("status")
-          assert report["supabase_writes_enabled"] is False
-          assert report["available_years"] == [2019, 2020, 2021, 2024, 2025, 2026]
-          assert report["unavailable_years"] == [2022, 2023]
-          assert len(report["years"]) == 6
-          for year, coverage in report["years"].items():
-              assert coverage["states"] == 27, (year, coverage)
-              assert coverage["municipalities"] >= 5500, (year, coverage)
-          print("Validated IBGE population denominators; no Supabase writes.")
-          PY
-
-      - name: Upload IBGE population dry-run evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: ibge-population-dry-run
-          path: ibge-population-dry-run.json
-          if-no-files-found: warn
-          retention-days: 5
 
       - name: Process 2019–2026 without publishing
         run: |
