@@ -172,6 +172,8 @@ export default function AnnualComparisonPanel({ initialFilters = {}, initialTerr
 
   const chartSeries = results.map((item, index) => ({
     ...item,
+    label: item.status === 'partial' && item.missingTerritories
+      ? `${item.label} · cobertura parcial` : item.label,
     color: seriesColor(index),
     value: safeNumber(item[metric])
   }));
@@ -303,7 +305,7 @@ export default function AnnualComparisonPanel({ initialFilters = {}, initialTerr
             <td>{item.probable_cases === null ? 'Indisponível' : formatNumber(item.probable_cases)}</td>
             <td>{item.population === null ? 'Indisponível' : formatNumber(item.population)}</td>
             <td>{item.incidence_rate_per_100k === null ? 'Indisponível' : formatNumber(item.incidence_rate_per_100k)}</td>
-            <td>{item.status === 'empty' ? 'Nenhum registro retornado' : item.missingCases ? `${formatNumber(item.missingCases)} registro(s) sem casos` : item.missingPopulation ? `${formatNumber(item.missingPopulation)} denominador(es) ausente(s)` : 'Completo para os indicadores disponíveis'}</td>
+            <td>{item.status === 'empty' ? 'Nenhum registro retornado' : item.missingTerritories ? `${formatNumber(item.missingTerritories)} UF(s) sem registros; total nacional parcial` : item.missingCases ? `${formatNumber(item.missingCases)} registro(s) sem casos` : item.missingPopulation ? `${formatNumber(item.missingPopulation)} denominador(es) ausente(s)` : 'Completo para os indicadores disponíveis'}</td>
           </tr>)}</tbody>
         </table></div>
       </section>
