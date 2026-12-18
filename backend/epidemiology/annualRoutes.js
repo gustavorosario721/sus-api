@@ -22,7 +22,7 @@ function sourceMetadata(filters) {
       dataset: 'SIDRA — Estimativas da População',
       table: '6579',
       variable: '9324',
-      sourceKey: 'ibge_sidra_6579_9324',
+      sourceKey: 'ibge_sidra_6579',
       referenceDate: '1º de julho de cada ano',
       url: 'https://www.ibge.gov.br/estatisticas/sociais/populacao/9103-estimativas-de-populacao.html'
     },
