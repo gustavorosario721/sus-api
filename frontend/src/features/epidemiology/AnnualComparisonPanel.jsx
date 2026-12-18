@@ -211,8 +211,20 @@ export default function AnnualComparisonPanel({ initialFilters = {}, initialTerr
       const stateOnly = series.every(item => item.territory === 'state' && item.uf);
       if (stateOnly) {
         const selectedUfs = [...new Set(series.map(item => item.uf.toUpperCase()))];
-        const mapRows = output.flatMap(item => item.detailRows || []);
-        const seriesConfigs = series.map(item => ({
+        const firstSeriesByUf = new Map();
+        series.forEach((item, index) => {
+          const uf = item.uf.toUpperCase();
+          if (!firstSeriesByUf.has(uf)) firstSeriesByUf.set(uf, { item, index });
+        });
+        const mapRows = [...firstSeriesByUf.values()].flatMap(({ item, index }) =>
+          (output[index].detailRows || []).filter(row =>
+            row?.territory_level === 'state'
+            && String(row?.state_uf || '').toUpperCase() === item.uf.toUpperCase()
+            && String(row?.disease || '').toLowerCase() === item.disease
+            && Number(row?.reference_year) === Number(item.year)
+          )
+        );
+        const seriesConfigs = [...firstSeriesByUf.values()].map(({ item }) => ({
           disease: item.disease,
           year: String(item.year),
           uf: item.uf.toUpperCase()
