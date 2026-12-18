@@ -1,14 +1,14 @@
 /* Ajustes finais de legibilidade e respiro — sem alterar layouts ou dados. */
 :root {
-  --type-caption: .8125rem;
-  --type-label: .875rem;
-  --type-body: 1rem;
+  --type-caption: .875rem;
+  --type-label: .9375rem;
+  --type-body: 1.0625rem;
   --type-lead: 1.125rem;
   --leading-body: 1.65;
 }
 
 body {
-  font-size: 16px;
+  font-size: 16.5px;
   line-height: 1.65;
 }
 
@@ -29,7 +29,7 @@ body {
 .page-content .source-footnote,
 .page-content .result-provenance,
 .page-content .empty-state span {
-  font-size: max(13px, .875em);
+  font-size: max(14px, .9em);
   line-height: 1.6;
 }
 
@@ -40,17 +40,17 @@ body {
 .page-content .metric-card > small,
 .page-content .status-pill,
 .page-content .field-hint {
-  font-size: 12px;
-  line-height: 1.45;
+  font-size: 13px;
+  line-height: 1.5;
 }
 
 .page-content .page-heading h1 { line-height: 1.12; }
-.page-content .page-heading p { font-size: 15px; }
+.page-content .page-heading p { font-size: 16px; }
 .page-content .section-title-row h2,
 .page-content .results-header h2 { line-height: 1.25; }
 
 /* Navegação e controles */
-.nav-link-item { min-height: 46px; height: auto; padding: 10px 14px; font-size: 14px; }
+.nav-link-item { min-height: 48px; height: auto; padding: 11px 15px; font-size: 15px; }
 .breadcrumb { font-size: 13px; }
 .profile-button { font-size: 13px; }
 .btn-primary-custom,
@@ -58,20 +58,20 @@ body {
 .text-action,
 .heading-date,
 .map-title-chip {
-  font-size: 13px;
-  line-height: 1.4;
+  font-size: 14px;
+  line-height: 1.45;
 }
 .form-control,
 .form-select,
 .page-content input,
 .page-content select,
 .page-content textarea {
-  min-height: 42px;
-  padding: 9px 12px;
-  font-size: 14px;
+  min-height: 44px;
+  padding: 10px 13px;
+  font-size: 15px;
 }
 .field-wrap { gap: 8px; }
-.field-wrap label { font-size: 13px; }
+.field-wrap label { font-size: 14px; }
 
 /* Mais espaço entre conteúdo e bordas dos painéis */
 .page-content .metric-card,
@@ -93,30 +93,30 @@ body {
 .page-content .infographic-welcome,
 .page-content .infographic-advanced,
 .page-content .infographic-provenance {
-  padding: clamp(18px, 1.7vw, 25px);
+  padding: clamp(20px, 1.9vw, 28px);
 }
 
 .page-content .metric-grid,
 .page-content .analytics-grid,
 .page-content .dashboard-bottom-grid,
-.page-content .methodology-grid { gap: 16px; }
+.page-content .methodology-grid { gap: 18px; }
 
 .page-content .query-controls,
 .page-content .analytics-toolbar { gap: 13px; }
 
 .page-content .data-table th,
-.page-content .data-table td { padding: 11px 13px; font-size: 12px; }
-.page-content .data-table thead th { font-size: 11px; }
+.page-content .data-table td { padding: 12px 14px; font-size: 13px; }
+.page-content .data-table thead th { font-size: 12px; }
 .page-content .map-floating-legend,
 .page-content .map-attribution-note { font-size: 11px; }
 
 /* Os painéis de mapa preservam suas dimensões e área útil. */
 .page-content .dashboard-map-column { padding: 18px; }
 .page-content .dashboard-map-heading { padding: 0 4px 12px; }
-.page-content .dashboard-map-caption { font-size: 12px; line-height: 1.55; }
+.page-content .dashboard-map-caption { font-size: 13px; line-height: 1.6; }
 
 @media (max-width: 760px) {
-  .page-content { padding: 24px 18px 42px; }
+  .page-content { padding: 26px 20px 44px; }
   .page-content .metric-card,
   .page-content .data-query-card,
   .page-content .filter-panel,
@@ -126,7 +126,7 @@ body {
   .page-content .info-card,
   .page-content .analytics-toolbar,
   .page-content .epidemiology-map-card {
-    padding: 18px;
+    padding: 20px;
   }
   .page-content .query-controls,
   .page-content .analytics-toolbar { flex-wrap: wrap; }
