@@ -37,3 +37,6 @@
 .annual-comparison-selected-place{display:flex;align-items:center;gap:5px}
 .annual-comparison-suggestions button{display:grid;gap:3px}
 .annual-comparison-suggestions button small{color:#607482;font-size:11px;font-weight:500}
+
+
+.annual-comparison-search-error{grid-column:1/-1;color:#a43c42!important;font-size:11px;line-height:1.45}
