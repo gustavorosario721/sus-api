@@ -24,6 +24,7 @@ VARIABLE = "9324"
 SOURCE_KEY = "ibge_sidra_6579"
 SOURCE_PAGE = "https://www.ibge.gov.br/estatisticas/sociais/populacao/9103-estimativas-de-populacao.html"
 SIDRA_BASE = "https://apisidra.ibge.gov.br/values"
+AGGREGATES_V3_BASE = "https://servicodados.ibge.gov.br/api/v3/agregados"
 LEVELS = {
     "country": {"query": "n1", "code_length": 1, "minimum": 1, "maximum": 1},
     "state": {"query": "n3", "code_length": 2, "minimum": 27, "maximum": 27},
@@ -51,10 +52,27 @@ def sidra_url(level: str, years=YEARS) -> str:
 
 def get_json(url: str):
     request = urllib.request.Request(
-        url, headers={"User-Agent": USER_AGENT, "Accept": "application/json"}
+        url, headers={
+            "User-Agent": USER_AGENT,
+            "Accept": "application/json",
+            "Accept-Encoding": "identity",
+        }
     )
     with urllib.request.urlopen(request, timeout=120) as response:
         return json.load(response)
+
+
+def aggregates_v3_url(level: str, year: int) -> str:
+    """Consulta a tabela SIDRA pela API oficial de Agregados v3."""
+    if level not in LEVELS:
+        raise ValueError(f"Nível territorial inválido: {level}")
+    if year not in YEARS:
+        raise ValueError(f"A tabela 6579 não contém estimativas para {year}.")
+    locality = LEVELS[level]["query"].upper()
+    return (
+        f"{AGGREGATES_V3_BASE}/{TABLE}/periodos/{year}/variaveis/{VARIABLE}"
+        f"?localidades={locality}%5Ball%5D&view=flat"
+    )
 
 
 def _dimension_values(row: dict) -> list[str]:
@@ -159,20 +177,28 @@ def fetch_population(years=YEARS, fetcher=get_json):
     rows = []
     provenance = {}
     for level in LEVELS:
-        url = sidra_url(level, years)
-        payload = fetcher(url)
-        missing_rows = []
-        parsed = parse_sidra_rows(payload, level, years, missing_rows)
-        rows.extend(parsed)
+        level_rows = []
+        level_missing = []
+        request_urls = []
+        for year in years:
+            url = aggregates_v3_url(level, year)
+            request_urls.append(url)
+            payload = fetcher(url)
+            missing_rows = []
+            parsed = parse_sidra_rows(payload, level, (year,), missing_rows)
+            level_rows.extend(parsed)
+            level_missing.extend(missing_rows)
+        rows.extend(level_rows)
         provenance[level] = {
-            "url": url,
-            "records": len(parsed),
+            "api": "IBGE Agregados v3 (view=flat)",
+            "urls": request_urls,
+            "records": len(level_rows),
             "records_by_year": {
-                str(year): sum(item["reference_year"] == year for item in parsed)
+                str(year): sum(item["reference_year"] == year for item in level_rows)
                 for year in years
             },
             "unavailable_values_by_year": {
-                str(year): sum(item["reference_year"] == year for item in missing_rows)
+                str(year): sum(item["reference_year"] == year for item in level_missing)
                 for year in years
             },
         }
@@ -257,7 +283,7 @@ def main(argv=None):
             "supabase_writes_enabled": False,
             "source": {
                 "publisher": "Instituto Brasileiro de Geografia e Estatística",
-                "dataset": "SIDRA — Estimativas da População",
+                "dataset": "SIDRA — Estimativas da População (API de Agregados v3)",
                 "table": TABLE,
                 "variable": VARIABLE,
                 "reference_date": "1º de julho de cada ano",
@@ -265,6 +291,7 @@ def main(argv=None):
             },
             "available_years": list(years),
             "unavailable_years": [year for year in UNAVAILABLE_YEARS if year in range(2019, 2027)],
+            "access_method": "API oficial de Agregados v3 do IBGE com view=flat; o endpoint SIDRA legado retornou HTTP 403 para consultas automatizadas.",
             "methodology": (
                 "Estimativas oficiais anuais com referência em 1º de julho. "
                 "2022 e 2023 não possuem observações na tabela 6579 e permanecem sem denominador."
