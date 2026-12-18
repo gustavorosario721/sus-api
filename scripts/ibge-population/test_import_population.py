@@ -147,7 +147,7 @@ class IbgePopulationTests(unittest.TestCase):
         self.assertEqual(provenance["state"]["records"], 27)
         self.assertEqual(provenance["municipality"]["records"], 5570)
         self.assertIn("Agregados v3", provenance["municipality"]["api"])
-        self.assertEqual(len(provenance["municipality"]["urls"]), 1)
+        self.assertIn("periodos/2025", provenance["municipality"]["url"])
         self.assertEqual(len(records), 5598)
 
 
