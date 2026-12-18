@@ -41,14 +41,6 @@ const CHART_OPTIONS = [
   ] },
   { group: 'Relações entre indicadores', items: [['scatter', 'Dispersão · notificações × casos prováveis'], ['bubble', 'Bolhas · tamanho por confirmados']] }
 ];
-const NOT_APPLICABLE = [
-  ['Barras empilhadas / 100%', 'As classificações publicadas não são tratadas como parcelas exclusivas do mesmo total.'],
-  ['Bullet chart e gauge', 'Não há meta ou referência oficial associada ao recorte consultado.'],
-  ['Sankey, funil e rede', 'Os agregados anuais não contêm etapas, fluxos ou relacionamentos entre entidades.'],
-  ['Venn / Euler e Marimekko', 'A fonte não fornece interseções ou duas dimensões categóricas compatíveis.'],
-  ['Candlestick / OHLC e Gantt', 'A série não possui abertura, máxima, mínima, fechamento ou duração de tarefas.']
-];
-
 function numeric(value) {
   if (value === null || value === undefined || value === '') return null;
   const parsed = Number(value);
@@ -414,7 +406,7 @@ export default function AnnualInfographicSuite({ rows = [], filters = {}, source
   };
 
   return <section className="annual-infographic-suite" aria-labelledby="annual-infographic-title">
-    <header className="annual-infographic-header"><div><span className="eyebrow">CENTRAL DE VISUALIZAÇÃO</span><h2 id="annual-infographic-title"><ChartNoAxesCombined size={22} /> Infográficos epidemiológicos</h2><p>Escolha a representação analítica. Todas as visualizações usam os agregados carregados do SINAN e identificam quando os dados não permitem determinado gráfico.</p></div><span className="annual-infographic-count">{formatNumber(currentRows.length)} registros no recorte territorial</span></header>
+    <header className="annual-infographic-header"><div><span className="eyebrow">CENTRAL DE VISUALIZAÇÃO</span><h2 id="annual-infographic-title"><ChartNoAxesCombined size={22} /> Infográficos epidemiológicos</h2><p>Explore diferentes perspectivas dos agregados epidemiológicos carregados do SINAN.</p></div><span className="annual-infographic-count">{formatNumber(currentRows.length)} registros no recorte territorial</span></header>
     <div className="annual-infographic-controls">
       <label>Tipo de infográfico<select value={chartType} onChange={event => setChartType(event.target.value)}>{CHART_OPTIONS.map(group => <optgroup key={group.group} label={group.group}>{group.items.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</optgroup>)}</select></label>
       <label>Indicador<select value={metric} onChange={event => setMetric(event.target.value)}>{METRICS.map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
@@ -437,7 +429,6 @@ export default function AnnualInfographicSuite({ rows = [], filters = {}, source
       <div className="annual-infographic-chart">{renderChart()}</div>
       <div className="annual-infographic-notes"><b>Como interpretar</b><span>Território: {scopeLabel}. Unidade: {chartMeasureLabel.toLocaleLowerCase('pt-BR')}. Abrangência: {currentRows[0]?.territory_level === 'municipality' ? 'municípios' : 'Unidades da Federação'}. Os gráficos de distribuição consideram cada território como uma observação. Não representam pacientes. {metricCoverageNote} {rateIsNonAdditive ? 'As taxas regionais e temporais são ponderadas por casos e população; taxas individuais nunca são somadas.' : 'Indicadores absolutos são agregados apenas quando todos os valores do grupo estão disponíveis.'}</span></div>
     </>}
-    <section className="annual-chart-limitations"><h3>Visualizações que dependem de outras variáveis</h3><div>{NOT_APPLICABLE.map(([title, reason]) => <article key={title}><b>{title}</b><span>{reason}</span></article>)}</div></section>
     {availableYears.includes(2026) && <p className="annual-infographic-partial-note">* 2026 é um ano parcial. Comparações temporais devem considerar essa diferença de cobertura.</p>}
   </section>;
 }
