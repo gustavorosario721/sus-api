@@ -7,15 +7,10 @@
   "regions": [
     "gru1"
   ],
-  "functions": {
-    "api/**/*.js": {
-      "maxDuration": 60
-    }
-  },
   "rewrites": [
     {
       "source": "/api/(.*)",
-      "destination": "/api/index"
+      "destination": "https://healthdata-data-gateway.onrender.com/api/$1"
     },
     {
       "source": "/(.*)",
