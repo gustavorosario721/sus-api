@@ -9,7 +9,12 @@ import { requestExternalJson, getDataGatewayStatus } from './dataGateway.js';
 import { fetchResource, getResourceSchema, getSourceStatus, getResourceCatalog } from './ministry.js';
 import { cacheGet, cacheSet, cacheStats } from './cache.js';
 import { toGeoPoints } from './analytics.js';
-import { loadBrazilStateGeoJSON } from './ibge.js';
+import { IBGE_UFS, loadBrazilStateGeoJSON } from './ibge.js';
+import {
+  municipalityEntriesFromLocalidades,
+  filterMunicipalitySearchEntries,
+  isTooLargeMunicipalityLookup
+} from './municipalitySearch.js';
 import { BACKEND_REQUEST_BUDGET_MS } from '../shared/timeouts.js';
 import { createDeadline } from './deadline.js';
 import { mapWithConcurrency } from './concurrency.js';
@@ -223,6 +228,52 @@ app.get('/api/geo/estados', async (_req, res, next) => {
   } catch (error) { next(toClientError(error)); }
 });
 
+// O endpoint nacional de Localidades pode devolver uma carga muito grande em
+// buscas curtas. O fallback consulta listas pequenas por UF e as mantém em cache.
+async function getMunicipalityDirectoryForUf(state, deadline) {
+  const key = `ibge:localidade-directory:uf:${state.id}:v1`;
+  const cached = cacheGet(key);
+  if (cached) return cached;
+
+  const response = await requestExternalJson(municipalNamesUrl(state.id), {
+    timeout: 9000,
+    headers: { Accept: 'application/json' },
+    deadline,
+    maxContentLength: 2 * 1024 * 1024
+  });
+  if (!Array.isArray(response.data)) throw invalidResponseError('ibge_locality_search_structure');
+
+  const entries = municipalityEntriesFromLocalidades(response.data, state);
+  cacheSet(key, entries, 86400);
+  return entries;
+}
+
+async function getMunicipalitySearchDirectory(deadline) {
+  const directoryKey = 'ibge:localidade-directory:br:v1';
+  const cached = cacheGet(directoryKey);
+  if (cached) return { entries: cached, partial: false };
+
+  const stateResults = await mapWithConcurrency(IBGE_UFS, 6, state =>
+    getMunicipalityDirectoryForUf(state, deadline)
+  );
+  const entries = [];
+  let failures = 0;
+  let firstFailure = null;
+
+  for (const result of stateResults) {
+    if (result.status === 'fulfilled') entries.push(...result.value);
+    else {
+      failures += 1;
+      firstFailure ||= result.reason;
+    }
+  }
+
+  const unique = [...new Map(entries.map(item => [item.code, item])).values()];
+  if (!unique.length && firstFailure) throw firstFailure;
+  if (failures === 0) cacheSet(directoryKey, unique, 86400);
+  return { entries: unique, partial: failures > 0 };
+}
+
 // Busca localidades no IBGE pelo nome, sem transferir a malha nacional de municípios.
 app.get('/api/geo/busca', async (req, res, next) => {
   try {
@@ -250,22 +301,48 @@ app.get('/api/geo/busca', async (req, res, next) => {
       const uf = item?.microrregiao?.mesorregiao?.UF || item?.['regiao-imediata']?.['regiao-intermediaria']?.UF;
       return res.json({ results: item?.id && item?.nome ? [{ code: String(item.id), name: item.nome, uf: uf?.sigla || '', ufName: uf?.nome || '' }] : [], source: 'IBGE — Localidades' });
     }
-    const cacheKey = `ibge:localidade-search:v1:${term.toLocaleLowerCase('pt-BR')}`;
+    const normalizedTerm = term.toLocaleLowerCase('pt-BR');
+    const cacheKey = `ibge:localidade-search:v2:${normalizedTerm}`;
     const cached = cacheGet(cacheKey);
     if (cached) return res.json({ ...cached, cache: { hit: true } });
+
     const url = new URL(`${IBGE_LOCALIDADES_BASE}/municipios`);
     url.searchParams.set('nome', term);
     url.searchParams.set('orderBy', 'nome');
-    const response = await requestExternalJson(url.toString(), {
-      timeout: 10000, headers: { Accept: 'application/json' }, deadline: createDeadline(BACKEND_REQUEST_BUDGET_MS), maxContentLength: 2 * 1024 * 1024
-    });
-    if (!Array.isArray(response.data)) throw invalidResponseError('ibge_locality_search_structure');
-    const results = response.data.map(item => {
-      const uf = item?.microrregiao?.mesorregiao?.UF || item?.['regiao-imediata']?.['regiao-intermediaria']?.UF;
-      return item?.id && item?.nome ? { code: String(item.id), name: item.nome, uf: uf?.sigla || '', ufName: uf?.nome || '' } : null;
-    }).filter(item => item && /^\d{7}$/.test(item.code) && item.uf).slice(0, 20);
-    const payload = { results, limited: response.data.length > results.length, source: 'IBGE — Localidades' };
-    cacheSet(cacheKey, payload, 86400);
+    let entries;
+    let searchMethod = 'ibge-name-filter';
+    let partial = false;
+
+    try {
+      const response = await requestExternalJson(url.toString(), {
+        timeout: 10000,
+        headers: { Accept: 'application/json' },
+        deadline: createDeadline(BACKEND_REQUEST_BUDGET_MS),
+        maxContentLength: 8 * 1024 * 1024
+      });
+      if (!Array.isArray(response.data)) throw invalidResponseError('ibge_locality_search_structure');
+      entries = municipalityEntriesFromLocalidades(response.data);
+    } catch (lookupError) {
+      if (!isTooLargeMunicipalityLookup(lookupError)) throw lookupError;
+
+      // Se a busca nacional ultrapassar o limite, procura nas listas por UF.
+      // Cada lista estadual é pequena e reutilizada em consultas seguintes.
+      const directory = await getMunicipalitySearchDirectory(createDeadline(BACKEND_REQUEST_BUDGET_MS));
+      if (!directory.entries.length) throw lookupError;
+      entries = directory.entries;
+      partial = directory.partial;
+      searchMethod = 'cached-state-directories';
+    }
+
+    const matches = filterMunicipalitySearchEntries(entries, term);
+    const payload = {
+      results: matches.slice(0, 20),
+      limited: matches.length > 20 || partial,
+      partial,
+      searchMethod,
+      source: 'IBGE — Localidades'
+    };
+    cacheSet(cacheKey, payload, partial ? 300 : 86400);
     res.json({ ...payload, cache: { hit: false } });
   } catch (error) { next(toClientError(error)); }
 });
