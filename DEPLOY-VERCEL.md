@@ -1,62 +1,85 @@
-# Publicação na Vercel
+# Publicação Vercel + Render + Supabase
 
-O projeto publica a interface Vite e as rotas `/api/*` como funções Node por `api/index.js`. O Supabase continua sendo o banco de dados e a camada de autenticação; não remova as variáveis Supabase na Vercel.
+A arquitetura de produção é dividida em três serviços:
 
-## Configuração
+- **Vercel:** hospeda somente o frontend React + Vite.
+- **Render:** executa a API Node.js + Express, consulta as fontes oficiais e lê os agregados do Supabase.
+- **Supabase:** mantém PostgreSQL, autenticação e persistência da plataforma.
 
-- Root Directory: `.`
-- Install Command: `npm ci`
-- Build Command: `npm run build`
-- Output Directory: `frontend/dist`
-- Node.js: `22.x`
+O navegador chama caminhos relativos /api/*. O vercel.json encaminha essas requisições para https://healthdata-data-gateway.onrender.com/api/*. As rotas de dados não são executadas como Vercel Functions.
 
-### Variáveis do frontend (Build Environment)
+## Vercel — frontend
 
-- `VITE_SUPABASE_URL`: URL do projeto Supabase.
-- `VITE_SUPABASE_PUBLISHABLE_KEY`: chave publishable/anon do Supabase.
-- `VITE_API_BASE_URL`: `/api` (padrão do projeto).
+- Root Directory: .
+- Install Command: npm ci
+- Build Command: npm run build
+- Output Directory: frontend/dist
+- Node.js: 22.x
 
-### Variáveis server-side (Environment Variables)
+Variáveis de ambiente de build:
+- VITE_SUPABASE_URL: URL do projeto Supabase.
+- VITE_SUPABASE_PUBLISHABLE_KEY: chave publishable/anon, usada somente pelo Supabase Auth no navegador.
+- VITE_API_BASE_URL: /api (padrão; o rewrite do Vercel encaminha ao Render).
 
-- `SUPABASE_URL`: URL do projeto Supabase.
-- `SUPABASE_SECRET_KEY`: chave secreta do Supabase, exclusiva do servidor.
-- `HEALTH_API_BASE_URL`: `https://apidadosabertos.saude.gov.br`.
-- `HEALTH_API_SWAGGER_URL`: `https://apidadosabertos.saude.gov.br/static/swagger.json`.
-- `CORS_ORIGINS`: lista de origens permitidas quando aplicável.
+Não configure SUPABASE_SECRET_KEY, service role ou URL de conexão PostgreSQL em variáveis VITE_*.
 
-Nunca cadastre `SUPABASE_SECRET_KEY`, service role ou `ACOLHESUS_DATABASE_URL` em variáveis `VITE_`, no frontend ou no repositório.
+## Render — API AcolheSUS
 
-## Banco Supabase
+O serviço Render existente é:
+- Nome: acolhesus
+- URL: https://healthdata-data-gateway.onrender.com
+- Repositório: gustavorosario721/sus-api
+- Branch: main
+- Root Directory: .
+- Build Command: npm ci
+- Start Command: node services/data-gateway/server.js
+- Health Check: /health
 
-Antes do primeiro deploy, aplique em ordem as migrações SQL de `supabase/migrations`. Elas criam o perfil, favoritos, filtros, histórico, visualizações de mapa, preferências, políticas RLS e a view epidemiológica anual. Configure também a URL de redirecionamento de autenticação no painel Supabase para o domínio publicado e habilite Google OAuth somente se o provedor estiver configurado.
+O processo services/data-gateway/server.js inicia o Data Gateway e monta a API principal Express. Portanto, o mesmo serviço expõe /v1/proxy, /health e todos os endpoints /api/*.
 
-A rota `/api/epidemiologia/anual` lê a view `public.epidemiological_annual` no Supabase. Sem `SUPABASE_URL` e `SUPABASE_SECRET_KEY` no ambiente server-side, a rota responde como indisponível; não existe fallback para JSON local.
+Variáveis necessárias no Render:
+- NODE_ENV=production
+- CORS_ORIGINS: origens locais e domínios Vercel autorizados.
+- SUPABASE_URL: URL do projeto Supabase.
+- SUPABASE_SECRET_KEY: chave secreta do Supabase, exclusivamente server-side.
+- RENDER_DATA_GATEWAY_URL=https://healthdata-data-gateway.onrender.com
+- RENDER_DATA_GATEWAY_TOKEN: token interno compartilhado entre a API e o endpoint /v1/proxy.
+- HEALTH_API_BASE_URL=https://apidadosabertos.saude.gov.br
+- HEALTH_API_SWAGGER_URL=https://apidadosabertos.saude.gov.br/static/swagger.json
 
-## Carga anual SINAN
+O Render injeta PORT automaticamente. Não publique a chave secreta nem o token interno no frontend ou no repositório.
 
-O importador é executado em Python 3.12. As dependências estão em `scripts/sinan-annual/requirements.txt`; instale-as no ambiente que executará a carga.
+**Atenção à configuração atual:** a inspeção do serviço Render encontrou SUPABASE_URL, mas não encontrou SUPABASE_SECRET_KEY. A rota anual do Supabase continuará respondendo como indisponível até que essa variável seja cadastrada no serviço. Cadastre o valor diretamente em Environment no Render Dashboard; não o envie pelo chat.
 
-1. Execute `npm run data:sinan` para processar a série oficial em dry-run e revisar a cobertura. Esse comando não grava nada no banco.
-2. Para publicar, configure `ACOLHESUS_DATABASE_URL` com a conexão do coletor autorizado do Supabase e, quando necessário, `ACOLHESUS_DB_CA_CERT`. Instale `psql` no ambiente de execução.
-3. Instale as dependências com `python -m pip install -r scripts/sinan-annual/requirements.txt` e execute `npm run data:sinan:publish` deliberadamente. O comando usa `psycopg` para publicar os agregados por meio das funções privadas e versionadas do Supabase; não exige `psql`.
+## Supabase
 
-O workflow `.github/workflows/sinan-annual-validation.yml` valida importação e cobertura sem escrita por padrão. A publicação automatizada só é executada por `workflow_dispatch` com a opção de publicação habilitada e os segredos de ambiente configurados.
+A rota GET /api/epidemiologia/anual consulta public.epidemiological_annual pelo cliente server-side do Supabase. A chave secreta permanece somente no Render. A view é derivada das tabelas epidemiológicas existentes; esta configuração não exige migrations, DDL ou nova publicação dos dados.
+
+Login e sessão do usuário continuam usando Supabase Auth no frontend com a chave publishable.
+
+## Importação anual SINAN
+
+O importador permanece em Python 3.12. Suas dependências estão em scripts/sinan-annual/requirements.txt.
+
+- npm run data:sinan: dry-run, sem gravação no banco.
+- npm run data:sinan:test: testes unitários.
+- npm run data:sinan:check: compilação Python.
+- npm run data:sinan:publish: publicação explícita dos agregados no Supabase.
+
+A mudança de hospedagem da API não altera o importador nem exige executar novamente a publicação já realizada.
 
 ## Verificação
 
-- `/api/health` — estado da API.
-- `/api/geo/estados` — malha oficial estadual.
-- `/api/geo/busca?q=Campinas` — busca territorial pelo IBGE.
-- `/api/epidemiologia/anual?doencas=dengue,zika&anos=2024,2025&nivel=state` — agregados da view Supabase.
+- GET https://healthdata-data-gateway.onrender.com/health — saúde do serviço Render.
+- GET /api/health pelo domínio Vercel — API encaminhada ao Render.
+- GET /api/epidemiologia/anual?doencas=dengue,zika&anos=2024,2025&nivel=state — agregados anuais do Supabase.
 
-## Desenvolvimento
+## Desenvolvimento local
 
-```bash
 npm ci
 npm run check
 npm test
 npm run build
 npm run dev
-```
 
-O comando `npm run dev` inicia a API local em `http://localhost:4000` e o Vite em `http://localhost:5173`.
+O comando npm run dev inicia a API local em http://localhost:4000 e o Vite em http://localhost:5173.
