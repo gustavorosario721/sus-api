@@ -62,15 +62,19 @@ def get_json(url: str):
         return json.load(response)
 
 
-def aggregates_v3_url(level: str, year: int) -> str:
+def aggregates_v3_url(level: str, years) -> str:
     """Consulta a tabela SIDRA pela API oficial de Agregados v3."""
     if level not in LEVELS:
         raise ValueError(f"Nível territorial inválido: {level}")
-    if year not in YEARS:
-        raise ValueError(f"A tabela 6579 não contém estimativas para {year}.")
+    if isinstance(years, int):
+        years = (years,)
+    years = tuple(years)
+    if not years or any(year not in YEARS for year in years):
+        raise ValueError("A tabela 6579 não contém estimativas para um ou mais anos solicitados.")
     locality = LEVELS[level]["query"].upper()
+    periods = "%7C".join(str(year) for year in years)
     return (
-        f"{AGGREGATES_V3_BASE}/{TABLE}/periodos/{year}/variaveis/{VARIABLE}"
+        f"{AGGREGATES_V3_BASE}/{TABLE}/periodos/{periods}/variaveis/{VARIABLE}"
         f"?localidades={locality}%5Ball%5D&view=flat"
     )
 
@@ -177,28 +181,21 @@ def fetch_population(years=YEARS, fetcher=get_json):
     rows = []
     provenance = {}
     for level in LEVELS:
-        level_rows = []
-        level_missing = []
-        request_urls = []
-        for year in years:
-            url = aggregates_v3_url(level, year)
-            request_urls.append(url)
-            payload = fetcher(url)
-            missing_rows = []
-            parsed = parse_sidra_rows(payload, level, (year,), missing_rows)
-            level_rows.extend(parsed)
-            level_missing.extend(missing_rows)
-        rows.extend(level_rows)
+        url = aggregates_v3_url(level, years)
+        payload = fetcher(url)
+        missing_rows = []
+        parsed = parse_sidra_rows(payload, level, years, missing_rows)
+        rows.extend(parsed)
         provenance[level] = {
             "api": "IBGE Agregados v3 (view=flat)",
-            "urls": request_urls,
-            "records": len(level_rows),
+            "url": url,
+            "records": len(parsed),
             "records_by_year": {
-                str(year): sum(item["reference_year"] == year for item in level_rows)
+                str(year): sum(item["reference_year"] == year for item in parsed)
                 for year in years
             },
             "unavailable_values_by_year": {
-                str(year): sum(item["reference_year"] == year for item in level_missing)
+                str(year): sum(item["reference_year"] == year for item in missing_rows)
                 for year in years
             },
         }
