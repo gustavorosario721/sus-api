@@ -9,7 +9,6 @@ import { navItems } from './components/navigation/navItems.js';
 import { Loading } from './components/ui.jsx';
 import { useAuth } from './hooks/useAuth.js';
 import { supabase, authReady } from './supabase.js';
-import { AssistantProvider, AssistantRouteContext } from './features/assistant/AssistantContext.jsx';
 
 const lazyNamed = (loader, name) => lazy(() => loader().then(module => ({ default: module[name] })));
 const DashboardPage = lazyNamed(() => import('./features/dashboard/DashboardPage.jsx'), 'DashboardPage');
@@ -17,7 +16,6 @@ const SourcesPage = lazyNamed(() => import('./features/sources/SourcesPage.jsx')
 const SavedQueriesPage = lazyNamed(() => import('./features/saved/SavedQueriesPage.jsx'), 'SavedQueriesPage');
 const AboutPage = lazyNamed(() => import('./features/about/AboutPage.jsx'), 'AboutPage');
 const DiseaseProfilesPage = lazyNamed(() => import('./features/about/DiseaseProfilesPage.jsx'), 'DiseaseProfilesPage');
-const AssistantDock = lazy(() => import('./features/assistant/AssistantDock.jsx'));
 
 function readInitialTheme() {
   try {
@@ -115,8 +113,6 @@ function App() {
         </div>
       </header>
       {!authReady && <div className="supabase-config-notice" role="status">A autenticação do Supabase não está configurada neste ambiente. Os dados públicos continuam disponíveis; entre em contato com o responsável para ativar contas e sincronização pessoal.</div>}
-      <AssistantProvider>
-        <AssistantRouteContext />
         <div className="page-content" key={location.pathname}>
           <Suspense fallback={<Loading label="Carregando módulo…" />}>
             <Routes>
@@ -134,8 +130,6 @@ function App() {
             </Routes>
           </Suspense>
         </div>
-        <Suspense fallback={null}><AssistantDock /></Suspense>
-      </AssistantProvider>
       <footer className="global-footer"><span>© {new Date().getFullYear()} AcolheSUS</span><span>Dados públicos · Transparência · LGPD</span><Link to="/sobre">Sobre a plataforma</Link><a href="https://dadosabertos.saude.gov.br/" target="_blank" rel="noreferrer">Portal de Dados Abertos do SUS <ExternalLink size={12} /></a></footer>
     </main>
     {authOpen && <AuthDialog user={user} onClose={() => setAuthOpen(false)} />}
