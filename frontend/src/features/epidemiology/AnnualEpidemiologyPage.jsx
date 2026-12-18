@@ -373,7 +373,9 @@ export default function AnnualEpidemiologyPage() {
       ? mapRows
       : appliedFilters.nivel === 'municipality' ? (result?.stateData || []) : mapRows;
     const municipalityRows = analysisMode === 'comparison'
-      ? (comparisonMapContext?.municipalityRows || [])
+      ? (comparisonMapContext?.municipalityRows?.length
+        ? comparisonMapContext.municipalityRows
+        : mapRows.filter(row => row?.territory_level === 'municipality'))
       : appliedFilters.nivel === 'municipality'
         ? mapRows
         : (result?.municipalityMapData || []).filter(row => row.disease === mapDisease && Number(row.reference_year) === mapYear);
