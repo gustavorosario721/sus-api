@@ -141,7 +141,7 @@ export default function AnnualComparisonPanel({ initialFilters = {}, initialTerr
     try {
       const output = await mapWithConcurrency(series, 3, async config => {
         const rows = await fetchSeries(config, current.signal);
-        return summarizeAnnualComparisonSeries(config, rows);
+        return { ...summarizeAnnualComparisonSeries(config, rows), detailRows: rows };
       });
       if (controller.current !== current) return;
       setResults(output);
@@ -308,6 +308,33 @@ export default function AnnualComparisonPanel({ initialFilters = {}, initialTerr
             <td>{item.status === 'empty' ? 'Nenhum registro retornado' : item.missingTerritories ? `${formatNumber(item.missingTerritories)} UF(s) sem registros; total nacional parcial` : item.missingCases ? `${formatNumber(item.missingCases)} registro(s) sem casos` : item.missingPopulation ? `${formatNumber(item.missingPopulation)} denominador(es) ausente(s)` : 'Completo para os indicadores disponíveis'}</td>
           </tr>)}</tbody>
         </table></div>
+      </section>
+      <section className="annual-comparison-table-panel annual-comparison-territory-table">
+        <div className="annual-comparison-chart-heading">
+          <div><span className="annual-comparison-kicker">REGISTROS TERRITORIAIS</span><h4>Detalhamento dos dados por série</h4>
+            <p>Valores retornados para cada UF ou município, mantendo separados os recortes configurados.</p>
+          </div>
+        </div>
+        <div className="table-responsive">
+          <table className="annual-comparison-data-table">
+            <thead><tr><th>Série</th><th>Doença</th><th>Ano</th><th>Território</th><th>Casos prováveis</th><th>População</th><th>Incidência / 100 mil</th></tr></thead>
+            <tbody>{chartSeries.flatMap((item, index) => (item.detailRows || []).map(row => {
+              const territory = row.territory_level === 'state'
+                ? (row.state_name || row.territory_name || row.state_uf || row.territory_code)
+                : (row.municipality_name || row.territory_name || row.territory_code);
+              return <tr key={`${item.id}-${row.territory_level}-${row.territory_code}`}>
+                <td><b>Série {index + 1}</b><small>{item.label}</small></td>
+                <td>{DISEASES.find(option => option[0] === row.disease)?.[1] || row.disease}</td>
+                <td>{row.reference_year}</td>
+                <td>{territory}{row.territory_level === 'municipality' && row.state_uf ? ` · ${row.state_uf}` : ''}</td>
+                <td>{safeNumber(row.probable_cases) === null ? 'Indisponível' : formatNumber(row.probable_cases)}</td>
+                <td>{safeNumber(row.population) === null ? 'Indisponível' : formatNumber(row.population)}</td>
+                <td>{safeNumber(row.incidence_rate_per_100k) === null ? 'Indisponível' : formatNumber(row.incidence_rate_per_100k)}</td>
+              </tr>;
+            }))}</tbody>
+          </table>
+          {!chartSeries.some(item => item.detailRows?.length) && <p className="annual-comparison-method-note">Nenhum registro territorial foi retornado para as séries selecionadas.</p>}
+        </div>
       </section>
       <p className="annual-comparison-method-note">Metodologia: Brasil é agregado a partir das UFs; estados e municípios usam os códigos territoriais do IBGE. A incidência é calculada pela soma de casos dividida pela soma da população do mesmo ano e território, multiplicada por 100 mil. Quando falta denominador ou valor publicado, o indicador permanece indisponível. Nenhuma população é interpolada.</p>
     </div>}
