@@ -58,7 +58,7 @@ Publicação explícita dos agregados no Supabase: npm run data:sinan:publish
 
 ### Estimativas populacionais IBGE
 
-Dry-run (consulta e valida os 27 estados e os 5.570 municípios por ano, sem gravar no banco): `npm run data:ibge-population`.
+Dry-run (consulta e valida os 27 estados e a cobertura municipal oficial completa do SIDRA (mínimo de 5.570 registros por ano), sem gravar no banco): `npm run data:ibge-population`.
 
 Testes e compilação: `npm run data:ibge-population:test` e `npm run data:ibge-population:check`.
 
