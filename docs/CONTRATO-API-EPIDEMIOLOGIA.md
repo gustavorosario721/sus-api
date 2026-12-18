@@ -58,7 +58,7 @@ A série disponível na tabela 6579 para o período epidemiológico deste projet
 - Compilação: `npm run data:ibge-population:check`.
 - Publicação explícita: `npm run data:ibge-population:publish`.
 
-A publicação exige `ACOLHESUS_DATABASE_URL`, `psycopg` e a migration `20261218000100_ibge_population_reference.sql` aplicada no Supabase. A escrita é feita em lotes pela função restrita `private.upsert_territory_population`, concedida apenas à role `acolhesus_collector`; não altera tabelas de casos nem publica microdados. A operação é idempotente pela chave `territory_level + territory_code + reference_year`.
+A publicação exige `ACOLHESUS_DATABASE_URL`, `psycopg` e a migration `20261218160000_ibge_population_denominators.sql` aplicada no Supabase. A escrita é feita em lotes pela função restrita `private.upsert_territory_population`, concedida apenas à role `acolhesus_collector`; não altera tabelas de casos nem publica microdados. A operação é idempotente pela chave `territory_level + territory_code + reference_year`.
 
 A view `public.epidemiological_annual` já associa os denominadores por `territory_level`, `territory_code` e `reference_year` e calcula `incidence_rate_per_100k = probable_cases / population * 100000`. População ausente ou inválida não é convertida em zero; a incidência permanece `null`. O denominador é uma estimativa populacional de 1º de julho, não uma contagem de pessoas no ano inteiro. 2026 é parcial para a série epidemiológica.
 
