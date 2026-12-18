@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildAnnualComparisonParams, summarizeAnnualComparisonSeries } from './annualComparison.js';
+import { buildAnnualComparisonParams, buildAnnualComparisonChartData, summarizeAnnualComparisonSeries } from './annualComparison.js';
 
 const rows = [
   { disease: 'dengue', reference_year: 2025, territory_level: 'state', territory_code: '29', state_uf: 'BA', probable_cases: 100, population: 100000 },
@@ -126,4 +126,47 @@ test('série estadual não mistura outra doença ou ano da mesma UF', () => {
   ]);
   assert.equal(result.probable_cases, 100);
   assert.equal(result.records, 1);
+});
+
+test('the same UF can be compared across different years as independent series', () => {
+  const currentYear = summarizeAnnualComparisonSeries(
+    { disease: 'dengue', year: '2026', territory: 'state', uf: 'BA' },
+    [{ ...rows[0], reference_year: 2026, probable_cases: 75 }]
+  );
+  const previousYear = summarizeAnnualComparisonSeries(
+    { disease: 'dengue', year: '2025', territory: 'state', uf: 'BA' },
+    rows
+  );
+  assert.equal(currentYear.probable_cases, 75);
+  assert.equal(previousYear.probable_cases, 100);
+  assert.equal(currentYear.label.includes('2026'), true);
+  assert.equal(previousYear.label.includes('2025'), true);
+});
+
+test('Brazil comparison aggregates only state rows, never municipality rows', () => {
+  const result = summarizeAnnualComparisonSeries({ disease: 'dengue', year: '2025', territory: 'country' }, [
+    ...rows,
+    { ...rows[0], territory_level: 'municipality', territory_code: '2927408', probable_cases: 999999 }
+  ]);
+  assert.equal(result.probable_cases, 350);
+  assert.equal(result.records, 3);
+});
+
+test('comparison chart model detects same territory and disease across different years', () => {
+  const model = buildAnnualComparisonChartData([
+    { id: 1, disease: 'dengue', year: '2024', territory: 'state', uf: 'BA', probable_cases: 10, label: 'Dengue · Bahia · 2024' },
+    { id: 2, disease: 'dengue', year: '2025', territory: 'state', uf: 'BA', probable_cases: 20, label: 'Dengue · Bahia · 2025' }
+  ]);
+  assert.equal(model.sameTerritoryDisease, true);
+  assert.deepEqual(model.temporalRows.map(item => item.value), [10, 20]);
+});
+
+test('comparison chart model uses separate bars for different territories or diseases', () => {
+  const model = buildAnnualComparisonChartData([
+    { id: 1, disease: 'dengue', year: '2025', territory: 'state', uf: 'BA', probable_cases: 10, label: 'Dengue · Bahia · 2025' },
+    { id: 2, disease: 'chikungunya', year: '2025', territory: 'country', probable_cases: 20, label: 'Chikungunya · Brasil · 2025' }
+  ]);
+  assert.equal(model.sameTerritoryDisease, false);
+  assert.equal(model.availableRows.length, 2);
+  assert.deepEqual(model.rows.map(item => item.value), [10, 20]);
 });
