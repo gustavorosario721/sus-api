@@ -16,6 +16,10 @@ import { quantileLegendRanges } from './mapScale.js';
 
 const noValue = value => value === null || value === undefined || value === '' || !Number.isFinite(Number(value));
 const REGIONS = ['Norte', 'Nordeste', 'Centro-Oeste', 'Sudeste', 'Sul'];
+const isGeoSearchTerm = value => {
+  const term = String(value || '').trim();
+  return /^\d{6,7}$/.test(term) || term.length >= 3;
+};
 
 const stateForMunicipality = code => UF_TABLE.find(item => item.code === String(code || '').slice(0, 2));
 const territoryCode = feature => {
@@ -389,7 +393,7 @@ export default function EpidemiologicalMap2D({
 
   const runSearch = async () => {
     const term = search.trim();
-    if (term.length < 2 || searchLoading) return;
+    if (!isGeoSearchTerm(term) || searchLoading) return;
     const exactRegion = findExactRegion(term);
     if (exactRegion) {
       chooseRegion(exactRegion);
@@ -440,7 +444,7 @@ export default function EpidemiologicalMap2D({
     const term = search.trim();
     searchController.current?.abort();
     searchController.current = null;
-    if (!searchOpen || term.length < 2) {
+    if (!searchOpen || !isGeoSearchTerm(term)) {
       setSearchResults([]);
       setSearchNotice('');
       setSearchLoading(false);
@@ -634,7 +638,7 @@ export default function EpidemiologicalMap2D({
         <input
           id="epidemiological-map-search"
           value={search}
-          onFocus={() => { if (search.trim().length >= 2) setSearchOpen(true); }}
+          onFocus={() => { if (isGeoSearchTerm(search)) setSearchOpen(true); }}
           onChange={event => { setSearch(event.target.value); setSearchResults([]); setSearchNotice(''); setSearchOpen(true); setActiveSearchIndex(-1); }}
           onKeyDown={event => {
             if (event.key === 'Escape') { setSearchOpen(false); setSearchResults([]); }
@@ -643,17 +647,17 @@ export default function EpidemiologicalMap2D({
           }}
           role="combobox"
           aria-autocomplete="list"
-          aria-expanded={searchOpen && search.trim().length >= 2}
+          aria-expanded={searchOpen && isGeoSearchTerm(search)}
           aria-controls="territory-search-results"
           aria-activedescendant={searchResults[activeSearchIndex] ? `territory-option-${searchResults[activeSearchIndex].type}-${searchResults[activeSearchIndex].code}` : undefined}
-          placeholder="Digite uma região, estado, município ou código IBGE…"
+          placeholder="Digite 3+ letras, uma UF, região ou código IBGE…"
           autoComplete="off"
         />
         {searchLoading && <span className="territory-search-spinner" aria-label="Buscando localidades"><LoaderCircle size={16} className="geospatial-spinner" /></span>}
         {search && <button type="button" aria-label="Limpar busca" className="territory-search-clear" onClick={() => { searchSequence.current += 1; searchController.current?.abort(); searchController.current = null; if (searchTimer.current) window.clearTimeout(searchTimer.current); searchTimer.current = null; setSearch(''); setSearchResults([]); setSearchOpen(false); setSearchNotice(''); setSearchLoading(false); }}><X size={16} /></button>}
-        <button type="submit" disabled={searchLoading || search.trim().length < 2}>{searchLoading ? 'Buscando' : 'Buscar'}</button>
+        <button type="submit" disabled={searchLoading || !isGeoSearchTerm(search)}>{searchLoading ? 'Buscando' : 'Buscar'}</button>
       </form>
-      {searchOpen && search.trim().length >= 2 && <div className="territory-search-popover">
+      {searchOpen && isGeoSearchTerm(search) && <div className="territory-search-popover">
         <div className="territory-search-popover-heading">
           <span>{searchLoading ? 'Consultando localidades…' : 'Sugestões de localidades'}</span>
           {!searchLoading && searchResults.length > 0 && <small>{searchResults.length} resultado(s)</small>}
