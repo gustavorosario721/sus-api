@@ -82,12 +82,12 @@ class IbgePopulationTests(unittest.TestCase):
         rows = [{
             "D1C": f"{code:07d}", "D2C": "2025", "D3C": "9324",
             "V": "..." if code == 1100001 else "10000",
-        } for code in range(1100001, 1105571)]
+        } for code in range(1100001, 1105572)]
         missing = []
         parsed = IMPORTER.parse_sidra_rows(
             sidra_payload(rows), "municipality", (2025,), missing_rows=missing
         )
-        self.assertEqual(len(parsed), 5569)
+        self.assertEqual(len(parsed), 5570)
         self.assertEqual(missing, [{
             "territory_code": "1100001", "reference_year": 2025, "value": "..."
         }])
