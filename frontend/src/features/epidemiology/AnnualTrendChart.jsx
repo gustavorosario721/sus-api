@@ -52,7 +52,7 @@ export default function AnnualTrendChart({ series = [], loading = false, error =
               <XAxis dataKey="year"/>
               <YAxis tickFormatter={formatNumber}/>
               <Tooltip formatter={(value, key) => [value === null ? 'Indisponível' : formatNumber(value) + ' casos', series.find((item, index) => (item.id || ('series-' + index)) === key)?.label || key]} labelFormatter={year => 'Ano ' + year + (String(year) === '2026' ? ' · parcial' : '')}/>
-              {series.map((item, index) => <Line key={item.id || index} type="monotone" dataKey={item.id || ('series-' + index)} name={item.label} stroke={item.color || COLORS[index % COLORS.length]} strokeWidth={2.5} connectNulls={false} activeDot={{ r: 5 }}/>)}
+              {series.map((item, index) => <Line key={item.id || index} type="monotone" dataKey={item.id || ('series-' + index)} name={item.label} stroke={item.color || COLORS[index % COLORS.length]} strokeWidth={2.8} strokeOpacity={1} connectNulls={false} dot={{ r: 4, fill: item.color || COLORS[index % COLORS.length], stroke: "var(--surface)", strokeWidth: 1.5 }} activeDot={{ r: 6 }} isAnimationActive={false}/>)}
             </LineChart>
           </ResponsiveContainer>
         </div>
