@@ -3,7 +3,7 @@ import { Activity, Plus, RefreshCw, Trash2, AlertTriangle, Search, MapPin } from
 import { getAnnualEpidemiology, searchGeoPlaces } from '../../api.js';
 import { fetchCompleteAnnualPages } from './annualPagination.js';
 import { buildAnnualComparisonParams, summarizeAnnualComparisonSeries } from './annualComparison.js';
-import AnnualChartSuite from './AnnualChartSuite.jsx';
+import AnnualComparisonCharts from './AnnualComparisonCharts.jsx';
 import { formatNumber } from '../../lib/data.js';
 import './annual-comparison.css';
 
@@ -286,12 +286,11 @@ export default function AnnualComparisonPanel({ initialFilters = {}, initialTerr
         </article>)}
       </div>
 
-      <AnnualChartSuite
-        comparisonSeries={chartSeries}
+      <AnnualComparisonCharts
+        series={chartSeries}
         metric={metric}
         onMetricChange={setMetric}
         sourceLabel="Ministério da Saúde — SINAN / IBGE"
-        scopeLabel="Séries configuradas pelo usuário"
       />
 
       <section className="annual-comparison-table-panel">
