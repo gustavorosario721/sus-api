@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Carrega estimativas oficiais de população do IBGE/SIDRA (2019-2026).
+"""Carrega estimativas oficiais de população do IBGE/SIDRA; dry-run por padrão.
 
-Dry-run por padrão. A escrita em public.territory_population exige --publish.
-Fonte: SIDRA, tabela 6579, variável 9324 (População residente estimada).
+A tabela 6579 (variável 9324) não contém estimativas para 2022 e 2023.
+Esses anos permanecem sem denominador: não interpolamos nem misturamos o Censo
+2022 com a série de estimativas anuais.
 """
 from __future__ import annotations
 
@@ -11,16 +12,17 @@ import json
 import os
 import re
 import sys
+import tempfile
 import urllib.parse
 import urllib.request
 from collections import defaultdict
-from datetime import datetime, timezone
 
-YEARS = tuple(range(2019, 2027))
+YEARS = (2019, 2020, 2021, 2024, 2025, 2026)
 SIDRA_BASE = "https://servicodados.ibge.gov.br/api/v3/agregados"
 TABLE = "6579"
 VARIABLE = "9324"
-SOURCE_KEY = "ibge_sidra_6579_9324"
+SOURCE_KEY = "ibge_sidra_6579"
+SOURCE_REFERENCE = "https://sidra.ibge.gov.br/tabela/6579"
 SOURCE_PAGE = "https://www.ibge.gov.br/estatisticas/sociais/populacao/9103-estimativas-de-populacao.html"
 UF_CODES = {
     "11": "RO", "12": "AC", "13": "AM", "14": "RR", "15": "PA",
@@ -34,6 +36,8 @@ USER_AGENT = "AcolheSUS-IBGE-Population/1.0"
 
 
 def sidra_url(year: int, geography: str) -> str:
+    if year not in YEARS:
+        raise ValueError(f"Ano sem estimativa disponível na tabela SIDRA 6579: {year}.")
     if geography not in {"N3", "N6"}:
         raise ValueError("Nível geográfico SIDRA inválido.")
     query = urllib.parse.urlencode({"localidades": f"{geography}[all]"})
@@ -42,16 +46,15 @@ def sidra_url(year: int, geography: str) -> str:
 
 def fetch_json(url: str):
     request = urllib.request.Request(
-        url,
-        headers={"User-Agent": USER_AGENT, "Accept": "application/json"},
+        url, headers={"User-Agent": USER_AGENT, "Accept": "application/json"}
     )
     with urllib.request.urlopen(request, timeout=90) as response:
         return json.load(response)
 
 
 def parse_sidra_rows(payload, geography: str, year: int, source_url: str):
-    """Converte o retorno SIDRA em linhas de população com códigos IBGE."""
-    if not isinstance(payload, list):
+    """Converte retorno SIDRA em linhas com códigos territoriais oficiais."""
+    if geography not in {"N3", "N6"} or not isinstance(payload, list):
         raise RuntimeError(f"Resposta SIDRA inválida para {geography}/{year}.")
     expected_length = 2 if geography == "N3" else 7
     seen = set()
@@ -86,10 +89,9 @@ def parse_sidra_rows(payload, geography: str, year: int, source_url: str):
             "reference_year": year,
             "population": population,
             "source_key": SOURCE_KEY,
-            "source_reference": source_url,
-            "source_updated_at": None,
+            "source_reference": SOURCE_REFERENCE,
         })
-    minimum = 25 if geography == "N3" else 5500
+    minimum = 27 if geography == "N3" else 5500
     if len(rows) < minimum:
         raise RuntimeError(
             f"Cobertura SIDRA incompleta para {geography}/{year}: "
@@ -109,16 +111,14 @@ def collect_year(year: int, fetcher=fetch_json):
         payload = fetcher(url)
         parsed = parse_sidra_rows(payload, geography, year, url)
         rows.extend(parsed)
-        sources[geography] = {
-            "records": len(parsed),
-            "url": url,
-        }
+        sources[geography] = {"records": len(parsed), "url": url}
     return rows, sources
 
 
 def publish(rows):
     try:
         import psycopg
+        from psycopg.types.json import Jsonb
     except ImportError as error:
         raise RuntimeError(
             "Instale psycopg com: python -m pip install -r scripts/sinan-annual/requirements.txt"
@@ -126,32 +126,37 @@ def publish(rows):
     dsn = os.environ.get("ACOLHESUS_DATABASE_URL")
     if not dsn:
         raise RuntimeError("ACOLHESUS_DATABASE_URL não configurada.")
-    statement = """
-        insert into public.territory_population
-            (territory_level, territory_code, reference_year, population,
-             source_key, source_reference, source_updated_at)
-        values (%s, %s, %s, %s, %s, %s, %s)
-        on conflict (territory_level, territory_code, reference_year)
-        do update set
-            population = excluded.population,
-            source_key = excluded.source_key,
-            source_reference = excluded.source_reference,
-            source_updated_at = excluded.source_updated_at,
-            loaded_at = now()
-    """
-    values = [
-        (
-            row["territory_level"], row["territory_code"], row["reference_year"],
-            row["population"], row["source_key"], row["source_reference"],
-            row["source_updated_at"],
-        )
-        for row in rows
-    ]
-    with psycopg.connect(dsn, connect_timeout=30) as connection:
-        with connection.cursor() as cursor:
-            for offset in range(0, len(values), 1000):
-                cursor.executemany(statement, values[offset:offset + 1000])
-    return len(values)
+    ca = os.environ.get("ACOLHESUS_DB_CA_CERT")
+    cert = None
+    if ca:
+        if "BEGIN CERTIFICATE" in ca:
+            import tempfile
+            import pathlib
+            fd, name = tempfile.mkstemp(suffix=".pem")
+            os.close(fd)
+            cert = pathlib.Path(name)
+            cert.write_text(ca, encoding="utf-8")
+            ca = str(cert)
+        dsn += ("&" if "?" in dsn else "?") + urllib.parse.urlencode({"sslrootcert": ca})
+
+    written = 0
+    try:
+        with psycopg.connect(dsn, connect_timeout=30) as connection:
+            with connection.cursor() as cursor:
+                for offset in range(0, len(rows), 500):
+                    batch = rows[offset:offset + 500]
+                    cursor.execute(
+                        "select private.upsert_territory_population(%s)",
+                        (Jsonb(batch),),
+                    )
+                    result = cursor.fetchone()[0]
+                    if result.get("status") != "ok":
+                        raise RuntimeError("Supabase não confirmou o lote populacional.")
+                    written += int(result.get("rows_upserted", 0))
+        return written
+    finally:
+        if cert:
+            cert.unlink(missing_ok=True)
 
 
 def main(argv=None):
@@ -159,12 +164,12 @@ def main(argv=None):
     parser.add_argument("--year", type=int, choices=YEARS, action="append")
     parser.add_argument(
         "--publish", action="store_true",
-        help="grava/atualiza somente public.territory_population no Supabase",
+        help="grava/atualiza apenas public.territory_population pela função restrita do coletor",
     )
     args = parser.parse_args(argv)
     years = args.year or list(YEARS)
     if args.publish and set(years) != set(YEARS):
-        parser.error("--publish exige a série completa de 2019 a 2026.")
+        parser.error("--publish exige todos os anos disponíveis na tabela SIDRA: 2019, 2020, 2021, 2024, 2025 e 2026.")
     try:
         records = []
         summary = {}
@@ -187,11 +192,19 @@ def main(argv=None):
                 "variable": VARIABLE,
                 "reference_date": "1º de julho de cada ano",
                 "url": SOURCE_PAGE,
+                "table_url": SOURCE_REFERENCE,
             },
+            "available_years": years,
+            "unavailable_years": [2022, 2023],
+            "methodology_note": (
+                "A tabela 6579 não publica estimativas municipais para 2022 e 2023. "
+                "Esses anos permanecem sem denominador; nenhum valor é interpolado "
+                "ou substituído por população do Censo."
+            ),
             "years": summary,
             "total_rows": len(records),
             "rows_written": written,
-            "incidence_formula": "casos_provaveis / population * 100000",
+            "incidence_formula": "probable_cases / population * 100000",
         }
         print(json.dumps(output, ensure_ascii=False, indent=2))
         return 0
