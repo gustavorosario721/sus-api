@@ -401,7 +401,7 @@ export default function AnnualEpidemiologyPage() {
     />
     <div className="annual-analysis-mode" role="group" aria-label="Modo de análise">
       <button type="button" className={analysisMode === 'query' ? 'is-active' : ''} aria-pressed={analysisMode === 'query'} onClick={() => { setAnalysisMode('query'); setComparisonMapContext(null); setMapTerritory(null); setSelectionResetKey(value => value + 1); }}>Consultar doença e ano</button>
-      <button type="button" className={analysisMode === 'comparison' ? 'is-active' : ''} aria-pressed={analysisMode === 'comparison'} onClick={() => { setAnalysisMode('comparison'); setMapTerritory(null); setSelectionResetKey(value => value + 1); }}>Comparar estados</button>
+      <button type="button" className={analysisMode === 'comparison' ? 'is-active' : ''} aria-pressed={analysisMode === 'comparison'} onClick={() => { setAnalysisMode('comparison'); setMapTerritory(null); setSelectionResetKey(value => value + 1); }}>Comparação</button>
     </div>
     {analysisMode === 'query' && <section className="data-query-card annual-query-card">
       <div className="query-card-header">
@@ -464,8 +464,32 @@ export default function AnnualEpidemiologyPage() {
     {hasUnappliedChanges && <div className="methodology-warning" role="status">Os filtros foram alterados, mas os resultados exibidos ainda correspondem à última consulta aplicada. Clique em “Consultar série anual” para atualizar mapa, indicadores, gráficos e tabela.</div>}
     <section className="epidemiology-map-card annual-epidemiology-map-card"><div className="map-result-heading"><span>Distribuição territorial · mapa 2D</span><span className="status-pill status-muted">IBGE</span></div><div className="epidemiology-map-scope"><b>Mapa do recorte: {DISEASES.find(item => item[0] === mapDisplayDisease)?.[1]} · {mapDisplayYear}</b><span>{analysisMode === 'comparison' ? comparisonMapContext?.selectedMapUf
       ? `Municípios de ${STATES.find(item => item[0] === comparisonMapContext.selectedMapUf)?.[1] || comparisonMapContext.selectedMapUf} · valores da série configurada para essa UF.`
-      : 'No comparativo entre UFs, o mapa apresenta os estados selecionados nas séries. Ao abrir uma UF, os casos municipais são carregados com a doença e o ano daquela série.'
+      : 'Na comparação, o mapa representa os territórios selecionados nas séries. Ao abrir uma UF, os casos municipais são carregados conforme a doença e o ano configurados.'
       : 'As cores representam casos prováveis por UF. A escala usa faixas relativas à distribuição dos valores publicados; população não determina a cor. Ausência de dado não significa zero.'}</span></div>{geoError && <div className="methodology-warning" role="alert">{geoError}</div>}{analysisMode === 'comparison' && comparisonMapContext?.error && <div className="methodology-warning" role="status">{comparisonMapContext.error}</div>}{analysisMode === 'comparison' && comparisonMapContext?.municipalityError && <div className="methodology-warning" role="status">{comparisonMapContext.municipalityError}</div>}{analysisMode === 'query' && mapDataError && <div className="methodology-warning" role="status">{mapDataError} As UFs sem valor publicado ou agregado completo permanecem sem dado.</div>}{geojson && <EpidemiologicalMap2D selectionResetKey={selectionResetKey} selectedTerritory={analysisMode === 'query' ? mapTerritory : null} dataLoading={analysisMode === 'query' ? loading : Boolean(comparisonMapContext?.municipalityLoading || comparisonMunicipalityLoading)} geojson={mapGeojson} comparisonFeatures={comparisonMunicipalityFeatures} totals={mapData.states} municipalityTotals={mapData.municipalities} maxValue={mapMax} municipalityMaxValue={municipalityMapMax} stateScaleBreaks={stateScaleBreaks} municipalityScaleBreaks={municipalityScaleBreaks} unitLabel="casos prováveis" onTerritorySelect={analysisMode === 'query' ? handleMapTerritorySelect : handleComparisonMapTerritorySelect} />}{!geojson && !geoError && <Loading label="Carregando malha territorial do IBGE…" />}{!mapData.states.size && !mapData.municipalities.size && <div className="empty-state"><b>Sem dados territoriais para este recorte</b><span>Verifique se há agregados publicados para a doença e o ano selecionados.</span></div>}</section>
+    {analysisMode === 'comparison' && comparisonMapContext && <section className="infographic-table-panel annual-table-panel annual-comparison-detail-results">
+      <div className="table-heading">
+        <b>Resultados das séries comparadas</b>
+        <span>Registros territoriais de cada série, sem agregar ou misturar territórios distintos.</span>
+      </div>
+      <div className="table-responsive data-table-wrap">
+        <table className="table data-table">
+          <thead><tr><th>Série</th><th>Doença</th><th>Ano</th><th>Território</th><th>Casos prováveis</th><th>População</th><th>Incidência / 100 mil</th></tr></thead>
+          <tbody>{(comparisonMapContext.comparisonRows || []).map((row, index) => (
+            <tr key={`comparison-${row.comparison_series_index}-${row.territory_level}-${row.territory_code}-${index}`}>
+              <td>Série {row.comparison_series_index}</td>
+              <td>{DISEASES.find(item => item[0] === row.comparison_disease)?.[1] || row.comparison_disease}</td>
+              <td>{row.comparison_year}</td>
+              <td>{row.territory_level === 'country' ? 'Brasil' : territoryName(row) + (row.territory_level === 'municipality' && row.state_uf ? ' · ' + row.state_uf : '')}</td>
+              <td>{row.probable_cases === null || row.probable_cases === undefined ? 'Indisponível' : formatNumber(row.probable_cases)}</td>
+              <td>{row.population === null || row.population === undefined ? 'Indisponível' : formatNumber(row.population)}</td>
+              <td>{row.incidence_rate_per_100k === null || row.incidence_rate_per_100k === undefined ? 'Indisponível' : formatNumber(row.incidence_rate_per_100k)}</td>
+            </tr>
+          ))}</tbody>
+        </table>
+        {!(comparisonMapContext.comparisonRows || []).length && <div className="empty-state"><b>Não há registros territoriais para exibir.</b><span>As séries foram consultadas, mas a fonte não retornou linhas detalhadas.</span></div>}
+      </div>
+      <p className="annual-table-completeness">{formatNumber((comparisonMapContext.comparisonRows || []).length)} registros territoriais nas séries comparadas.</p>
+    </section>}
     {analysisMode === 'query' && result && <>
       <div className="infographic-provenance">
         <span>Fonte</span><b>{result.source?.publisher || 'Ministério da Saúde — SINAN'}</b>
