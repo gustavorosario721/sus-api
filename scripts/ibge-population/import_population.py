@@ -77,7 +77,7 @@ def _parse_population(value: object, level: str, year: int, code: str) -> int:
     return population
 
 
-def parse_sidra_rows(payload, level: str, years=YEARS) -> list[dict]:
+def parse_sidra_rows(payload, level: str, years=YEARS, missing_rows=None) -> list[dict]:
     """Converte a resposta values do SIDRA em registros territoriais normalizados."""
     if level not in LEVELS or not isinstance(payload, list) or len(payload) < 2:
         raise RuntimeError(f"Resposta SIDRA inválida para o nível {level}.")
@@ -109,7 +109,12 @@ def parse_sidra_rows(payload, level: str, years=YEARS) -> list[dict]:
         if level == "country" and code != "1":
             raise RuntimeError(f"Código nacional inesperado no SIDRA: {code}.")
 
-        population = _parse_population(row.get("V"), level, year, code)
+        raw_population = str(row.get("V") or "").strip()
+        if level == "municipality" and raw_population in {"...", "..", "X"}:
+            if missing_rows is not None:
+                missing_rows.append({"territory_code": code, "reference_year": year, "value": raw_population})
+            continue
+        population = _parse_population(raw_population, level, year, code)
         key = (year, code)
         if key in output:
             raise RuntimeError(f"Registro SIDRA duplicado: {level}/{year}/{code}.")
@@ -156,13 +161,18 @@ def fetch_population(years=YEARS, fetcher=get_json):
     for level in LEVELS:
         url = sidra_url(level, years)
         payload = fetcher(url)
-        parsed = parse_sidra_rows(payload, level, years)
+        missing_rows = []
+        parsed = parse_sidra_rows(payload, level, years, missing_rows)
         rows.extend(parsed)
         provenance[level] = {
             "url": url,
             "records": len(parsed),
             "records_by_year": {
                 str(year): sum(item["reference_year"] == year for item in parsed)
+                for year in years
+            },
+            "unavailable_values_by_year": {
+                str(year): sum(item["reference_year"] == year for item in missing_rows)
                 for year in years
             },
         }
@@ -263,6 +273,10 @@ def main(argv=None):
             "records": len(rows),
             "provenance": provenance,
             "publication": None,
+            "missing_population_records": {
+                level: detail["unavailable_values_by_year"]
+                for level, detail in provenance.items()
+            },
         }
         if args.publish:
             result["publication"] = publish_rows(rows)
