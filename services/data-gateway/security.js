@@ -17,14 +17,14 @@ const IBGE_QUERY = Object.freeze({
 
 function isAllowedIbgePath(pathname) {
   if (pathname === '/api/v3/malhas/paises/BR') return true;
-  const stateMesh = pathname.match(/^\\/api\\/v3\\/malhas\\/estados\\/(\\d{2})$/);
+  const stateMesh = pathname.match(/^\/api\/v3\/malhas\/estados\/(\d{2})$/);
   if (stateMesh) return UF_CODES.has(stateMesh[1]);
-  const municipalMesh = pathname.match(/^\\/api\\/v3\\/malhas\\/municipios\\/(\\d{7})$/);
+  const municipalMesh = pathname.match(/^\/api\/v3\/malhas\/municipios\/(\d{7})$/);
   if (municipalMesh) return UF_CODES.has(municipalMesh[1].slice(0, 2));
-  const localityList = pathname.match(/^\\/api\\/v1\\/localidades\\/estados\\/(\\d{2})\\/municipios$/);
+  const localityList = pathname.match(/^\/api\/v1\/localidades\/estados\/(\d{2})\/municipios$/);
   if (localityList) return UF_CODES.has(localityList[1]);
   if (pathname === '/api/v1/localidades/municipios') return true;
-  if (/^\\/api\\/v1\\/localidades\\/municipios\\/\\d{7}$/.test(pathname)) return true;
+  if (/^\/api\/v1\/localidades\/municipios\/\d{7}$/.test(pathname)) return true;
   return false;
 }
 
@@ -43,7 +43,7 @@ export function isAllowedUpstreamUrl(value) { return explainUpstreamUrl(value).o
 
 export function matchesBearerToken(authorization, expectedToken) {
   if (!expectedToken || typeof authorization !== 'string') return false;
-  const match = authorization.match(/^Bearer\\s+(.+)$/i);
+  const match = authorization.match(/^Bearer\s+(.+)$/i);
   if (!match) return false;
   const expected = Buffer.from(String(expectedToken));
   const provided = Buffer.from(match[1]);
