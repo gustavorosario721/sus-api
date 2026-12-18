@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { requestFailure } from './api.js';
-import { CLIENT_REQUEST_TIMEOUT_MS, VERCEL_FUNCTION_MAX_MS } from '../../shared/timeouts.js';
+import { CLIENT_REQUEST_TIMEOUT_MS, BACKEND_REQUEST_BUDGET_MS } from '../../shared/timeouts.js';
 
 test('a client-side timeout is reported with a stable code and a Portuguese message', () => {
   const error = requestFailure(new DOMException('signal timed out', 'TimeoutError'), { timedOut: true });
@@ -15,6 +15,6 @@ test('a caller cancellation is passed through unchanged so callers can ignore it
   assert.equal(requestFailure(abort, { timedOut: false }), abort);
 });
 
-test('the browser waits longer than the longest backend response', () => {
-  assert.ok(CLIENT_REQUEST_TIMEOUT_MS > VERCEL_FUNCTION_MAX_MS);
+test('the browser waits longer than the Render backend request budget', () => {
+  assert.ok(CLIENT_REQUEST_TIMEOUT_MS > BACKEND_REQUEST_BUDGET_MS);
 });

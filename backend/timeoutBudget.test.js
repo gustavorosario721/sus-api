@@ -1,24 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { dirname, join } from 'node:path';
 import * as timeouts from '../shared/timeouts.js';
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-
-test('the backend budget matches the Vercel function limit declared in vercel.json', () => {
-  const config = JSON.parse(readFileSync(join(root, 'vercel.json'), 'utf8'));
-  const declared = config.functions?.['api/**/*.js']?.maxDuration;
-  // vercel.json declares seconds; the shared constant is milliseconds.
-  assert.equal(declared * 1000, timeouts.VERCEL_FUNCTION_MAX_MS, 'shared constant must mirror vercel.json');
-});
-
-test('timeout hierarchy is strictly ordered', () => {
+test('timeout hierarchy is strictly ordered for the Render backend', () => {
   assert.ok(timeouts.MIN_ATTEMPT_MS < timeouts.GATEWAY_CALL_MAX_MS);
   assert.ok(timeouts.GATEWAY_CALL_MAX_MS <= timeouts.BACKEND_REQUEST_BUDGET_MS);
-  assert.ok(timeouts.BACKEND_REQUEST_BUDGET_MS < timeouts.VERCEL_FUNCTION_MAX_MS);
-  assert.ok(timeouts.VERCEL_FUNCTION_MAX_MS < timeouts.CLIENT_REQUEST_TIMEOUT_MS);
+  assert.ok(timeouts.BACKEND_REQUEST_BUDGET_MS < timeouts.CLIENT_REQUEST_TIMEOUT_MS);
 });
 
 test('the gateway budget margin leaves the gateway enough room to fail before its caller', () => {
