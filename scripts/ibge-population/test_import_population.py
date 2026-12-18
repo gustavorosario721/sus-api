@@ -28,19 +28,19 @@ class IbgePopulationTests(unittest.TestCase):
             {"D1C": "2927408", "D1N": "Salvador", "V": "2568928"},
             *[
                 {"D1C": f"{code:07d}", "D1N": f"Município {code}", "V": "10000"}
-                for code in range(1100001, 1105500)
+                for code in range(1100001, 1105570)
             ],
         ]
         rows = IMPORTER.parse_sidra_rows(
             payload, "N6", 2025, "https://sidra.example/2025",
         )
-        self.assertEqual(len(rows), 5500)
+        self.assertEqual(len(rows), 5570)
         salvador = next(row for row in rows if row["territory_code"] == "2927408")
         self.assertEqual(salvador["territory_level"], "municipality")
         self.assertEqual(salvador["population"], 2568928)
         self.assertEqual(salvador["reference_year"], 2025)
         self.assertEqual(salvador["source_key"], "ibge_sidra_6579")
-        self.assertEqual(salvador["source_reference"], IMPORTER.SOURCE_REFERENCE)
+        self.assertEqual(salvador["source_reference"], "https://sidra.example/2025")
 
     def test_parses_state_population_by_two_digit_ibge_code(self):
         payload = [
@@ -86,8 +86,8 @@ class IbgePopulationTests(unittest.TestCase):
 
         rows, sources = IMPORTER.collect_year(2025, fetcher)
         self.assertEqual(sources["N3"]["records"], 27)
-        self.assertEqual(sources["N6"]["records"], 5500)
-        self.assertEqual(len(rows), 5527)
+        self.assertEqual(sources["N6"]["records"], 5570)
+        self.assertEqual(len(rows), 5597)
 
 
 if __name__ == "__main__":
