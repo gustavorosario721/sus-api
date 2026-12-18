@@ -79,7 +79,8 @@ export default function AnnualComparisonPanel({ initialFilters = {}, initialTerr
     setLoading(false);
     setResults([]);
     setError('');
-  }, []);
+    onMapData?.({ rows: [], disease: series[0]?.disease || 'dengue', year: String(series[0]?.year || '2025') });
+  }, [onMapData, series]);
 
   const updateSeries = useCallback((id, patch) => {
     invalidateResults();
