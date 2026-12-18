@@ -30,7 +30,7 @@ export const annualChartTerritoryName = row => {
     const name = suppliedName && suppliedName !== row.territory_code
       ? suppliedName
       : state?.name || suppliedName || row.territory_code;
-    const uf = row.state_uf || state?.uf;
+    const uf = state?.uf || row.state_uf;
     return uf ? `${name} · ${uf}` : name;
   }
   const municipality = row.municipality_name || row.territory_name || row.territory_code;

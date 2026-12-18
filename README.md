@@ -27,7 +27,7 @@ Plataforma acadêmica de inteligência epidemiológica e exploração de dados p
 - O importador anual é executado em **Python**. Suas dependências ficam isoladas em scripts/sinan-annual/requirements.txt. Por padrão ele executa apenas dry-run. A gravação no Supabase exige o comando explícito npm run data:sinan:publish e a credencial do coletor.
 - A importação processa CSVs oficiais de dengue, chikungunya e Zika (2019–2026), cruza códigos municipais com o IBGE e conserva apenas agregados territoriais. Grupos municipais com menos de cinco notificações são suprimidos. O importador não grava microdados.
 - A incidência anual é calculada na view `public.epidemiological_annual` a partir da população oficial carregada em `public.territory_population`. A fonte é o IBGE/SIDRA (tabela 6579, variável 9324), com estimativas de 1º de julho. A série tem dados em 2019, 2020, 2021, 2024, 2025 e 2026; a tabela não possui estimativas para 2022 e 2023. Esses anos permanecem sem denominador, sem interpolação ou mistura com a contagem do Censo. Se faltar denominador compatível, população e incidência permanecem `null`, nunca zero. O ano epidemiológico de 2026 é parcial.
-- Não são exibidos pontos de pacientes. Camadas de calor usam apenas coordenadas efetivamente publicadas de estabelecimentos e não representam incidência de doenças.
+- O mapa exibe somente indicadores epidemiológicos agregados por território. Não são exibidos pontos de pacientes ou de estabelecimentos.
 
 ## Preparar e executar
 
