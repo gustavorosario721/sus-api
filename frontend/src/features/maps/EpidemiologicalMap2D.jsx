@@ -111,6 +111,8 @@ export default function EpidemiologicalMap2D({
 }) {
   const [selectedRegion, setSelectedRegion] = useState('');
   const [selectedState, setSelectedState] = useState('');
+  const selectedStateRef = useRef(selectedState);
+  selectedStateRef.current = selectedState;
   const [municipalities, setMunicipalities] = useState(null);
   const [selectedMunicipality, setSelectedMunicipality] = useState(null);
   const [search, setSearch] = useState('');
@@ -200,7 +202,7 @@ export default function EpidemiologicalMap2D({
       setSelectedMunicipality(null);
       setSearch(selectedTerritory.name || stateInfo.nome);
     }
-    if (selectedState !== stateInfo.code) {
+    if (selectedStateRef.current !== stateInfo.code) {
       const cached = municipalityCache.current.get(stateInfo.code);
       if (cached) setMunicipalities(cached);
       else {
@@ -217,7 +219,7 @@ export default function EpidemiologicalMap2D({
         });
       }
     }
-  }, [selectedTerritory, selectedState]);
+  }, [selectedTerritory]);
 
   const loadState = useCallback(async (stateCode, stateName = '') => {
     const sequence = ++requestId.current;
