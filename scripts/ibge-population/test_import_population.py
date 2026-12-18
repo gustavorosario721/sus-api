@@ -78,7 +78,7 @@ class IbgePopulationTests(unittest.TestCase):
         ]
         municipality_payload = [
             {"D1C": f"{code:07d}", "D1N": f"Município {code}", "V": "10000"}
-            for code in range(1100001, 1105501)
+            for code in range(1100001, 1105571)
         ]
 
         def fetcher(url):
