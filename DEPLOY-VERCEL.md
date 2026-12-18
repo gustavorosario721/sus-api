@@ -3,7 +3,7 @@
 A arquitetura de produção é dividida em três serviços:
 
 - **Vercel:** hospeda somente o frontend React + Vite.
-- **Render:** executa a API Node.js + Express, consulta as fontes oficiais e lê os agregados do Supabase.
+- **Render:** executa a API Node.js + Express, consulta o IBGE e lê os agregados do Supabase.
 - **Supabase:** mantém PostgreSQL, autenticação e persistência da plataforma.
 
 O navegador chama caminhos relativos /api/*. O vercel.json encaminha essas requisições para https://healthdata-data-gateway.onrender.com/api/*. As rotas de dados não são executadas como Vercel Functions.
@@ -44,8 +44,6 @@ Variáveis necessárias no Render:
 - SUPABASE_SECRET_KEY: chave secreta do Supabase, exclusivamente server-side.
 - RENDER_DATA_GATEWAY_URL=https://healthdata-data-gateway.onrender.com
 - RENDER_DATA_GATEWAY_TOKEN: token interno compartilhado entre a API e o endpoint /v1/proxy.
-- HEALTH_API_BASE_URL=https://apidadosabertos.saude.gov.br
-- HEALTH_API_SWAGGER_URL=https://apidadosabertos.saude.gov.br/static/swagger.json
 
 O Render injeta PORT automaticamente. Não publique a chave secreta nem o token interno no frontend ou no repositório.
 

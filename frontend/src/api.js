@@ -41,19 +41,6 @@ async function request(path, options = {}) {
 }
 
 export const getHealth = () => request('/health');
-export const getSources = () => request('/sources');
-export const getSourceStatus = () => request('/sources/status');
-export const getResourceSchema = id => request(`/sources/${encodeURIComponent(id)}/schema`);
-export const getResourceData = (id, params = {}, options = {}) => {
-  const search = new URLSearchParams(params);
-  return request(`/data/${encodeURIComponent(id)}${search.size ? `?${search.toString()}` : ''}`, options);
-};
-export const getInfographicData = (id, params = {}, options = {}) => {
-  const search = new URLSearchParams(params);
-  if (options.refresh === true) search.set('_refresh', '1');
-  const { refresh: _refresh, ...requestOptions } = options;
-  return request(`/infografico/${encodeURIComponent(id)}${search.size ? `?${search.toString()}` : ''}`, requestOptions);
-};
 export const getGeoStates = () => request('/geo/estados');
 export const getGeoMunicipalities = codes => request(`/geo/municipios?codigos=${encodeURIComponent(codes.join(','))}`);
 export const getGeoStateMunicipalities = uf => request(`/geo/estados/${encodeURIComponent(uf)}/municipios`);

@@ -36,7 +36,7 @@ app.get('/health', (_req, res) => {
   res.set('Cache-Control', 'no-store').json({
     status: 'ok',
     service: 'HealthData Brasil Data Gateway',
-    capabilities: ['ministerio-da-saude', 'ibge'],
+    capabilities: ['ibge'],
     time: new Date().toISOString()
   });
 });

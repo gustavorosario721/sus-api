@@ -1,14 +1,9 @@
 import express from 'express';
 import cors from 'cors';
 import rateLimit from 'express-rate-limit';
-import { z } from 'zod';
 import { rateLimitSettings, exposesErrorDetail } from './runtimeConfig.js';
-import { INFOGRAPHIC_PAGE_LIMIT_DEFAULT } from './scopedAnalytics.js';
-import { RESOURCES, RESTRICTED_RESOURCES, RESOURCE_GROUPS } from './resources.js';
 import { requestExternalJson, getDataGatewayStatus } from './dataGateway.js';
-import { fetchResource, getResourceSchema, getSourceStatus, getResourceCatalog } from './ministry.js';
 import { cacheGet, cacheSet, cacheStats } from './cache.js';
-import { toGeoPoints } from './analytics.js';
 import { IBGE_UFS, loadBrazilStateGeoJSON } from './ibge.js';
 import {
   municipalityEntriesFromLocalidades,
@@ -58,140 +53,11 @@ app.use(rateLimit({
   message: { error: 'Muitas consultas em sequência. Aguarde um pouco e tente novamente.' }
 }));
 
-const queryRecordSchema = z.record(z.string(), z.string());
-const publicResourceIds = new Set(Object.keys(RESOURCES));
-const epidemiologyIds = new Set(['dengue', 'zika', 'chikungunya']);
-const vaccinationIds = new Set(['vaccination2025', 'vaccination2026']);
-
-function getQuery(req) {
-  // Token interno usado pela Vercel ao compartilhar deployments protegidos.
-  // Ele autoriza o acesso ao deployment, mas não é um filtro da API de dados.
-  const raw = Object.fromEntries(Object.entries(req.query)
-    .filter(([key]) => key !== '_vercel_share' && key !== '_refresh')
-    .map(([key, value]) => [key, String(value)]));
-  const parsed = queryRecordSchema.safeParse(raw);
-  if (!parsed.success) throw Object.assign(new Error('Parâmetros de consulta inválidos.'), { status: 400 });
-  return parsed.data;
-}
-
-function assertResource(id) {
-  if (publicResourceIds.has(id)) return;
-  const restricted = RESTRICTED_RESOURCES.find(item => item.id === id);
-  if (restricted) throw Object.assign(new Error('Esta fonte está temporariamente bloqueada para consulta pública por revisão de privacidade ou autorização.'), { status: 403, accessStatus: restricted.status });
-  throw Object.assign(new Error('Fonte de dados não reconhecida.'), { status: 404 });
-}
-
 app.get('/api/health', (_req, res) => res.json({
   status: 'ok', service: 'HealthData Brasil API', time: new Date().toISOString(), cache: cacheStats(), dataGateway: getDataGatewayStatus()
 }));
 
-app.get('/api/sources', (_req, res) => res.json({ groups: RESOURCE_GROUPS, ...getResourceCatalog() }));
-
-app.get('/api/sources/status', async (_req, res, next) => {
-  try { res.json(await getSourceStatus()); } catch (error) { next(error); }
-});
-
-app.get('/api/sources/:resource/schema', async (req, res, next) => {
-  try { res.json(await getResourceSchema(req.params.resource)); } catch (error) { next(error); }
-});
-
-app.get('/api/data/:resource', async (req, res, next) => {
-  try { res.json(await fetchResource(req.params.resource, getQuery(req))); } catch (error) { next(error); }
-});
-
-// Infográfico: percorre as páginas disponíveis até o fim da fonte ou o deadline operacional; a cobertura é declarada em `scope`.
-// A tabela continua usando /api/data, cujo contrato não muda.
-app.get('/api/infografico/:resource', async (req, res, next) => {
-  try {
-    res.json(await fetchResource(req.params.resource, getQuery(req), { analyticsPages: INFOGRAPHIC_PAGE_LIMIT_DEFAULT, forceRefresh: req.query._refresh === '1' }));
-  } catch (error) { next(error); }
-});
-
-// Contratos internos da plataforma: eles não representam endpoints da API DEMAS.
-app.get('/api/overview', async (req, res, next) => {
-  try {
-    const resource = req.query.resource ? String(req.query.resource) : 'cnesEstablishments';
-    assertResource(resource);
-    const params = getQuery(req);
-    delete params.resource;
-    const result = await fetchResource(resource, params);
-    res.json({
-      resource: result.source,
-      pageRecords: result.records.length,
-      totalRecordsReported: result.totalRecordsReported,
-      analytics: result.analytics,
-      pagination: result.pagination,
-      fetchedAt: result.fetchedAt,
-      sourceStatus: result.sourceStatus,
-      cache: result.cache,
-      note: result.analytics?.note || 'O resultado representa somente o escopo e a página consultados. Não é total nacional, salvo confirmação explícita da fonte.'
-    });
-  } catch (error) { next(error); }
-});
-
-app.get('/api/estabelecimentos', async (req, res, next) => {
-  try {
-    const resource = req.query.tipo === 'ubs' ? 'ubs' : req.query.tipo === 'hospitais' ? 'hospitalsBeds' : 'cnesEstablishments';
-    const params = getQuery(req);
-    delete params.tipo;
-    res.json(await fetchResource(resource, params));
-  } catch (error) { next(error); }
-});
-
-app.get('/api/estabelecimentos/:cnes', async (req, res, next) => {
-  try { res.json(await fetchResource('cnesLookup', { codigo_cnes: String(req.params.cnes) })); }
-  catch (error) { next(error); }
-});
-
-app.get('/api/map/points', async (req, res, next) => {
-  try {
-    const resource = req.query.resource ? String(req.query.resource) : 'cnesEstablishments';
-    assertResource(resource);
-    const params = getQuery(req);
-    delete params.resource;
-    const result = await fetchResource(resource, params);
-    res.json({
-      source: result.source,
-      points: toGeoPoints(result.records),
-      recordsWithoutCoordinates: Math.max(0, result.records.length - toGeoPoints(result.records).length),
-      pagination: result.pagination,
-      fetchedAt: result.fetchedAt,
-      sourceStatus: result.sourceStatus,
-      note: 'Somente coordenadas fornecidas pela fonte foram representadas. Nenhuma geocodificação presumida foi aplicada.'
-    });
-  } catch (error) { next(error); }
-});
-
-
 registerAnnualEpidemiologyRoutes(app);
-
-app.get('/api/indicadores/dengue', async (req, res, next) => {
-  try {
-    const result = await fetchResource('dengue', getQuery(req));
-    res.json({ ...result, indicator: { name: 'Registros de dengue agregados', unit: 'registros de notificação na página', method: 'Contagem de linhas recebidas na página agrupadas por ano e município; não representa incidência nem total nacional. Grupos com menos de cinco registros foram suprimidos.' } });
-  } catch (error) { next(error); }
-});
-
-app.get('/api/indicadores/epidemiologia', async (req, res, next) => {
-  try {
-    const resource = String(req.query.resource || 'dengue');
-    if (!epidemiologyIds.has(resource)) throw Object.assign(new Error('Selecione Dengue, Zika ou chikungunya.'), { status: 400 });
-    const params = getQuery(req);
-    delete params.resource;
-    res.json(await fetchResource(resource, params));
-  } catch (error) { next(error); }
-});
-
-app.get('/api/indicadores/vacinacao', async (req, res, next) => {
-  try {
-    const year = String(req.query.ano || '2026');
-    const resource = `vaccination${year}`;
-    if (!vaccinationIds.has(resource)) throw Object.assign(new Error('A API configurada oferece as consultas desta plataforma para 2025 e 2026.'), { status: 400 });
-    const params = getQuery(req);
-    delete params.ano;
-    res.json(await fetchResource(resource, params));
-  } catch (error) { next(error); }
-});
 
 // Errors from a source call keep the route's own wording; gateway and internal errors keep their classification.
 function ibgeSourceFailure(reason, message) {

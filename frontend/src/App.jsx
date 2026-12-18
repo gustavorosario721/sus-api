@@ -13,8 +13,6 @@ import { AssistantProvider, AssistantRouteContext } from './features/assistant/A
 
 const lazyNamed = (loader, name) => lazy(() => loader().then(module => ({ default: module[name] })));
 const DashboardPage = lazyNamed(() => import('./features/dashboard/DashboardPage.jsx'), 'DashboardPage');
-const NetworkPage = lazy(() => import('./features/resources/NetworkPage.jsx'));
-const VaccinationPage = lazy(() => import('./features/vaccination/VaccinationPage.jsx'));
 const SourcesPage = lazyNamed(() => import('./features/sources/SourcesPage.jsx'), 'SourcesPage');
 const SavedQueriesPage = lazyNamed(() => import('./features/saved/SavedQueriesPage.jsx'), 'SavedQueriesPage');
 const AboutPage = lazyNamed(() => import('./features/about/AboutPage.jsx'), 'AboutPage');
@@ -128,8 +126,6 @@ function App() {
               <Route path="/inteligencia" element={<Navigate to="/" replace />} />
               <Route path="/comparacoes" element={<Navigate to="/" replace />} />
               <Route path="/analises" element={<Navigate to="/" replace />} />
-              <Route path="/rede" element={<RenderErrorBoundary><NetworkPage /></RenderErrorBoundary>} />
-              <Route path="/vacinacao" element={<RenderErrorBoundary><VaccinationPage /></RenderErrorBoundary>} />
               <Route path="/fontes" element={<SourcesPage />} />
               <Route path="/sobre" element={<AboutPage />} />
               <Route path="/doencas" element={<DiseaseProfilesPage />} />

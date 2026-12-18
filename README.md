@@ -5,10 +5,10 @@ Plataforma acadêmica de inteligência epidemiológica e exploração de dados p
 ## Arquitetura de produção
 
 - **Vercel:** hospeda o frontend estático React + Vite e encaminha /api/* ao Render.
-- **Render:** executa a API Express, aplica regras de negócio, consulta DEMAS/IBGE e lê os agregados epidemiológicos do Supabase.
+- **Render:** executa a API Express, aplica regras de negócio, consulta o IBGE e lê os agregados epidemiológicos do Supabase.
 - **Supabase:** PostgreSQL, autenticação e persistência pessoal do AcolheSUS.
 - O navegador nunca recebe a chave secreta do Supabase. A consulta de public.epidemiological_annual ocorre exclusivamente no backend Render com SUPABASE_SECRET_KEY.
-- O serviço Render acolhesus usa node services/data-gateway/server.js, que mantém o proxy de fontes oficiais e monta a API principal.
+- O serviço Render acolhesus usa node services/data-gateway/server.js, que mantém o proxy geográfico do IBGE e monta a API principal.
 
 ## Navegação
 
@@ -16,12 +16,11 @@ Plataforma acadêmica de inteligência epidemiológica e exploração de dados p
 - **Mapa epidemiológico** (/mapa): busca territorial e mapas 2D do Brasil a partir das malhas oficiais do IBGE.
 - **Inteligência e infográficos** (/inteligencia): atlas, calendário, qualidade e tendências dos dados disponíveis.
 - **Comparações territoriais** (/comparacoes): comparação entre estados e municípios.
-- **Rede de saúde** (/rede) e **Vacinação** (/vacinacao).
-- **Fontes e metodologia** (/fontes), **Sobre** (/sobre), **Doenças** (/doencas) e **Consultas salvas** (/salvos).
+- - **Fontes e metodologia** (/fontes), **Sobre** (/sobre), **Doenças** (/doencas) e **Consultas salvas** (/salvos).
 
 ## Arquitetura de dados
 
-- DEMAS e IBGE são consultados pelo backend Node/Express no Render; a interface não acessa diretamente as APIs oficiais.
+- O backend Node/Express no Render consulta o Supabase para obter agregados epidemiológicos e utiliza o IBGE para localidades, códigos municipais/UF, malhas e referências populacionais.
 - A view public.epidemiological_annual fornece os agregados SINAN; a API consulta essa view usando a chave secreta exclusivamente no servidor.
 - Login, cadastro, recuperação de senha e OAuth Google usam Supabase Auth. A chave pública do Supabase pode estar no frontend; a chave secreta/service role e a URL de conexão do banco nunca podem ser expostas ao navegador.
 - Favoritos, filtros, histórico de pesquisa, visualizações do mapa e preferência de tema sincronizada são guardados nas tabelas Supabase com RLS por usuário.
@@ -69,9 +68,6 @@ A publicação exige ACOLHESUS_DATABASE_URL apontando para a conexão Supabase d
 ## API principal
 
 - GET /api/health
-- GET /api/sources e GET /api/sources/status
-- GET /api/data/:resource
-- GET /api/infografico/:resource
 - GET /api/geo/estados
 - GET /api/geo/estados/:uf/municipios
 - GET /api/geo/municipios?codigos=...
@@ -79,7 +75,7 @@ A publicação exige ACOLHESUS_DATABASE_URL apontando para a conexão Supabase d
 - GET /api/epidemiologia/anual?doencas=dengue,zika&anos=2024,2025&nivel=state
 - GET /api/epidemiologia/dengue (compatibilidade legada)
 
-Consulte o contrato da API anual (docs/CONTRATO-API-EPIDEMIOLOGIA.md), integrações DEMAS/IBGE (docs/INTEGRACOES-DEMAS-IBGE.md) e publicação Vercel + Render (DEPLOY-VERCEL.md).
+Consulte o contrato da API anual (docs/CONTRATO-API-EPIDEMIOLOGIA.md), integrações territoriais do IBGE e publicação Vercel + Render (DEPLOY-VERCEL.md).
 
 ## Acessibilidade
 
