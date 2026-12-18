@@ -27,7 +27,7 @@ SIDRA_BASE = "https://apisidra.ibge.gov.br/values"
 LEVELS = {
     "country": {"query": "n1", "code_length": 1, "minimum": 1, "maximum": 1},
     "state": {"query": "n3", "code_length": 2, "minimum": 27, "maximum": 27},
-    "municipality": {"query": "n6", "code_length": 7, "minimum": 5570, "maximum": 6000},
+    "municipality": {"query": "n6", "code_length": 7, "minimum": 5570, "maximum": 5571},
 }
 UF_CODES = {
     "11", "12", "13", "14", "15", "16", "17", "21", "22", "23", "24",
