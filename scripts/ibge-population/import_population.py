@@ -89,9 +89,9 @@ def parse_sidra_rows(payload, geography: str, year: int, source_url: str):
             "reference_year": year,
             "population": population,
             "source_key": SOURCE_KEY,
-            "source_reference": SOURCE_REFERENCE,
+            "source_reference": source_url,
         })
-    minimum = 27 if geography == "N3" else 5500
+    minimum = 27 if geography == "N3" else 5570
     if len(rows) < minimum:
         raise RuntimeError(
             f"Cobertura SIDRA incompleta para {geography}/{year}: "
