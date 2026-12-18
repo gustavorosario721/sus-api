@@ -75,6 +75,9 @@ export default function AnnualEpidemiologyPage() {
         pagina: '1', limite: String(QUERY_PAGE_SIZE)
       };
       if (nextFilters.nivel === 'municipality' && nextFilters.uf) params.uf = nextFilters.uf;
+      if (targetTerritory?.level === 'municipality' && /^\d{6,7}$/.test(String(targetTerritory.code || ''))) {
+        params.codigo_municipio = String(targetTerritory.code);
+      }
       const completeResult = await fetchCompleteAnnualPages(
         getAnnualEpidemiology,
         params,
