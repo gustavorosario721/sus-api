@@ -4,7 +4,6 @@ import { getAnnualEpidemiology, getGeoStates, getGeoStateMunicipalities } from '
 import EpidemiologicalMap2D from '../maps/EpidemiologicalMap2D.jsx';
 import { quantileBreaks } from '../maps/mapScale.js';
 import AnnualChartSuite from './AnnualChartSuite.jsx';
-import AnnualTrendChart from './AnnualTrendChart.jsx';
 import AnnualComparisonPanel from './AnnualComparisonPanel.jsx';
 import { fetchCompleteAnnualPages } from './annualPagination.js';
 import { filterAnnualRowsByTerritory } from '../maps/territoryScope.js';
@@ -555,10 +554,12 @@ export default function AnnualEpidemiologyPage() {
         <article className="metric-card"><div className="metric-head"><span>Confirmados</span></div><strong>{showCount(totals.confirmed_cases)}</strong><small>Classificação final específica por doença</small></article>
         <article className="metric-card"><div className="metric-head"><span>Descartados</span></div><strong>{showCount(totals.discarded_cases)}</strong><small>Classificação final específica por doença</small></article>
       </section>}
-      <AnnualTrendChart
-        loading={trendLoading}
-        error={trendError}
-        series={appliedFilters.doencas.map((disease, index) => ({
+      <AnnualChartSuite
+        rows={rows}
+        filters={appliedFilters}
+        trendLoading={trendLoading}
+        trendError={trendError}
+        trendSeries={appliedFilters.doencas.map((disease, index) => ({
           id: disease,
           disease,
           label: (DISEASES.find(item => item[0] === disease)?.[1] || disease) + ' · ' + (mapTerritory?.name || (appliedFilters.uf ? STATES.find(item => item[0] === appliedFilters.uf)?.[1] : 'Brasil')),
@@ -570,10 +571,6 @@ export default function AnnualEpidemiologyPage() {
           uf: mapTerritory?.uf || appliedFilters.uf || '',
           municipalityCode: mapTerritory?.code || ''
         }))}
-      />
-      <AnnualChartSuite
-        rows={rows}
-        filters={appliedFilters}
         sourceLabel={result.source?.publisher || 'Ministério da Saúde — SINAN'}
         scopeLabel={mapTerritory?.level === 'municipality'
           ? `${mapTerritory.name} · ${mapTerritory.uf || ''}`.trim()
