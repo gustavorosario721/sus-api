@@ -66,37 +66,6 @@ function ComparisonSeriesChart({ items, unit }) {
   </div>;
 }
 
-function TemporalSeriesChart({ data, unit, label, color }) {
-  const values = data.map(item => item.value).filter(value => value !== null && Number.isFinite(value));
-  const scale = chartScale(values);
-  const x = index => CHART_MARGIN.left + index * CHART_PLOT_WIDTH / Math.max(1, data.length - 1);
-  const y = value => CHART_MARGIN.top + CHART_PLOT_HEIGHT - value / scale.max * CHART_PLOT_HEIGHT;
-  const segments = [];
-  let segment = [];
-  data.forEach((item, index) => {
-    if (item.value === null || !Number.isFinite(item.value)) {
-      if (segment.length) segments.push(segment);
-      segment = [];
-    } else segment.push({ x: x(index), y: y(item.value), year: item.year, value: item.value });
-  });
-  if (segment.length) segments.push(segment);
-  const path = segments.map(part => part.map((point, index) => (index === 0 ? 'M' : 'L') + point.x.toFixed(2) + ',' + point.y.toFixed(2)).join(' ')).join(' ');
-  return <div className="annual-chart-plot annual-svg-chart-wrap">
-    <svg className="annual-svg-chart" viewBox={'0 0 ' + CHART_WIDTH + ' ' + CHART_HEIGHT} role="img" aria-label={'Evolução anual de ' + label}>
-      {scale.ticks.map(tick => {
-        const tickY = y(tick);
-        return <g key={tick}>
-          <line x1={CHART_MARGIN.left} x2={CHART_WIDTH - CHART_MARGIN.right} y1={tickY} y2={tickY} stroke="var(--line)" strokeWidth="1" />
-          <text x={CHART_MARGIN.left - 12} y={tickY + 4} textAnchor="end" fill="var(--muted)" fontSize="12">{formatNumber(tick)}</text>
-        </g>;
-      })}
-      {data.map((item, index) => <text key={item.year} x={x(index)} y={CHART_HEIGHT - 13} textAnchor="middle" fill="var(--muted)" fontSize="12">{item.year}</text>)}
-      {path && <path d={path} fill="none" stroke={color} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />}
-      {segments.flat().map(point => <circle key={point.year} cx={point.x} cy={point.y} r="5" fill={color} stroke="var(--surface)" strokeWidth="2"><title>{label} · {point.year}: {formatNumber(point.value)} {unit}</title></circle>)}
-    </svg>
-    <p className="annual-chart-ranking-unit">Unidade: {unit}. Anos sem valor publicado permanecem sem ponto na linha.</p>
-  </div>;
-}
 
 function ChartCard({ title, subtitle, children, className = '' }) {
   return <article className={`annual-chart-card ${className}`}>
@@ -115,7 +84,7 @@ export default function AnnualChartSuite({ rows = [], filters = {}, sourceLabel 
   const metricLabel = selectedMetric.label;
   const unit = selectedMetric.unit;
   const model = useMemo(() => buildAnnualChartModel(rows, metric), [rows, metric]);
-  const { combinations, ranked, series, temporal } = model;
+  const { combinations, ranked, series } = model;
   const isPartial = combinations.some(item => item.year === 2026);
   const seriesWithLabels = series.map(item => ({ ...item, label: `${diseaseName(item.disease)} · ${item.year}${item.year === 2026 ? ' (parcial)' : ''}`, color: diseaseColor(item.disease) }));
   const hasRows = rows.length > 0;
@@ -154,15 +123,6 @@ export default function AnnualChartSuite({ rows = [], filters = {}, sourceLabel 
         <ComparisonSeriesChart items={seriesWithLabels} unit={unit} />
       </ChartCard>}
 
-      {temporal && <ChartCard title="Evolução anual" subtitle={`${diseaseName(combinations[0].disease)} · ${scopeLabel}. A linha considera apenas os anos e territórios incluídos na consulta.`}>
-        {temporal.some(item => item.value !== null) ? <TemporalSeriesChart data={temporal} unit={unit} label={metricLabel} color={diseaseColor(combinations[0].disease)} /> : <EmptyChart>Não há valores suficientes para construir a evolução temporal.</EmptyChart>}
-        {isPartial && <p className="annual-chart-note">2026 é parcial e não deve ser interpretado como ano fechado.</p>}
-      </ChartCard>}
-
-      {combinations.length > 1 && <ChartCard title="Resumo numérico das séries" subtitle="Valores consolidados, sem misturar casos absolutos e taxas.">
-        <div className="annual-chart-series-summary">{seriesWithLabels.map(item => <div key={item.key}><span><i style={{ background: item.color }} />{item.label}</span><b>{item.value === null ? 'Indisponível' : formatNumber(item.value)}</b></div>)}</div>
-        {metric === INCIDENCE_METRIC && <p className="annual-chart-note">Incidência calculada pela soma de casos dividida pela soma da população do mesmo recorte, multiplicada por 100 mil. Se faltar denominador, o resultado permanece indisponível.</p>}
-      </ChartCard>}
     </div>}
     {isPartial && <p className="annual-chart-note">O ano de 2026 contém dados parciais. Comparações com anos completos exigem cautela.</p>}
   </section>;
