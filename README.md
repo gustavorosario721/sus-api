@@ -17,7 +17,7 @@ Plataforma acadêmica de inteligência epidemiológica e exploração de dados p
 - O Supabase é mantido como fonte persistente. A tabela/view `public.epidemiological_annual` fornece os agregados SINAN; a API consulta essa view usando a chave secreta exclusivamente no servidor.
 - Login, cadastro, recuperação de senha e OAuth Google usam Supabase Auth. A chave pública do Supabase pode estar no frontend; a chave secreta/service role e a URL de conexão do banco nunca podem ser expostas ao navegador.
 - Favoritos, filtros, histórico de pesquisa, visualizações do mapa e preferência de tema sincronizada são guardados nas tabelas Supabase com RLS por usuário.
-- O importador anual foi refeito em **Node.js puro** e não requer runtime, pacote ou etapa de instalação adicional. Por padrão ele executa apenas dry-run. A gravação no Supabase exige o comando explícito `npm run data:sinan:publish` e a credencial do coletor.
+- O importador anual é executado em **Python**. Suas dependências ficam isoladas em `scripts/sinan-annual/requirements.txt`. Por padrão ele executa apenas dry-run. A gravação no Supabase exige o comando explícito `npm run data:sinan:publish` e a credencial do coletor.
 - A importação processa CSVs oficiais de dengue, chikungunya e Zika (2019–2026), cruza códigos municipais com o IBGE e conserva apenas agregados territoriais. Grupos municipais com menos de cinco notificações são suprimidos. O importador não grava microdados.
 - O ano de 2026 é parcial. População e incidência ficam indisponíveis quando não há denominador oficial compatível; ausência de valor não é apresentada como zero.
 - Não são exibidos pontos de pacientes. Camadas de calor usam apenas coordenadas efetivamente publicadas de estabelecimentos e não representam incidência de doenças.
@@ -38,12 +38,20 @@ Configure as variáveis de ambiente listadas em `.env.example`. Para login e dad
 
 Aplique as migrações SQL da pasta `supabase/migrations` no projeto Supabase antes de usar autenticação, persistência ou a view epidemiológica.
 
-### Importador SINAN em Node.js
+### Importador SINAN em Python
 
 Dry-run (não escreve no banco):
 
 ```bash
 npm run data:sinan
+```
+
+Instale as dependências do importador e execute os testes/compilação:
+
+```bash
+python -m pip install -r scripts/sinan-annual/requirements.txt
+npm run data:sinan:check
+npm run data:sinan:test
 ```
 
 Publicação explícita dos agregados no Supabase:
@@ -52,15 +60,7 @@ Publicação explícita dos agregados no Supabase:
 npm run data:sinan:publish
 ```
 
-A publicação exige `ACOLHESUS_DATABASE_URL` apontando para a conexão Supabase do coletor autorizado, com acesso às funções versionadas `private.begin_sync`, `private.append_sync_batch`, `private.validate_sync` e `private.publish_sync`. Opcionalmente, configure `ACOLHESUS_DB_CA_CERT`. O cliente `psql` precisa estar instalado no ambiente que executa a publicação. A publicação é atômica por conjunto e só é iniciada com `--publish`.
-
-Para testar um CSV local sem consultar as fontes externas:
-
-```bash
-node scripts/sinan-annual/import-annual.mjs --only dengue --year 2024 --file dengue:2024=./arquivo.csv --skip-crosswalk
-```
-
-O modo local acima é diagnóstico; não publica no Supabase e não valida a cobertura municipal completa.
+A publicação exige `ACOLHESUS_DATABASE_URL` apontando para a conexão Supabase do coletor autorizado, com acesso às funções versionadas `private.begin_sync`, `private.append_sync_batch`, `private.validate_sync` e `private.publish_sync`. Opcionalmente, configure `ACOLHESUS_DB_CA_CERT`. A biblioteca `psycopg` realiza a conexão; não é necessário instalar o cliente `psql`. A publicação só é iniciada com `--publish`.
 
 ## API principal
 
