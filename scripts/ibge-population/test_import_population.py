@@ -120,11 +120,8 @@ class IbgePopulationTests(unittest.TestCase):
         parsed = IMPORTER.parse_sidra_rows(sidra_payload(rows), "country", (2026,))
         self.assertEqual(parsed[0]["population"], 214200000)
 
-    def test_collects_country_states_and_municipalities(self):
+    def test_collects_only_database_supported_state_and_municipality_levels(self):
         years = (2025,)
-        country = sidra_payload([{
-            "D1C": "1", "D2C": "2025", "D3C": "9324", "V": "200000000",
-        }])
         states = sidra_payload([{
             "D1C": code, "D2C": "2025", "D3C": "9324", "V": "1000000",
         } for code in sorted(IMPORTER.UF_CODES)])
@@ -134,8 +131,6 @@ class IbgePopulationTests(unittest.TestCase):
 
         def fetcher(url):
             decoded = unquote(url)
-            if "localidades=N1[all]" in decoded:
-                return country
             if "localidades=N3[all]" in decoded:
                 return states
             if "localidades=N6[all]" in decoded:
@@ -143,12 +138,12 @@ class IbgePopulationTests(unittest.TestCase):
             raise AssertionError(f"URL inesperada: {url}")
 
         records, provenance = IMPORTER.fetch_population(years, fetcher)
-        self.assertEqual(provenance["country"]["records"], 1)
         self.assertEqual(provenance["state"]["records"], 27)
         self.assertEqual(provenance["municipality"]["records"], 5570)
         self.assertIn("Agregados v3", provenance["municipality"]["api"])
         self.assertIn("periodos/2025", provenance["municipality"]["url"])
-        self.assertEqual(len(records), 5598)
+        self.assertNotIn("country", provenance)
+        self.assertEqual(len(records), 5597)
 
 
 if __name__ == "__main__":
