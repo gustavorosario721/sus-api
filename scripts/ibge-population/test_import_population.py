@@ -1,7 +1,6 @@
 import importlib.util
 import unittest
 from pathlib import Path
-from unittest.mock import patch
 
 MODULE_PATH = Path(__file__).with_name("import_population.py")
 SPEC = importlib.util.spec_from_file_location("acolhesus_ibge_population", MODULE_PATH)
@@ -17,16 +16,31 @@ class IbgePopulationTests(unittest.TestCase):
         self.assertIn("/6579/periodos/2025/variaveis/9324?", url)
         self.assertIn("N6%5Ball%5D", url)
 
+    def test_available_years_do_not_invent_2022_or_2023(self):
+        self.assertEqual(IMPORTER.YEARS, (2019, 2020, 2021, 2024, 2025, 2026))
+        with self.assertRaisesRegex(ValueError, "não contém estimativas"):
+            IMPORTER.sidra_url(2022, "N6")
+        with self.assertRaisesRegex(ValueError, "não contém estimativas"):
+            IMPORTER.sidra_url(2023, "N6")
+
     def test_parses_municipal_population_by_seven_digit_ibge_code(self):
+        payload = [
+            {"D1C": "2927408", "D1N": "Salvador", "V": "2568928"},
+            *[
+                {"D1C": f"{code:07d}", "D1N": f"Município {code}", "V": "10000"}
+                for code in range(1100001, 1105500)
+            ],
+        ]
         rows = IMPORTER.parse_sidra_rows(
-            [{"D1C": "2927408", "D1N": "Salvador", "V": "2568928"}],
-            "N6", 2025, "https://sidra.example/2025",
+            payload, "N6", 2025, "https://sidra.example/2025",
         )
-        self.assertEqual(len(rows), 1)
-        self.assertEqual(rows[0]["territory_level"], "municipality")
-        self.assertEqual(rows[0]["territory_code"], "2927408")
-        self.assertEqual(rows[0]["population"], 2568928)
-        self.assertEqual(rows[0]["reference_year"], 2025)
+        self.assertEqual(len(rows), 5500)
+        salvador = next(row for row in rows if row["territory_code"] == "2927408")
+        self.assertEqual(salvador["territory_level"], "municipality")
+        self.assertEqual(salvador["population"], 2568928)
+        self.assertEqual(salvador["reference_year"], 2025)
+        self.assertEqual(salvador["source_key"], "ibge_sidra_6579")
+        self.assertEqual(salvador["source_reference"], IMPORTER.SOURCE_REFERENCE)
 
     def test_parses_state_population_by_two_digit_ibge_code(self):
         payload = [
@@ -66,8 +80,10 @@ class IbgePopulationTests(unittest.TestCase):
             {"D1C": f"{code:07d}", "D1N": f"Município {code}", "V": "10000"}
             for code in range(1100001, 1105501)
         ]
+
         def fetcher(url):
             return state_payload if "N3%5Ball%5D" in url else municipality_payload
+
         rows, sources = IMPORTER.collect_year(2025, fetcher)
         self.assertEqual(sources["N3"]["records"], 27)
         self.assertEqual(sources["N6"]["records"], 5500)
