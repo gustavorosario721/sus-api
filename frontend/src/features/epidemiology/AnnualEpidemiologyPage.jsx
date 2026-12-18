@@ -473,14 +473,17 @@ export default function AnnualEpidemiologyPage() {
       </div>
       <div className="table-responsive data-table-wrap">
         <table className="table data-table">
-          <thead><tr><th>Série</th><th>Doença</th><th>Ano</th><th>Território</th><th>Casos prováveis</th><th>População</th><th>Incidência / 100 mil</th></tr></thead>
+          <thead><tr><th>Série</th><th>Doença</th><th>Ano</th><th>Território</th><th>Notificações</th><th>Casos prováveis</th><th>Confirmados</th><th>Descartados</th><th>População</th><th>Incidência / 100 mil</th></tr></thead>
           <tbody>{(comparisonMapContext.comparisonRows || []).map((row, index) => (
             <tr key={`comparison-${row.comparison_series_index}-${row.territory_level}-${row.territory_code}-${index}`}>
               <td>Série {row.comparison_series_index}</td>
               <td>{DISEASES.find(item => item[0] === row.comparison_disease)?.[1] || row.comparison_disease}</td>
               <td>{row.comparison_year}</td>
               <td>{row.territory_level === 'country' ? 'Brasil' : territoryName(row) + (row.territory_level === 'municipality' && row.state_uf ? ' · ' + row.state_uf : '')}</td>
+              <td>{row.notification_count === null || row.notification_count === undefined ? 'Indisponível' : formatNumber(row.notification_count)}</td>
               <td>{row.probable_cases === null || row.probable_cases === undefined ? 'Indisponível' : formatNumber(row.probable_cases)}</td>
+              <td>{row.confirmed_cases === null || row.confirmed_cases === undefined ? 'Indisponível' : formatNumber(row.confirmed_cases)}</td>
+              <td>{row.discarded_cases === null || row.discarded_cases === undefined ? 'Indisponível' : formatNumber(row.discarded_cases)}</td>
               <td>{row.population === null || row.population === undefined ? 'Indisponível' : formatNumber(row.population)}</td>
               <td>{row.incidence_rate_per_100k === null || row.incidence_rate_per_100k === undefined ? 'Indisponível' : formatNumber(row.incidence_rate_per_100k)}</td>
             </tr>
