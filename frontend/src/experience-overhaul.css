@@ -178,8 +178,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   outline: 3px solid rgba(45,184,213,.72);
   outline-offset: 3px;
 }
-.drop-assistant-avatar { display: block; flex: none; filter: drop-shadow(0 4px 6px rgba(5,58,79,.2)); }
-
 .vaccination-mascot-ask {
   display: inline-flex;
   align-items: center;
