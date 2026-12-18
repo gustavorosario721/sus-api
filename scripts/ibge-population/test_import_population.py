@@ -1,5 +1,6 @@
 import importlib.util
 import unittest
+from urllib.parse import unquote
 from pathlib import Path
 
 MODULE_PATH = Path(__file__).with_name("import_population.py")
@@ -29,6 +30,14 @@ class IbgePopulationTests(unittest.TestCase):
         self.assertIn("/t/6579/n6/all/v/9324/p/2019,2020", url)
         self.assertIn("/t/6579/n3/all/", IMPORTER.sidra_url("state", (2025,)))
         self.assertIn("/t/6579/n1/all/", IMPORTER.sidra_url("country", (2026,)))
+
+    def test_aggregates_v3_url_uses_official_table_variable_period_and_locality(self):
+        url = IMPORTER.aggregates_v3_url("municipality", 2025)
+        self.assertIn("/api/v3/agregados/6579/periodos/2025/variaveis/9324", url)
+        self.assertIn("localidades=N6%5Ball%5D", url)
+        self.assertIn("view=flat", url)
+        self.assertIn("localidades=N3%5Ball%5D", IMPORTER.aggregates_v3_url("state", 2025))
+        self.assertIn("localidades=N1%5Ball%5D", IMPORTER.aggregates_v3_url("country", 2025))
 
     def test_2022_and_2023_are_not_fabricated(self):
         self.assertEqual(IMPORTER.YEARS, (2019, 2020, 2021, 2024, 2025, 2026))
@@ -124,16 +133,21 @@ class IbgePopulationTests(unittest.TestCase):
         } for code in range(1100001, 1105571)])
 
         def fetcher(url):
-            if "/n1/" in url:
+            decoded = unquote(url)
+            if "localidades=N1[all]" in decoded:
                 return country
-            if "/n3/" in url:
+            if "localidades=N3[all]" in decoded:
                 return states
-            return municipalities
+            if "localidades=N6[all]" in decoded:
+                return municipalities
+            raise AssertionError(f"URL inesperada: {url}")
 
         records, provenance = IMPORTER.fetch_population(years, fetcher)
         self.assertEqual(provenance["country"]["records"], 1)
         self.assertEqual(provenance["state"]["records"], 27)
         self.assertEqual(provenance["municipality"]["records"], 5570)
+        self.assertIn("Agregados v3", provenance["municipality"]["api"])
+        self.assertEqual(len(provenance["municipality"]["urls"]), 1)
         self.assertEqual(len(records), 5598)
 
 
