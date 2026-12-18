@@ -45,7 +45,7 @@ A resposta inclui:
 - `source`: Ministério da Saúde — SINAN, proveniência dos recursos e horário da carga.
 - `meta`: escopo, indicadores, privacidade e observação de comparabilidade.
 
-Campos importantes em cada linha: `disease`, `reference_year`, `territory_level`, `territory_code`, `ibge_municipality_code`, `state_uf`, `municipality_name`, `notification_count`, `probable_cases`, `confirmed_cases`, `discarded_cases`, `population`, `incidence_rate_per_100k`, `population_source_key`, `population_source_reference`, `population_source_updated_at`, `population_loaded_at` e `source_reference`.
+Campos importantes em cada linha: `disease`, `reference_year`, `territory_level`, `territory_code`, `ibge_municipality_code`, `state_uf`, `municipality_name`, `notification_count`, `probable_cases`, `confirmed_cases`, `discarded_cases`, `population`, `incidence_rate_per_100k` e `source_reference`.
 
 ## Denominador populacional e incidência
 
