@@ -4,6 +4,7 @@ import { getAnnualEpidemiology, searchGeoPlaces } from '../../api.js';
 import { fetchCompleteAnnualPages } from './annualPagination.js';
 import { buildAnnualComparisonParams, summarizeAnnualComparisonSeries } from './annualComparison.js';
 import AnnualComparisonCharts from './AnnualComparisonCharts.jsx';
+import AnnualTrendChart from './AnnualTrendChart.jsx';
 import { formatNumber } from '../../lib/data.js';
 import './annual-comparison.css';
 
@@ -11,6 +12,7 @@ const DISEASES = [
   ['dengue', 'Dengue'], ['chikungunya', 'Chikungunya'], ['zika', 'Zika']
 ];
 const YEARS = Array.from({ length: 8 }, (_, index) => String(2026 - index));
+const HISTORICAL_YEARS = Array.from({ length: 8 }, (_, index) => String(2019 + index));
 const UFS = [
   ['AC','Acre'],['AL','Alagoas'],['AP','Amapá'],['AM','Amazonas'],['BA','Bahia'],['CE','Ceará'],['DF','Distrito Federal'],['ES','Espírito Santo'],['GO','Goiás'],['MA','Maranhão'],['MT','Mato Grosso'],['MS','Mato Grosso do Sul'],['MG','Minas Gerais'],['PA','Pará'],['PB','Paraíba'],['PR','Paraná'],['PE','Pernambuco'],['PI','Piauí'],['RJ','Rio de Janeiro'],['RN','Rio Grande do Norte'],['RS','Rio Grande do Sul'],['RO','Rondônia'],['RR','Roraima'],['SC','Santa Catarina'],['SP','São Paulo'],['SE','Sergipe'],['TO','Tocantins']
 ];
@@ -72,6 +74,9 @@ export default function AnnualComparisonPanel({ initialFilters = {}, initialTerr
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [trendSeries, setTrendSeries] = useState([]);
+  const [trendLoading, setTrendLoading] = useState(false);
+  const [trendError, setTrendError] = useState('');
   const controller = useRef(null);
 
   useEffect(() => () => controller.current?.abort(), []);
@@ -157,6 +162,9 @@ export default function AnnualComparisonPanel({ initialFilters = {}, initialTerr
     controller.current?.abort();
     setLoading(false);
     setResults([]);
+    setTrendSeries([]);
+    setTrendLoading(false);
+    setTrendError('');
     setError('');
     onMapData?.({ rows: [], disease: series[0]?.disease || 'dengue', year: String(series[0]?.year || '2025') });
   }, [onMapData, series]);
@@ -205,6 +213,31 @@ export default function AnnualComparisonPanel({ initialFilters = {}, initialTerr
       });
       if (controller.current !== current) return;
       setResults(output);
+      setTrendLoading(true);
+      setTrendError('');
+      try {
+        const historical = await mapWithConcurrency(series, 3, async config => {
+          const params = buildAnnualComparisonParams(config);
+          delete params.ano;
+          params.anos = HISTORICAL_YEARS.join(',');
+          const complete = await fetchCompleteAnnualPages(getAnnualEpidemiology, params, { signal: current.signal });
+          return complete.data || [];
+        });
+        if (controller.current !== current) return;
+        setTrendSeries(series.map((config, index) => ({
+          ...config,
+          id: String(config.id),
+          label: output[index]?.label || ('Série ' + (index + 1)),
+          color: seriesColor(index),
+          rows: historical[index]
+        })));
+      } catch (historyError) {
+        if (historyError.name === 'AbortError') throw historyError;
+        setTrendSeries([]);
+        setTrendError(historyError.message || 'Não foi possível carregar a evolução histórica das séries comparadas.');
+      } finally {
+        if (controller.current === current) setTrendLoading(false);
+      }
       const comparisonRows = output.flatMap((item, index) =>
         (item.detailRows || []).map(row => ({
           ...row,
@@ -452,6 +485,8 @@ export default function AnnualComparisonPanel({ initialFilters = {}, initialTerr
         onMetricChange={setMetric}
         sourceLabel="Ministério da Saúde — SINAN / IBGE"
       />
+
+      <AnnualTrendChart series={trendSeries} loading={trendLoading} error={trendError} />
 
       <section className="annual-comparison-table-panel">
         <div className="annual-comparison-chart-heading"><div><span className="annual-comparison-kicker">DETALHAMENTO</span><h4>Dados utilizados na comparação</h4></div></div>
