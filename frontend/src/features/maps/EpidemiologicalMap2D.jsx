@@ -119,7 +119,7 @@ export default function EpidemiologicalMap2D({
   const [search, setSearch] = useState('');
   const [searchResults, setSearchResults] = useState([]);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [activeSearchIndex, setActiveSearchIndex] = useState(0);
+  const [activeSearchIndex, setActiveSearchIndex] = useState(-1);
   const [loadingMunicipalities, setLoadingMunicipalities] = useState(false);
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchNotice, setSearchNotice] = useState('');
@@ -401,7 +401,11 @@ export default function EpidemiologicalMap2D({
       return;
     }
     if (searchOpen && searchResults.length) {
-      chooseSearchResult(searchResults[activeSearchIndex] || searchResults[0]);
+      if (activeSearchIndex >= 0) {
+        chooseSearchResult(searchResults[activeSearchIndex]);
+        return;
+      }
+      setSearchNotice('Encontramos mais de uma opção. Selecione uma localidade na lista para confirmar o município e o código IBGE.');
       return;
     }
     const sequence = ++searchSequence.current;
@@ -419,7 +423,7 @@ export default function EpidemiologicalMap2D({
       if (sequence !== searchSequence.current) return;
       const results = applySearchResults(response, term);
       setSearchResults(results);
-      setActiveSearchIndex(0);
+      setActiveSearchIndex(-1);
       if (!results.length) setSearchNotice('Nenhum município, estado ou região encontrado. Tente outro nome ou código IBGE.');
     } catch (reason) {
       if (sequence === searchSequence.current && reason.name !== 'AbortError') setSearchNotice(reason.message || 'A busca territorial do IBGE está indisponível.');
@@ -452,7 +456,7 @@ export default function EpidemiologicalMap2D({
         if (sequence !== searchSequence.current) return;
         const results = applySearchResults(response, term);
         setSearchResults(results);
-        setActiveSearchIndex(0);
+        setActiveSearchIndex(-1);
         if (!results.length) setSearchNotice('Nenhum município, estado ou região encontrado. Tente outro nome ou código IBGE.');
       }).catch(reason => {
         if (sequence === searchSequence.current && reason.name !== 'AbortError') {
@@ -631,11 +635,11 @@ export default function EpidemiologicalMap2D({
           id="epidemiological-map-search"
           value={search}
           onFocus={() => { if (search.trim().length >= 2) setSearchOpen(true); }}
-          onChange={event => { setSearch(event.target.value); setSearchResults([]); setSearchNotice(''); setSearchOpen(true); setActiveSearchIndex(0); }}
+          onChange={event => { setSearch(event.target.value); setSearchResults([]); setSearchNotice(''); setSearchOpen(true); setActiveSearchIndex(-1); }}
           onKeyDown={event => {
             if (event.key === 'Escape') { setSearchOpen(false); setSearchResults([]); }
             if (event.key === 'ArrowDown' && searchResults.length) { event.preventDefault(); setActiveSearchIndex(index => Math.min(index + 1, searchResults.length - 1)); }
-            if (event.key === 'ArrowUp' && searchResults.length) { event.preventDefault(); setActiveSearchIndex(index => Math.max(index - 1, 0)); }
+            if (event.key === 'ArrowUp' && searchResults.length) { event.preventDefault(); setActiveSearchIndex(index => index <= 0 ? searchResults.length - 1 : index - 1); }
           }}
           role="combobox"
           aria-autocomplete="list"
@@ -662,7 +666,6 @@ export default function EpidemiologicalMap2D({
               role="option"
               aria-selected={activeSearchIndex === index}
               className={activeSearchIndex === index ? 'is-active' : ''}
-              onMouseEnter={() => setActiveSearchIndex(index)}
               onClick={() => chooseSearchResult(result)}
             >
               <span className="territory-result-icon"><MapPinned size={16} /></span>
