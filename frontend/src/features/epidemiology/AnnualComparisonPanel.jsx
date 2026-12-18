@@ -212,11 +212,17 @@ export default function AnnualComparisonPanel({ initialFilters = {}, initialTerr
       if (stateOnly) {
         const selectedUfs = [...new Set(series.map(item => item.uf.toUpperCase()))];
         const mapRows = output.flatMap(item => item.detailRows || []);
+        const seriesConfigs = series.map(item => ({
+          disease: item.disease,
+          year: String(item.year),
+          uf: item.uf.toUpperCase()
+        }));
         if (controller.current === current) onMapData?.({
           rows: mapRows,
           disease: series[0].disease,
           year: String(series[0].year),
-          selectedUfs
+          selectedUfs,
+          seriesConfigs
         });
       } else {
         // Brasil ou município mantém a distribuição nacional como contexto.
