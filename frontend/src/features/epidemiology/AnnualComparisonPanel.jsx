@@ -236,9 +236,45 @@ export default function AnnualComparisonPanel({ initialFilters = {}, initialTerr
           selectedUfs,
           seriesConfigs
         });
-      } else {
-        // Brasil ou município mantém a distribuição nacional como contexto.
+      } else if (series.every(item => item.territory !== 'country')) {
+        // Comparações entre UFs e/ou municípios devem exibir somente as UFs
+        // envolvidas e os registros territoriais efetivamente selecionados.
+        const selectedUfs = [...new Set(series
+          .map(item => String(item.uf || '').toUpperCase())
+          .filter(uf => /^[A-Z]{2}$/.test(uf)))];
+        const mapRows = output.flatMap((item, index) => {
+          const config = series[index];
+          return (item.detailRows || []).filter(row => {
+            const matchesDiseaseYear = String(row?.disease || '').toLowerCase() === config.disease
+              && Number(row?.reference_year) === Number(config.year);
+            if (!matchesDiseaseYear) return false;
+            if (config.territory === 'state') {
+              return row?.territory_level === 'state'
+                && String(row?.state_uf || '').toUpperCase() === String(config.uf || '').toUpperCase();
+            }
+            return row?.territory_level === 'municipality'
+              && (String(row?.territory_code || '') === String(config.municipalityCode || '')
+                || String(row?.ibge_municipality_code || '') === String(config.municipalityCode || ''));
+          });
+        });
         const first = series[0];
+        const firstSeriesByUf = new Map();
+        series.forEach(item => {
+          const uf = String(item.uf || '').toUpperCase();
+          if (uf && !firstSeriesByUf.has(uf)) firstSeriesByUf.set(uf, {
+            disease: item.disease, year: String(item.year), uf
+          });
+        });
+        if (controller.current === current) onMapData?.({
+          rows: mapRows,
+          disease: first.disease,
+          year: String(first.year),
+          selectedUfs,
+          seriesConfigs: [...firstSeriesByUf.values()]
+        });
+      } else {
+        // Quando uma série representa o Brasil, a distribuição nacional é o contexto adequado.
+        const first = series.find(item => item.territory === 'country') || series[0];
         const mapConfig = { disease: first.disease, year: first.year, territory: 'country', uf: '' };
         try {
           const mapRows = await fetchSeries(mapConfig, current.signal);
