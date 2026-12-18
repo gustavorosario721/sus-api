@@ -74,3 +74,23 @@ export function summarizeAnnualComparisonSeries(config, rows = []) {
     records: selected.length
   };
 }
+export function buildAnnualComparisonChartData(series = [], metric = 'probable_cases') {
+  const rows = series.map((item, index) => ({
+    ...item,
+    value: asNumber(item[metric]),
+    color: item.color || ['#176b87', '#b56b24', '#6554a4', '#24836c', '#bd4e65', '#5576b8', '#8a6b32', '#397d91'][index % 8]
+  }));
+  const first = rows[0];
+  const sameTerritoryDisease = rows.length > 1 && rows.every(item =>
+    item.disease === first.disease
+    && item.territory === first.territory
+    && (item.uf || '') === (first.uf || '')
+    && (item.municipalityCode || '') === (first.municipalityCode || '')
+  ) && new Set(rows.map(item => String(item.year))).size === rows.length;
+  return {
+    rows,
+    sameTerritoryDisease,
+    temporalRows: [...rows].sort((a, b) => Number(a.year) - Number(b.year)),
+    availableRows: rows.filter(item => item.value !== null)
+  };
+}
