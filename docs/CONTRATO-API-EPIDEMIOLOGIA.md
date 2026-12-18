@@ -51,7 +51,7 @@ Campos importantes em cada linha: `disease`, `reference_year`, `territory_level`
 
 A dimensão `public.territory_population` é carregada pelo script `scripts/ibge-population/import_population.py`, que consulta a API oficial de valores do IBGE/SIDRA, tabela 6579, variável 9324 (População residente estimada). O script coleta os níveis N1 (Brasil), N3 (27 UFs) e N6 (municípios), usando os códigos territoriais oficiais de um, dois e sete dígitos.
 
-A série disponível na tabela 6579 para o período epidemiológico deste projeto contém os anos 2019, 2020, 2021, 2024, 2025 e 2026. **Não há observações para 2022 e 2023**. Esses anos ficam sem denominador; o importador não interpola valores nem mistura a contagem do Censo 2022 com a série de estimativas. A estimativa tem data de referência em 1º de julho de cada ano.
+A série disponível na tabela 6579 para o período epidemiológico deste projeto contém os anos 2019, 2020, 2021, 2024, 2025 e 2026. Municípios sem valor publicado pelo SIDRA em determinado ano permanecem sem denominador, sem substituição por zero. **Não há observações para 2022 e 2023**. Esses anos ficam sem denominador; o importador não interpola valores nem mistura a contagem do Censo 2022 com a série de estimativas. A estimativa tem data de referência em 1º de julho de cada ano.
 
 - Dry-run: `npm run data:ibge-population`.
 - Testes: `npm run data:ibge-population:test`.
