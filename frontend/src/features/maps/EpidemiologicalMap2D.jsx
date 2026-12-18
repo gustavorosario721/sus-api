@@ -12,7 +12,7 @@ import {
 } from './territorySearch.js';
 import { aggregateRegionTotals, municipalityValue } from './territoryScope.js';
 import { formatNumber } from '../../lib/data.js';
-import { quantileLabelRanges } from './mapScale.js';
+import { quantileLegendRanges } from './mapScale.js';
 
 const noValue = value => value === null || value === undefined || value === '' || !Number.isFinite(Number(value));
 const REGIONS = ['Norte', 'Nordeste', 'Centro-Oeste', 'Sudeste', 'Sul'];
@@ -107,7 +107,8 @@ function MapFocusControls({ selectedFeature, countryFeatures, level }) {
 export default function EpidemiologicalMap2D({
   geojson, totals = new Map(), municipalityTotals = new Map(), maxValue = 1,
   municipalityMaxValue = maxValue, stateScaleBreaks = [0, 0, 0, 0], municipalityScaleBreaks = stateScaleBreaks,
-  unitLabel = 'registros', onTerritorySelect, selectionResetKey = 0, selectedTerritory = null
+  unitLabel = 'registros', onTerritorySelect, selectionResetKey = 0, selectedTerritory = null,
+  dataLoading = false
 }) {
   const [selectedRegion, setSelectedRegion] = useState('');
   const [selectedState, setSelectedState] = useState('');
@@ -526,7 +527,7 @@ export default function EpidemiologicalMap2D({
       const selected = state.selectedMunicipality?.code === code;
       return {
         color: selected ? '#082e45' : '#ffffff',
-        weight: selected ? 3 : (isMunicipality ? 0.85 : 1.7),
+        weight: selected ? 3 : (isMunicipality ? 1.15 : 1.7),
         opacity: 1,
         fillColor: colorForValue(value, state.selectedState ? state.municipalityScaleBreaks : state.stateScaleBreaks),
         fillOpacity: noValue(value) ? 0.82 : 0.94,
@@ -597,8 +598,19 @@ export default function EpidemiologicalMap2D({
     return null;
   }, [selectedMunicipality, selectedMunicipalityFeature, selectedState, selectedStateFeature, selectedRegion, features]);
   const scopeLabel = selectedMunicipality?.name
-    ? `${selectedMunicipality.name} · ${selectedMunicipality.uf || selectedStateInfo?.sigla || ''}`
+    ? selectedMunicipality.name + ' · ' + (selectedMunicipality.uf || selectedStateInfo?.sigla || '')
     : selectedStateInfo?.nome || selectedRegion || 'Brasil inteiro';
+  const isMunicipalityMap = Boolean(selectedState);
+  const activeLegendBreaks = isMunicipalityMap ? municipalityScaleBreaks : stateScaleBreaks;
+  const activeLegendCount = isMunicipalityMap ? municipalityTotals.size : totals.size;
+  const activeLegendRanges = activeLegendCount > 0
+    ? quantileLegendRanges(activeLegendBreaks, formatNumber)
+    : [];
+  // React-Leaflet não atualiza a malha GeoJSON quando somente a prop "data" muda.
+  // A chave abaixo recria a camada quando o IBGE devolve os polígonos municipais.
+  const geoJsonLayerKey = selectedState
+    ? 'municipalities:' + selectedState + ':' + (municipalities ? municipalities.features.length : 'loading')
+    : 'states:' + (selectedRegion || 'all') + ':' + features.length;
 
   const clearMunicipality = () => {
     setSelectedMunicipality(null);
@@ -733,7 +745,7 @@ export default function EpidemiologicalMap2D({
         attributionControl={false}
       >
         {features.length > 0 && <GeoJSON
-          key={`${selectedRegion || 'br'}:${selectedState || ''}:${selectedMunicipality?.code || 'all'}`}
+          key={geoJsonLayerKey}
           data={asFeatureCollection(features)}
           style={feature => {
             const rawCode = territoryCode(feature);
@@ -743,7 +755,7 @@ export default function EpidemiologicalMap2D({
             const isSelected = selectedMunicipality?.code === code;
             return {
               color: isSelected ? '#082e45' : '#ffffff',
-              weight: isSelected ? 3 : (isMunicipality ? 0.85 : 1.7),
+              weight: isSelected ? 3 : (isMunicipality ? 1.15 : 1.7),
               opacity: 1,
               fillColor: colorForValue(value, selectedState ? municipalityScaleBreaks : stateScaleBreaks),
               fillOpacity: noValue(value) ? 0.82 : 0.94,
@@ -760,10 +772,21 @@ export default function EpidemiologicalMap2D({
     </div>
 
     <div className="epidemiological-map-legend" aria-label="Legenda do indicador">
-      <div className="epidemiological-map-legend-title"><strong>Casos prováveis por território</strong><small>Faixas por quantis: cada cor representa uma faixa da distribuição de valores publicados.</small></div>
+      <div className="epidemiological-map-legend-title">
+        <strong>{isMunicipalityMap ? 'Casos prováveis por município · ' + (selectedStateInfo?.sigla || 'UF') : 'Casos prováveis por Unidade da Federação'}</strong>
+        <small>Escala por quantis calculada separadamente para {isMunicipalityMap ? 'os municípios desta UF' : 'as UFs do Brasil'}.</small>
+      </div>
       <span><i className="is-no-data" /> Sem dado divulgado</span>
-      {quantileLabelRanges(selectedState ? municipalityScaleBreaks : stateScaleBreaks, formatNumber).map((label, index) => <span key={`${index}-${label}`}><i className={['is-low','is-mid','is-upper-mid','is-high'][index]} /> {label}</span>)}
-      <small>Valores em {unitLabel}. {selectedState ? `${municipalityTotals.size} municípios com valor publicado.` : `${totals.size} de 27 UFs com valor publicado.`} Territórios sem dado permanecem neutros e não representam zero.</small>
+      {activeLegendRanges.length > 0
+        ? activeLegendRanges.map(range => <span key={range.className}><i className={range.className} /> {range.label}</span>)
+        : <span><i className="is-no-data" /> {dataLoading || loadingMunicipalities ? 'Carregando valores territoriais…' : 'Sem valores publicados para esta escala'}</span>}
+      <small>
+        Valores em {unitLabel}. {isMunicipalityMap
+          ? municipalityTotals.size + ' municípios com valor publicado nesta UF. '
+          : totals.size + ' de 27 UFs com valor publicado. '}
+        {isMunicipalityMap && !loadingMunicipalities ? 'Clique no contorno de um município para selecioná-lo. ' : ''}
+        Territórios sem dado permanecem neutros e não representam zero.
+      </small>
     </div>
 
     {(selectedMunicipality || selectedState || selectedRegion) && <aside className="epidemiological-territory-detail" aria-live="polite">
